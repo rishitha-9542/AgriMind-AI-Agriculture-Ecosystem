@@ -4,7 +4,7 @@ from agrimind.extensions import db  # noqa: F401
 from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
 from agrimind.models.soil import SoilLabReport, SoilTest
-from agrimind.models.irrigation import IrrigationSchedule
+from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog, WaterSourceBudget
 from agrimind.models.user import (
     AuditLog,
     PasswordResetToken,
@@ -31,4 +31,6 @@ __all__ = [
     "SoilTest",
     "SoilLabReport",
     "IrrigationSchedule",
+    "WaterConsumptionLog",
+    "WaterSourceBudget",
 ]

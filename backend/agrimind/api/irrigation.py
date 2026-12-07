@@ -1,16 +1,25 @@
 """Irrigation Scheduling & Water Management API Blueprint."""
 
+from datetime import date
+
 from flask import Blueprint, jsonify, request
 
 from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
-from agrimind.schemas.irrigation_schemas import IrrigationScheduleCreateSchema, IrrigationScheduleUpdateSchema
-from agrimind.services.irrigation_service import IrrigationScheduleService
+from agrimind.schemas.irrigation_schemas import (
+    IrrigationScheduleCreateSchema,
+    IrrigationScheduleUpdateSchema,
+    WaterBudgetCreateSchema,
+    WaterLogCreateSchema,
+)
+from agrimind.services.irrigation_service import IrrigationScheduleService, WaterConsumptionService
 
 irrigation_bp = Blueprint("irrigation", __name__)
 schedule_create_schema = IrrigationScheduleCreateSchema()
 schedule_update_schema = IrrigationScheduleUpdateSchema()
+water_log_create_schema = WaterLogCreateSchema()
+water_budget_create_schema = WaterBudgetCreateSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -104,3 +113,74 @@ def delete_schedule(schedule_id: int):
     user = get_current_user()
     IrrigationScheduleService.delete_schedule(user, schedule_id)
     return jsonify({"status": "ok", "message": "Irrigation schedule deleted successfully."}), 200
+
+
+def _parse_date_arg(name: str) -> date | None:
+    raw = request.args.get(name)
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ApiError(f"Invalid ISO date for '{name}'.", status_code=400, code="INVALID_PARAMETER") from exc
+
+
+@irrigation_bp.get("/logs")
+@permissions_required("irrigation:read")
+def list_water_logs():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = WaterConsumptionService.list_logs(
+        user=user,
+        page=page,
+        per_page=per_page,
+        farm_id=_parse_int_arg("farm_id"),
+        plot_id=_parse_int_arg("plot_id"),
+        water_source=request.args.get("water_source"),
+        date_from=_parse_date_arg("date_from"),
+        date_to=_parse_date_arg("date_to"),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@irrigation_bp.post("/logs")
+@permissions_required("irrigation:manage")
+def create_water_log():
+    user = get_current_user()
+    payload = water_log_create_schema.load(request.get_json(silent=True) or {})
+    record = WaterConsumptionService.create_log(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@irrigation_bp.delete("/logs/<int:log_id>")
+@permissions_required("irrigation:manage")
+def delete_water_log(log_id: int):
+    user = get_current_user()
+    WaterConsumptionService.delete_log(user, log_id)
+    return jsonify({"status": "ok", "message": "Water consumption log deleted successfully."}), 200
+
+
+@irrigation_bp.get("/budgets")
+@permissions_required("irrigation:read")
+def list_water_budgets():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = WaterConsumptionService.list_budgets(user, page, per_page, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@irrigation_bp.post("/budgets")
+@permissions_required("irrigation:manage")
+def create_water_budget():
+    user = get_current_user()
+    payload = water_budget_create_schema.load(request.get_json(silent=True) or {})
+    record = WaterConsumptionService.create_budget(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@irrigation_bp.get("/summary")
+@permissions_required("irrigation:read")
+def get_irrigation_summary():
+    user = get_current_user()
+    data = WaterConsumptionService.get_summary(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": data}), 200
