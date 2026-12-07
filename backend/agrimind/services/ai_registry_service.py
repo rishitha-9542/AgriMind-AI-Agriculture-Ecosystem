@@ -57,9 +57,13 @@ class AIModelRegistryService:
         if active and Path(active.artifact_path).is_file():
             return active, True
 
-        # Fallback: check local manifest directly if DB hasn't been synced yet
+        # Fallback: check local manifest directly (root or versioned subdir) if DB hasn't been synced yet
         task_dir = cls._models_root() / task_type
         manifest_path = task_dir / "manifest.json"
+        if not manifest_path.is_file() and task_dir.exists():
+            candidates = sorted(task_dir.rglob("manifest.json"))
+            if candidates:
+                manifest_path = candidates[-1]
         if manifest_path.is_file():
             parsed = cls._read_manifest_file(manifest_path)
             if parsed:

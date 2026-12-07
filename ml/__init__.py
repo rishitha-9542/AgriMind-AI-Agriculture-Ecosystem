@@ -1,0 +1,1 @@
+"""AgriMind local ML package."""

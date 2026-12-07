@@ -39,7 +39,18 @@
 - **Model Registry Service & Endpoints:** Implemented `/api/v1/ai/models/status`, `/api/v1/ai/models`, `/api/v1/ai/models/sync`, and `/api/v1/ai/models/<id>/activate` with strict on-disk artifact verification (`status: "not_trained"` when artifacts are absent).
 - **Tests:** Verified with `16 passed` pytest cases (`test_phase2_module1_registry_and_migrations.py`), `ruff` clean, and MySQL DDL generation.
 
+### Module 2.2 — Local ML Training, Evaluation & Strict Inference (Completed)
+- **Local ML Stack:** Installed TensorFlow `2.18.1`, Scikit-learn `1.9.1`, OpenCV `5.1.0.95`, Pandas, NumPy, Pillow, and Joblib into `backend/.venv` (documented in `ml/requirements.txt`).
+- **Training & Evaluation Scripts (`ml/training/`):**
+  - `train_crop_model.py`: Cross-validates Scikit-learn `RandomForestClassifier` and `ExtraTreesClassifier` pipelines on local CSV datasets, exports `model.joblib`, `metrics.json`, and `manifest.json`.
+  - `train_disease_model.py`: Trains a local `tf.keras` CNN from `<data_dir>/<class_name>/*` image folders (zero remote weight downloads), exports `model.keras`, `class_indices.json`, `metrics.json`, and `manifest.json`.
+  - `evaluate_models.py`: Inspects and summarizes locally trained model manifests and metrics.
+- **OpenCV & Strict Inference (`ml/inference/`):**
+  - `image_preprocessor.py`: OpenCV image decoding, resolution/Laplacian blur/brightness validation, and HSV leaf lesion segmentation (`affected_area_pct` & `severity_level`).
+  - `agronomy_analyzer.py`: Deterministic NPK, pH, temperature, humidity, and rainfall suitability diagnostics.
+  - `crop_predictor.py` & `disease_predictor.py`: Strict local model loaders raising `ModelNotTrainedError` when artifacts are absent, paired with local `treatment_knowledge_base.json`.
+- **Tests:** `20 passed` pytest cases (`test_ml_pipelines.py` + all Phase 1 & Module 2.1 tests).
+
 ### Upcoming Phase 2 Modules
-- **Module 2.2:** Local ML training, evaluation & strict inference (`ml/` — Scikit-learn, TensorFlow, OpenCV).
 - **Module 2.3:** AI Crop Recommendation & Disease Detection prediction/history APIs.
 - **Module 2.4:** React AI Crop Advisor, Disease Scanner & Model Registry UI + Vitest tests.

@@ -1,0 +1,109 @@
+{
+  "healthy": {
+    "display_name": "Healthy Leaf",
+    "symptoms": "Uniform green coloration without necrotic spots, lesions, or powdery growth.",
+    "organic_treatment": [
+      "No curative treatment required; continue regular organic compost and balanced watering."
+    ],
+    "chemical_treatment": [
+      "No fungicide or bactericide spray needed."
+    ],
+    "prevention": [
+      "Maintain field sanitation, proper plant spacing, and periodic scouting."
+    ]
+  },
+  "early_blight": {
+    "display_name": "Early Blight (Alternaria)",
+    "symptoms": "Dark brown concentric ring lesions ('target spots') starting on older lower leaves, often with yellow halos.",
+    "organic_treatment": [
+      "Prune heavily infected lower leaves and destroy away from the plot.",
+      "Apply neem oil or Bacillus subtilis bio-fungicide at 7-10 day intervals."
+    ],
+    "chemical_treatment": [
+      "Apply locally approved protectant fungicides (e.g., Mancozeb or Chlorothalonil) following label dosage."
+    ],
+    "prevention": [
+      "Use drip irrigation to keep foliage dry, mulch soil to prevent splash, and rotate away from Solanaceae for 2-3 seasons."
+    ]
+  },
+  "late_blight": {
+    "display_name": "Late Blight (Phytophthora)",
+    "symptoms": "Water-soaked dark green to brown blotches expanding rapidly, with white mold growth under humid conditions.",
+    "organic_treatment": [
+      "Immediately remove and bag severely infected plants to slow spore spread.",
+      "Apply copper-based bio-fungicide preventively during cool, wet weather."
+    ],
+    "chemical_treatment": [
+      "Consult a local agronomist for targeted systemic oomycete fungicides per regional resistance guidelines."
+    ],
+    "prevention": [
+      "Plant certified disease-free seed/tubers, improve drainage, and avoid overhead irrigation in evening hours."
+    ]
+  },
+  "leaf_spot": {
+    "display_name": "Fungal / Bacterial Leaf Spot",
+    "symptoms": "Circular or angular brown/black spots scattered across leaf lamina, sometimes coalescing into blight.",
+    "organic_treatment": [
+      "Remove affected leaves and apply copper oxychloride or neem-based foliar spray."
+    ],
+    "chemical_treatment": [
+      "Use crop-specific copper or broad-spectrum contact fungicide if spread exceeds threshold."
+    ],
+    "prevention": [
+      "Disinfect pruning tools, practice crop rotation, and avoid working in wet foliage."
+    ]
+  },
+  "powdery_mildew": {
+    "display_name": "Powdery Mildew",
+    "symptoms": "White to gray powdery fungal patches on upper and lower leaf surfaces causing curling and premature drop.",
+    "organic_treatment": [
+      "Spray wettable sulfur or potassium bicarbonate solution early in the morning.",
+      "Apply diluted neem oil thoroughly covering both leaf surfaces."
+    ],
+    "chemical_treatment": [
+      "Rotate triazole or strobilurin fungicides only if severe infection persists."
+    ],
+    "prevention": [
+      "Avoid excessive nitrogen fertilization and prune dense canopies for sunlight and airflow."
+    ]
+  },
+  "rust": {
+    "display_name": "Leaf Rust",
+    "symptoms": "Small raised orange, yellow, or reddish-brown pustules releasing powdery spores on leaf undersides.",
+    "organic_treatment": [
+      "Remove early infected leaves and apply sulfur dust or neem extract."
+    ],
+    "chemical_treatment": [
+      "Apply locally recommended rust fungicide at first sign of pustule spread."
+    ],
+    "prevention": [
+      "Select rust-resistant crop varieties and clear volunteer host weeds between seasons."
+    ]
+  },
+  "bacterial_blight": {
+    "display_name": "Bacterial Blight",
+    "symptoms": "Water-soaked streaks turning yellow-brown along leaf veins and margins, often with bacterial ooze in morning dew.",
+    "organic_treatment": [
+      "Remove infected plant debris and apply copper-based bactericide sprays."
+    ],
+    "chemical_treatment": [
+      "Apply copper hydroxide per agricultural extension guidance; avoid unnecessary nitrogen."
+    ],
+    "prevention": [
+      "Use hot-water or bio-treated seeds, control insect vectors, and ensure proper field drainage."
+    ]
+  },
+  "default": {
+    "display_name": "Detected Plant Stress / Disease",
+    "symptoms": "Visual discoloration, spotting, or lesion patterns detected on leaf surface.",
+    "organic_treatment": [
+      "Isolate severely affected leaves and apply broad-spectrum neem or Trichoderma/Bacillus bio-formulation."
+    ],
+    "chemical_treatment": [
+      "Consult an Agronomist or local Field Officer before applying targeted chemical sprays."
+    ],
+    "prevention": [
+      "Monitor surrounding plots, regulate irrigation moisture, and maintain balanced NPK nutrition."
+    ]
+  }
+}
