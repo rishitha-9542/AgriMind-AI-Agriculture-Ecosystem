@@ -13,6 +13,7 @@ import {
   Menu,
   MessageSquare,
   Package,
+  Radio,
   ScanSearch,
   ShieldCheck,
   Sprout,
@@ -67,6 +68,7 @@ export default function AppLayout() {
     { to: '/community', label: 'Community', icon: MessageSquare, show: hasPermission('community:read') },
     { to: '/logistics', label: 'Logistics', icon: Truck, show: hasPermission('logistics:read') },
     { to: '/analytics', label: 'Analytics', icon: BarChart3, show: hasPermission('analytics:read') },
+    { to: '/iot', label: 'IoT Sensors', icon: Radio, show: hasPermission('iot:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

@@ -1,0 +1,164 @@
+"""Phase 6 IoT Device Registry, Telemetry Ingestion & Alert Rules API Blueprint."""
+
+from flask import Blueprint, Response, jsonify, request
+
+from agrimind.common.decorators import get_current_user, permissions_required
+from agrimind.common.errors import ApiError
+from agrimind.common.pagination import get_pagination_params
+from agrimind.schemas.iot_schemas import (
+    IotAlertRuleCreateSchema,
+    IotDeviceCreateSchema,
+    IotDeviceUpdateSchema,
+    IotTelemetryIngestSchema,
+)
+from agrimind.services.iot_service import IotService
+
+iot_bp = Blueprint("iot", __name__)
+device_create_schema = IotDeviceCreateSchema()
+device_update_schema = IotDeviceUpdateSchema()
+telemetry_schema = IotTelemetryIngestSchema()
+rule_create_schema = IotAlertRuleCreateSchema()
+
+
+def _parse_int_arg(name: str) -> int | None:
+    raw = request.args.get(name)
+    if raw is None or raw == "":
+        return None
+    if not raw.isdigit():
+        raise ApiError(f"Invalid integer value for '{name}'.", status_code=400, code="INVALID_PARAMETER")
+    return int(raw)
+
+
+@iot_bp.get("/devices")
+@permissions_required("iot:read")
+def list_devices():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = IotService.list_devices(
+        user=user,
+        page=page,
+        per_page=per_page,
+        farm_id=_parse_int_arg("farm_id"),
+        device_type=request.args.get("device_type"),
+        status=request.args.get("status"),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@iot_bp.post("/devices")
+@permissions_required("iot:manage")
+def register_device():
+    user = get_current_user()
+    payload = device_create_schema.load(request.get_json(silent=True) or {})
+    record = IotService.register_device(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@iot_bp.get("/devices/<int:device_id>")
+@permissions_required("iot:read")
+def get_device(device_id: int):
+    user = get_current_user()
+    record = IotService.get_device(user, device_id)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@iot_bp.patch("/devices/<int:device_id>")
+@permissions_required("iot:manage")
+def update_device(device_id: int):
+    user = get_current_user()
+    payload = device_update_schema.load(request.get_json(silent=True) or {})
+    record = IotService.update_device(user, device_id, payload)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@iot_bp.post("/devices/<int:device_id>/rotate-key")
+@permissions_required("iot:manage")
+def rotate_device_key(device_id: int):
+    user = get_current_user()
+    record = IotService.rotate_device_key(user, device_id)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@iot_bp.post("/telemetry")
+@permissions_required("iot:manage")
+def ingest_telemetry():
+    user = get_current_user()
+    payload = telemetry_schema.load(request.get_json(silent=True) or {})
+    record = IotService.ingest_authenticated_telemetry(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@iot_bp.post("/ingest")
+def ingest_hardware_webhook():
+    payload = telemetry_schema.load(request.get_json(silent=True) or {})
+    raw_key = request.headers.get("X-Device-Key")
+    record = IotService.ingest_hardware_webhook(raw_key, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@iot_bp.get("/readings")
+@permissions_required("iot:read")
+def list_readings():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    anomalies_only = str(request.args.get("anomalies_only", "")).lower() in {"1", "true", "yes"}
+    data = IotService.list_readings(
+        user=user,
+        page=page,
+        per_page=per_page,
+        farm_id=_parse_int_arg("farm_id"),
+        plot_id=_parse_int_arg("plot_id"),
+        device_id=_parse_int_arg("device_id"),
+        anomalies_only=anomalies_only,
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@iot_bp.get("/readings/export.csv")
+@permissions_required("iot:read")
+def export_readings_csv():
+    user = get_current_user()
+    csv_text = IotService.export_readings_csv(
+        user=user,
+        farm_id=_parse_int_arg("farm_id"),
+        device_id=_parse_int_arg("device_id"),
+    )
+    return Response(
+        csv_text,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=iot_telemetry_readings.csv"},
+    )
+
+
+@iot_bp.get("/devices/<int:device_id>/analytics")
+@permissions_required("iot:read")
+def get_device_analytics(device_id: int):
+    user = get_current_user()
+    limit = _parse_int_arg("limit") or 30
+    data = IotService.get_device_analytics(user, device_id, limit=limit)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@iot_bp.get("/rules")
+@permissions_required("iot:read")
+def list_rules():
+    user = get_current_user()
+    items = IotService.list_rules(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@iot_bp.post("/rules")
+@permissions_required("iot:manage")
+def create_rule():
+    user = get_current_user()
+    payload = rule_create_schema.load(request.get_json(silent=True) or {})
+    record = IotService.create_rule(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@iot_bp.delete("/rules/<int:rule_id>")
+@permissions_required("iot:manage")
+def delete_rule(rule_id: int):
+    user = get_current_user()
+    IotService.delete_rule(user, rule_id)
+    return jsonify({"status": "ok", "data": {"deleted": True, "id": rule_id}}), 200

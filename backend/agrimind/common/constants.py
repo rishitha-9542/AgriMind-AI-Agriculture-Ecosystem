@@ -45,6 +45,8 @@ ROLE_DEFINITIONS = {
             "logistics:read",
             "logistics:manage",
             "analytics:read",
+            "iot:read",
+            "iot:manage",
         ],
     },
     "farmer": {
@@ -81,6 +83,8 @@ ROLE_DEFINITIONS = {
             "logistics:read",
             "logistics:manage",
             "analytics:read",
+            "iot:read",
+            "iot:manage",
         ],
     },
     "agronomist": {
@@ -110,6 +114,7 @@ ROLE_DEFINITIONS = {
             "community:post",
             "logistics:read",
             "analytics:read",
+            "iot:read",
         ],
     },
     "field_officer": {
@@ -146,6 +151,8 @@ ROLE_DEFINITIONS = {
             "logistics:read",
             "logistics:manage",
             "analytics:read",
+            "iot:read",
+            "iot:manage",
         ],
     },
 }
@@ -251,6 +258,28 @@ COMMUNITY_CATEGORIES = (
 VEHICLE_TYPES = ("pickup_van", "mini_truck", "refrigerated_van", "tractor_trailer", "heavy_truck")
 VEHICLE_STATUSES = ("available", "on_trip", "maintenance", "retired")
 SHIPMENT_STATUSES = ("scheduled", "picked_up", "in_transit", "out_for_delivery", "delivered", "cancelled")
+
+IOT_DEVICE_TYPES = (
+    "soil_moisture",
+    "weather_node",
+    "water_flow",
+    "ec_ph_probe",
+    "cold_storage_probe",
+)
+IOT_DEVICE_STATUSES = ("online", "offline", "maintenance", "decommissioned")
+IOT_METRIC_KEYS = (
+    "soil_moisture_pct",
+    "soil_temp_c",
+    "soil_ec_ds_m",
+    "soil_ph",
+    "air_temp_c",
+    "humidity_pct",
+    "rainfall_mm",
+    "water_flow_lpm",
+    "battery_pct",
+)
+IOT_RULE_OPERATORS = ("gt", "gte", "lt", "lte", "outside_range")
+IOT_SEVERITIES = ("info", "warning", "critical")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
