@@ -221,3 +221,28 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- AgriMind Project Additions ---
+# Node.js / React Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# Local uploads, exports, and runtime storage
+backend/storage/uploads/
+backend/storage/exports/
+
+# Local ML raw/processed datasets and binary model weights
+ml/datasets/raw/*
+!ml/datasets/raw/.gitkeep
+ml/datasets/processed/*
+!ml/datasets/processed/.gitkeep
+ml/models/crop_recommendation/*.joblib
+ml/models/disease_detection/*.keras
+ml/models/disease_detection/*.h5
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+

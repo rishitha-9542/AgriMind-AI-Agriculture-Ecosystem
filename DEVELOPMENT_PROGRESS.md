@@ -1,0 +1,35 @@
+# AgriMind Development Progress
+
+## Phase 0 — Repository Hygiene & Project Scaffolding (Completed)
+- Preserved existing `README.md` and `LICENSE`, extended `.gitignore` for Node/React, local uploads/exports, and ML datasets/weights.
+- Created `backend/` (Flask app factory, SQLAlchemy, Flask-Migrate/Alembic, unified error handling, `/api/v1/health`, pytest + ruff).
+- Created `frontend/` (React + Vite + Axios client + responsive shell).
+- Created `ml/` local workspace layout and `docs/architecture.md`.
+
+## Phase 1 — Authentication, RBAC & Core Platform (Completed)
+### Backend (`backend/agrimind/`)
+- **Database Models & Reversible Alembic Migration (`20261207_0001`):**
+  - `roles`, `users`, `user_profiles`, `refresh_tokens`, `password_reset_tokens`, `audit_logs`, `farms`, `farm_plots`, `plot_histories`.
+  - Foreign keys, unique constraints (`uq_roles_name`, `uq_users_email`, `uq_user_profiles_user_id`, `uq_refresh_tokens_jti`, `uq_password_reset_tokens_hash`, `uq_farms_farm_code`, `uq_farms_owner_name`, `uq_farm_plots_farm_code`), and indexes.
+- **Authentication & Security:**
+  - Registration (self-registration restricted to `farmer`, `agronomist`, `field_officer`), bcrypt password hashing (`rounds=12`), login, JWT access + refresh rotation, logout with token revocation, forgot/reset password with hashed single-use tokens, change password.
+- **RBAC:**
+  - Seeded roles: `admin`, `farmer`, `agronomist`, `field_officer` with editable `permissions_json`.
+  - `@auth_required`, `@roles_required`, and `@permissions_required` decorators.
+- **Profiles & Audit Logs:**
+  - Profile CRUD, magic-byte-validated local image upload & serving, notification preferences, personal activity history, and Admin audit log viewer.
+- **Farms & Plots:**
+  - Farm CRUD, farm ownership & field officer assignment, farm capacity validation, Plot CRUD, and automatic `PlotHistory` tracking on crop/status updates.
+  - Role-specific `/api/v1/dashboard/summary` aggregation.
+- **CLI Admin Seeder:** `backend/scripts/create_admin.py`.
+
+### Frontend (`frontend/src/`)
+- JWT refresh interceptor (`src/api/client.js`) and `AuthContext` (`src/context/AuthContext.jsx`).
+- Role-protected routing (`ProtectedRoute.jsx`) and responsive collapsible sidebar/topbar layout (`AppLayout.jsx`).
+- Pages: Login, Register, Forgot/Reset Password, Role-specific Dashboard, Farms Directory, Farm Detail + Plot Creation, Plots Directory, Plot Detail + History Timeline, Profile + Avatar + Activity History, Admin Users, Admin Roles & Permissions, and Admin Audit Logs.
+
+### Pending Environment Step for Live MySQL Execution
+- Create `agrimind_db` and `agrimind_test_db` using `backend/scripts/init_mysql.sql`, copy `backend/.env.example` to `backend/.env` with your MySQL credentials, and run `flask --app app.py db upgrade` + `python scripts/create_admin.py`.
+
+## Phase 2 — Upcoming
+- Local AI/ML Crop Recommendation (Scikit-learn) and Crop Disease Detection (TensorFlow + OpenCV) with strict `503 MODEL_NOT_TRAINED` honesty handling when model artifacts are absent.
