@@ -2,6 +2,7 @@
 
 from agrimind.extensions import db  # noqa: F401
 from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
+from agrimind.models.consultation import ConsultationMessage, ExpertConsultation
 from agrimind.models.equipment import (
     EquipmentAsset,
     EquipmentBooking,
@@ -75,4 +76,6 @@ __all__ = [
     "FarmExpenseBudget",
     "GovernmentScheme",
     "SchemeApplication",
+    "ExpertConsultation",
+    "ConsultationMessage",
 ]
