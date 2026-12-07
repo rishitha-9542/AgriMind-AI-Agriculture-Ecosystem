@@ -2,7 +2,12 @@
 
 from marshmallow import Schema, fields, validate
 
-from agrimind.common.constants import IRRIGATION_FREQUENCIES, IRRIGATION_METHODS
+from agrimind.common.constants import (
+    BUDGET_PERIODS,
+    IRRIGATION_FREQUENCIES,
+    IRRIGATION_METHODS,
+    WATER_SOURCES,
+)
 
 
 class IrrigationScheduleCreateSchema(Schema):
@@ -32,3 +37,29 @@ class IrrigationScheduleUpdateSchema(Schema):
     duration_minutes = fields.Int(validate=validate.Range(min=5, max=1440))
     planned_liters = fields.Float(validate=validate.Range(min=1.0, max=5000000.0))
     notes = fields.Str(allow_none=True, validate=validate.Length(max=2000))
+
+
+class WaterLogCreateSchema(Schema):
+    plot_id = fields.Int(required=True)
+    schedule_id = fields.Int(load_default=None, allow_none=True)
+    irrigated_date = fields.Date(required=True)
+    water_source = fields.Str(load_default="borewell", validate=validate.OneOf(WATER_SOURCES))
+    irrigation_method = fields.Str(load_default="Drip", validate=validate.OneOf(IRRIGATION_METHODS))
+    volume_liters = fields.Float(required=True, validate=validate.Range(min=1.0, max=10000000.0))
+    duration_minutes = fields.Int(load_default=45, validate=validate.Range(min=1, max=1440))
+    flow_rate_lpm = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.1, max=50000.0))
+    moisture_before_pct = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=100.0))
+    moisture_after_pct = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=100.0))
+    pump_energy_kwh = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=5000.0))
+    notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
+
+
+class WaterBudgetCreateSchema(Schema):
+    farm_id = fields.Int(required=True)
+    water_source = fields.Str(load_default="borewell", validate=validate.OneOf(WATER_SOURCES))
+    period_type = fields.Str(load_default="monthly", validate=validate.OneOf(BUDGET_PERIODS))
+    period_start = fields.Date(required=True)
+    period_end = fields.Date(required=True)
+    allocated_liters = fields.Float(required=True, validate=validate.Range(min=1.0, max=100000000.0))
+    alert_threshold_pct = fields.Int(load_default=80, validate=validate.Range(min=10, max=100))
+    notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))

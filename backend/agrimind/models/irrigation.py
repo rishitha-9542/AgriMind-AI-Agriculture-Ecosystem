@@ -64,3 +64,100 @@ class IrrigationSchedule(TimestampMixin, db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class WaterConsumptionLog(TimestampMixin, db.Model):
+    """Measured irrigation water application event for a plot."""
+
+    __tablename__ = "water_consumption_logs"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="CASCADE"), nullable=False, index=True)
+    schedule_id = db.Column(BIGINT_PK, db.ForeignKey("irrigation_schedules.id", ondelete="SET NULL"), nullable=True, index=True)
+    logged_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    log_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    irrigated_date = db.Column(db.Date, nullable=False, index=True)
+    water_source = db.Column(db.String(40), nullable=False, default="borewell", index=True)
+    irrigation_method = db.Column(db.String(40), nullable=False, default="Drip")
+    volume_liters = db.Column(db.Numeric(12, 2), nullable=False)
+    duration_minutes = db.Column(db.Integer, nullable=False, default=45)
+    flow_rate_lpm = db.Column(db.Numeric(10, 2), nullable=True)
+    moisture_before_pct = db.Column(db.Numeric(5, 2), nullable=True)
+    moisture_after_pct = db.Column(db.Numeric(5, 2), nullable=True)
+    pump_energy_kwh = db.Column(db.Numeric(8, 2), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    plot = db.relationship("FarmPlot", foreign_keys=[plot_id])
+    schedule = db.relationship("IrrigationSchedule", foreign_keys=[schedule_id])
+    logged_by = db.relationship("User", foreign_keys=[logged_by_id])
+
+    def to_dict(self) -> dict:
+        before = float(self.moisture_before_pct) if self.moisture_before_pct is not None else None
+        after = float(self.moisture_after_pct) if self.moisture_after_pct is not None else None
+        moisture_gain = round(after - before, 2) if before is not None and after is not None else None
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "plot_id": self.plot_id,
+            "plot_name": self.plot.name if self.plot else None,
+            "schedule_id": self.schedule_id,
+            "schedule_code": self.schedule.schedule_code if self.schedule else None,
+            "logged_by_id": self.logged_by_id,
+            "logged_by_name": self.logged_by.full_name if self.logged_by else None,
+            "log_code": self.log_code,
+            "irrigated_date": self.irrigated_date.isoformat() if self.irrigated_date else None,
+            "water_source": self.water_source,
+            "irrigation_method": self.irrigation_method,
+            "volume_liters": float(self.volume_liters),
+            "duration_minutes": self.duration_minutes,
+            "flow_rate_lpm": float(self.flow_rate_lpm) if self.flow_rate_lpm is not None else None,
+            "moisture_before_pct": before,
+            "moisture_after_pct": after,
+            "moisture_gain_pct": moisture_gain,
+            "pump_energy_kwh": float(self.pump_energy_kwh) if self.pump_energy_kwh is not None else None,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class WaterSourceBudget(TimestampMixin, db.Model):
+    """Water allocation quota and alert threshold per farm and source."""
+
+    __tablename__ = "water_budgets"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    water_source = db.Column(db.String(40), nullable=False, default="borewell", index=True)
+    period_type = db.Column(db.String(30), nullable=False, default="monthly")
+    period_start = db.Column(db.Date, nullable=False, index=True)
+    period_end = db.Column(db.Date, nullable=False, index=True)
+    allocated_liters = db.Column(db.Numeric(14, 2), nullable=False)
+    alert_threshold_pct = db.Column(db.Integer, nullable=False, default=80)
+    notes = db.Column(db.Text, nullable=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "created_by_id": self.created_by_id,
+            "water_source": self.water_source,
+            "period_type": self.period_type,
+            "period_start": self.period_start.isoformat() if self.period_start else None,
+            "period_end": self.period_end.isoformat() if self.period_end else None,
+            "allocated_liters": float(self.allocated_liters),
+            "alert_threshold_pct": self.alert_threshold_pct,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }

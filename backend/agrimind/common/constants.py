@@ -91,6 +91,8 @@ LAB_REPORT_STATUSES = ("pending", "verified", "rejected")
 IRRIGATION_METHODS = ("Drip", "Sprinkler", "Flood", "Furrow", "Canal", "Manual")
 IRRIGATION_STATUSES = ("active", "paused", "completed", "cancelled")
 IRRIGATION_FREQUENCIES = ("daily", "alternate_days", "every_3_days", "weekly", "custom")
+WATER_SOURCES = ("borewell", "canal", "rain_harvest", "drip_tank", "river", "municipal", "other")
+BUDGET_PERIODS = ("weekly", "monthly", "seasonal")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
