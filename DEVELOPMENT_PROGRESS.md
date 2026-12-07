@@ -51,6 +51,13 @@
   - `crop_predictor.py` & `disease_predictor.py`: Strict local model loaders raising `ModelNotTrainedError` when artifacts are absent, paired with local `treatment_knowledge_base.json`.
 - **Tests:** `20 passed` pytest cases (`test_ml_pipelines.py` + all Phase 1 & Module 2.1 tests).
 
-### Upcoming Phase 2 Modules
-- **Module 2.3:** AI Crop Recommendation & Disease Detection prediction/history APIs.
+### Module 2.3 — AI Prediction & History APIs (Completed)
+- **Validation & Security (`backend/agrimind/schemas/ai_schemas.py`, `common/security.py`):** Added `CropRecommendSchema` agronomic range validation and shared magic-byte leaf image storage (`UPLOAD_FOLDER/leaf_images/`).
+- **Prediction Service & Endpoints (`services/ai_prediction_service.py`, `api/ai.py`):**
+  - `POST /api/v1/ai/crop-recommend` & `GET /api/v1/ai/crop-recommendations`
+  - `POST /api/v1/ai/disease-detect`, `GET /api/v1/ai/disease-detections`, & `GET /api/v1/ai/disease-detections/image/<filename>`
+  - Enforces `ai:predict` / `ai:history_read` permissions, farm/plot access ownership, audit logging, and strict `503 MODEL_NOT_TRAINED` when local trained artifacts are absent.
+- **Tests:** Verified in `test_phase2_module3_ai_apis.py` (`2 passed`) and `ruff check` clean.
+
+### Upcoming Phase 2 Module
 - **Module 2.4:** React AI Crop Advisor, Disease Scanner & Model Registry UI + Vitest tests.

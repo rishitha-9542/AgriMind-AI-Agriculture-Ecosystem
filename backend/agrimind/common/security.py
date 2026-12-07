@@ -46,8 +46,8 @@ def hash_reset_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
-def save_profile_image(file_storage: FileStorage) -> str:
-    """Validate uploaded image magic bytes and store under UPLOAD_FOLDER/profiles/."""
+def _validate_and_save_image(file_storage: FileStorage, subdir: str) -> tuple[str, Path]:
+    """Validate uploaded image magic bytes and save under UPLOAD_FOLDER/<subdir>/."""
     if not file_storage or not file_storage.filename:
         raise ApiError("No image file provided.", status_code=400, code="IMAGE_REQUIRED")
 
@@ -69,10 +69,21 @@ def save_profile_image(file_storage: FileStorage) -> str:
             code="INVALID_IMAGE_FORMAT",
         )
 
-    profiles_dir = Path(current_app.config["UPLOAD_FOLDER"]) / "profiles"
-    profiles_dir.mkdir(parents=True, exist_ok=True)
+    target_dir = Path(current_app.config["UPLOAD_FOLDER"]) / subdir
+    target_dir.mkdir(parents=True, exist_ok=True)
 
     filename = f"{uuid.uuid4().hex}.{ext}"
-    dest_path = profiles_dir / filename
+    dest_path = target_dir / filename
     file_storage.save(dest_path)
+    return filename, dest_path
+
+
+def save_profile_image(file_storage: FileStorage) -> str:
+    """Validate uploaded profile image and store under UPLOAD_FOLDER/profiles/."""
+    filename, _ = _validate_and_save_image(file_storage, "profiles")
     return filename
+
+
+def save_leaf_image(file_storage: FileStorage) -> tuple[str, Path]:
+    """Validate uploaded leaf image and store under UPLOAD_FOLDER/leaf_images/."""
+    return _validate_and_save_image(file_storage, "leaf_images")
