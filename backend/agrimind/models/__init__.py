@@ -25,6 +25,7 @@ from agrimind.models.marketplace import (
     MarketplaceOrderItem,
     MarketplacePayment,
 )
+from agrimind.models.marketplace_extras import MarketplacePriceOffer, MarketplaceReview
 from agrimind.models.schemes import GovernmentScheme, SchemeApplication
 from agrimind.models.logistics import LogisticsShipment, LogisticsVehicle, ShipmentCheckpoint
 from agrimind.models.inventory import (
@@ -80,6 +81,8 @@ __all__ = [
     "MarketplaceOrder",
     "MarketplaceOrderItem",
     "MarketplacePayment",
+    "MarketplaceReview",
+    "MarketplacePriceOffer",
     "FinanceTransaction",
     "FarmExpenseBudget",
     "GovernmentScheme",

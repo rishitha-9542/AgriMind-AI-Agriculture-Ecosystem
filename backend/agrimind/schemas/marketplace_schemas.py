@@ -73,4 +73,22 @@ class MarketplacePaymentCreateSchema(Schema):
 
 class MarketplacePayoutSettleSchema(Schema):
     payout_reference = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=100))
+
+
+class MarketplaceReviewCreateSchema(Schema):
+    rating = fields.Int(required=True, validate=validate.Range(min=1, max=5))
+    freshness_score = fields.Int(load_default=5, validate=validate.Range(min=1, max=5))
+    comment = fields.Str(required=True, validate=validate.Length(min=3, max=2000))
+
+
+class MarketplaceOfferCreateSchema(Schema):
+    requested_quantity = fields.Float(required=True, validate=validate.Range(min=0.1, max=10000000.0))
+    offered_price_per_unit = fields.Float(required=True, validate=validate.Range(min=0.1, max=1000000.0))
+    buyer_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
+
+
+class MarketplaceOfferRespondSchema(Schema):
+    action = fields.Str(required=True, validate=validate.OneOf(("accepted", "rejected", "countered")))
+    counter_price_per_unit = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.1, max=1000000.0))
+    seller_response = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
     notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
