@@ -6,6 +6,7 @@ import {
   Droplets,
   FlaskConical,
   Grid2x2,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -57,6 +58,7 @@ export default function AppLayout() {
     { to: '/equipment', label: 'Equipment Rental', icon: Wrench, show: hasPermission('equipment:read') },
     { to: '/marketplace', label: 'Marketplace', icon: Store, show: hasPermission('marketplace:read') },
     { to: '/finance', label: 'Farm Finance', icon: Wallet, show: hasPermission('finance:read') },
+    { to: '/schemes', label: 'Govt Schemes', icon: Landmark, show: hasPermission('schemes:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

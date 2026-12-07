@@ -18,7 +18,7 @@ from agrimind.models.marketplace import (
     MarketplaceOrderItem,
     MarketplacePayment,
 )
-from agrimind.models.schemes import GovernmentScheme
+from agrimind.models.schemes import GovernmentScheme, SchemeApplication
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -74,4 +74,5 @@ __all__ = [
     "FinanceTransaction",
     "FarmExpenseBudget",
     "GovernmentScheme",
+    "SchemeApplication",
 ]

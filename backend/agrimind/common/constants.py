@@ -205,6 +205,7 @@ SCHEME_CATEGORIES = (
     "credit_interest",
     "other",
 )
+SCHEME_APPLICATION_STATUSES = ("submitted", "under_review", "approved", "disbursed", "rejected")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

@@ -2,7 +2,7 @@
 
 from marshmallow import Schema, fields, validate
 
-from agrimind.common.constants import SCHEME_CATEGORIES
+from agrimind.common.constants import SCHEME_APPLICATION_STATUSES, SCHEME_CATEGORIES
 
 
 class GovernmentSchemeCreateSchema(Schema):
@@ -39,3 +39,20 @@ class GovernmentSchemeUpdateSchema(Schema):
     is_active = fields.Bool()
     description = fields.Str(validate=validate.Length(min=5, max=4000))
     benefits_summary = fields.Str(allow_none=True, validate=validate.Length(max=2000))
+
+
+class SchemeApplicationCreateSchema(Schema):
+    scheme_id = fields.Int(required=True)
+    farm_id = fields.Int(required=True)
+    requested_benefit_amount = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=100000000.0))
+    submitted_documents = fields.List(fields.Str(), load_default=list)
+    notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
+
+
+class SchemeApplicationReviewSchema(Schema):
+    status = fields.Str(
+        required=True,
+        validate=validate.OneOf(tuple(s for s in SCHEME_APPLICATION_STATUSES if s != "submitted")),
+    )
+    approved_amount = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=100000000.0))
+    reviewer_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
