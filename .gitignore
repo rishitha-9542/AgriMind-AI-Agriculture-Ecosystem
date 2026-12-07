@@ -230,17 +230,16 @@ frontend/.vite/
 npm-debug.log*
 
 # Local uploads, exports, and runtime storage
-backend/storage/uploads/
-backend/storage/exports/
+backend/storage/
 
 # Local ML raw/processed datasets and binary model weights
 ml/datasets/raw/*
 !ml/datasets/raw/.gitkeep
 ml/datasets/processed/*
 !ml/datasets/processed/.gitkeep
-ml/models/crop_recommendation/*.joblib
-ml/models/disease_detection/*.keras
-ml/models/disease_detection/*.h5
+ml/models/**/*.joblib
+ml/models/**/*.keras
+ml/models/**/*.h5
 
 # OS & editor files
 .DS_Store

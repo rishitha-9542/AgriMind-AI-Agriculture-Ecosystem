@@ -97,35 +97,82 @@ def train_disease_detection_model(
     import tensorflow as tf
 
     tf.keras.utils.set_random_seed(random_state)
-    target_size = (img_size, img_size)
-    X, y, classes = load_local_leaf_dataset(data_dir, img_size=target_size)
+    root = Path(data_dir)
+    if not root.is_dir():
+        raise DatasetValidationError(f"Disease dataset directory not found at {root}.")
 
-    X_train, X_val, y_train, y_val = train_test_split(
-        X, y, test_size=0.2, random_state=random_state, stratify=y
+    class_dirs = sorted([p for p in root.iterdir() if p.is_dir()])
+    if len(class_dirs) < 2:
+        raise DatasetValidationError("Disease dataset directory must contain at least 2 class subdirectories.")
+
+    target_size = (img_size, img_size)
+    total_files = sum(
+        len([f for f in c.iterdir() if f.is_file() and f.suffix.lower() in ALLOWED_EXTENSIONS])
+        for c in class_dirs
     )
+
+    if total_files <= 200:
+        # Small dataset path (e.g., fast unit tests with < 200 images)
+        X, y, classes = load_local_leaf_dataset(data_dir, img_size=target_size)
+        X_train, X_val, y_train, y_val = train_test_split(
+            X, y, test_size=0.2, random_state=random_state, stratify=y
+        )
+        train_ds = tf.data.Dataset.from_tensor_slices((X_train, y_train)).batch(min(batch_size, len(X_train)))
+        val_ds = tf.data.Dataset.from_tensor_slices((X_val, y_val)).batch(min(batch_size, len(X_val)))
+        train_count = int(len(X_train))
+    else:
+        # Streaming disk-backed pipeline for real datasets like PlantVillage
+        raw_train_ds = tf.keras.utils.image_dataset_from_directory(
+            str(root),
+            validation_split=0.2,
+            subset="training",
+            seed=random_state,
+            image_size=target_size,
+            batch_size=batch_size,
+            label_mode="int",
+        )
+        raw_val_ds = tf.keras.utils.image_dataset_from_directory(
+            str(root),
+            validation_split=0.2,
+            subset="validation",
+            seed=random_state,
+            image_size=target_size,
+            batch_size=batch_size,
+            label_mode="int",
+        )
+        classes = list(raw_train_ds.class_names)
+        train_count = int(tf.data.experimental.cardinality(raw_train_ds).numpy() * batch_size)
+
+        autotune = tf.data.AUTOTUNE
+        train_ds = raw_train_ds.map(lambda x, y: (tf.cast(x, tf.float32) / 255.0, y), num_parallel_calls=autotune).prefetch(autotune)
+        val_ds = raw_val_ds.map(lambda x, y: (tf.cast(x, tf.float32) / 255.0, y), num_parallel_calls=autotune).prefetch(autotune)
 
     model = build_local_leaf_cnn(num_classes=len(classes), img_size=target_size)
     callbacks = [
         tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=3, restore_best_weights=True),
     ]
     history = model.fit(
-        X_train,
-        y_train,
-        validation_data=(X_val, y_val),
+        train_ds,
+        validation_data=val_ds,
         epochs=epochs,
-        batch_size=min(batch_size, len(X_train)),
         callbacks=callbacks,
         verbose=1,
     )
 
-    val_probs = model.predict(X_val, verbose=0)
+    y_val_true = []
+    val_probs_list = []
+    for batch_x, batch_y in val_ds:
+        y_val_true.extend(batch_y.numpy().tolist())
+        val_probs_list.append(model.predict(batch_x, verbose=0))
+    val_probs = np.vstack(val_probs_list)
     val_preds = np.argmax(val_probs, axis=1)
+    y_val_arr = np.asarray(y_val_true, dtype=np.int32)
 
     metrics = {
-        "accuracy": round(float(accuracy_score(y_val, val_preds)), 4),
-        "f1_macro": round(float(f1_score(y_val, val_preds, average="macro", zero_division=0)), 4),
-        "train_samples": int(len(X_train)),
-        "val_samples": int(len(X_val)),
+        "accuracy": round(float(accuracy_score(y_val_arr, val_preds)), 4),
+        "f1_macro": round(float(f1_score(y_val_arr, val_preds, average="macro", zero_division=0)), 4),
+        "train_samples": train_count,
+        "val_samples": int(len(y_val_arr)),
         "num_classes": len(classes),
         "epochs_trained": len(history.history.get("loss", [])),
     }

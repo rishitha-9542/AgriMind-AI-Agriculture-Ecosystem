@@ -1,0 +1,28 @@
+{
+  "task_type": "crop_recommendation",
+  "version": "v1.0.0",
+  "algorithm": "RandomForestClassifier",
+  "dataset_name": "crop_recommendation_clean.csv",
+  "artifact_file": "model.joblib",
+  "metrics_file": "metrics.json",
+  "trained_at": "2026-12-07T13:17:48.443522+00:00",
+  "metrics": {
+    "accuracy": 0.9955,
+    "precision_macro": 0.9957,
+    "recall_macro": 0.9955,
+    "f1_macro": 0.9955,
+    "cv_comparison": {
+      "RandomForestClassifier": {
+        "cv_f1_macro_mean": 0.9932,
+        "cv_f1_macro_std": 0.0046
+      },
+      "ExtraTreesClassifier": {
+        "cv_f1_macro_mean": 0.992,
+        "cv_f1_macro_std": 0.0028
+      }
+    },
+    "train_samples": 1760,
+    "test_samples": 440,
+    "num_classes": 22
+  }
+}

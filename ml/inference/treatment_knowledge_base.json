@@ -93,6 +93,45 @@
       "Use hot-water or bio-treated seeds, control insect vectors, and ensure proper field drainage."
     ]
   },
+  "bacterial_spot": {
+    "display_name": "Bacterial Leaf Spot (Xanthomonas)",
+    "symptoms": "Small water-soaked circular spots turning dark brown to black with yellow halos, leading to shot-hole tearing or leaf drop.",
+    "organic_treatment": [
+      "Prune heavily spotted leaves and apply copper octanoate or Bacillus-based bio-bactericide."
+    ],
+    "chemical_treatment": [
+      "Apply fixed copper plus mancozeb tank mix following local extension label intervals."
+    ],
+    "prevention": [
+      "Use pathogen-free certified seed, avoid overhead watering, and sanitize stakes and tools."
+    ]
+  },
+  "apple_scab": {
+    "display_name": "Apple Scab (Venturia inaequalis)",
+    "symptoms": "Olive-green to dark velvety spots on leaf surfaces that thicken, pucker, and cause premature leaf yellowing and drop.",
+    "organic_treatment": [
+      "Rake and compost or remove fallen leaves to cut overwintering inoculum; apply wettable sulfur or lime-sulfur sprays."
+    ],
+    "chemical_treatment": [
+      "Use protectant fungicides (Captan or Mancozeb) during primary ascospore discharge periods."
+    ],
+    "prevention": [
+      "Prune tree canopies for rapid drying after rain and plant scab-resistant apple cultivars."
+    ]
+  },
+  "northern_leaf_blight": {
+    "display_name": "Northern Corn Leaf Blight (Exserohilum turcicum)",
+    "symptoms": "Long, cigar-shaped grayish-green to tan necrotic lesions (2.5–15 cm) running parallel to maize leaf veins.",
+    "organic_treatment": [
+      "Remove heavily infected lower leaves in small plots and apply Trichoderma or Bacillus biological protectants."
+    ],
+    "chemical_treatment": [
+      "If disease reaches upper ear leaves before silking, consult an agronomist for strobilurin/triazole fungicide application."
+    ],
+    "prevention": [
+      "Plant resistant maize hybrids, rotate away from corn for 1–2 seasons, and manage infected crop residue."
+    ]
+  },
   "default": {
     "display_name": "Detected Plant Stress / Disease",
     "symptoms": "Visual discoloration, spotting, or lesion patterns detected on leaf surface.",

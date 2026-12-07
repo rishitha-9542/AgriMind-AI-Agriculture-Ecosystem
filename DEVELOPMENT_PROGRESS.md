@@ -62,7 +62,16 @@
   - `DiseaseDetectionPage.jsx`: Leaf image upload & preview, OpenCV lesion coverage & severity badges, treatment/prevention tabs, detection history, and `MODEL_NOT_TRAINED` banner.
   - `AiModelsPage.jsx`: Admin model registry viewer, local `ml/models/` sync, and version activation.
 - **Navigation & Routing (`AppLayout.jsx`, `App.jsx`):** Permission-gated `/ai/crop-advisor`, `/ai/disease-scanner`, and `/admin/ai-models` routes.
-- **Tests:** `13 passed` Vitest cases (`Phase2AiPages.test.jsx` + Phase 1 tests) and clean Vite production build.
+- **Tests:** `14 passed` Vitest cases (`Phase2AiPages.test.jsx` including file-upload disease scan + Phase 1 tests) and clean Vite production build.
+
+### Module 2.5 — Dataset Acquisition, Training, Evaluation & Live Verification (Completed)
+- **Datasets & Provenance (`ml/datasets/DATASET_SOURCES.md`, `ml/datasets/validate_and_preprocess.py`):**
+  - Crop Recommendation: `2,200` clean rows across `22` balanced crops (`100` samples/class) validated and saved to `ml/datasets/processed/crop_recommendation_clean.csv`.
+  - PlantVillage Subset (CC0 1.0 Public Domain): `16,228` validated RGB leaf images across `13` classes (`0` corrupted, `0` undersized).
+- **Trained Local Models (`ml/models/`):**
+  - `crop_recommendation/v1.0.0/model.joblib` (`RandomForestClassifier`): 5-fold CV F1 `0.9932`, holdout test accuracy `0.9955` (`440` samples), macro F1 `0.9955`.
+  - `disease_detection/v1.0.0/model.keras` (`LocalLeafCNN`, 5 epochs early-stopped): validation accuracy `0.8268` (`3,245` samples), macro F1 `0.7982`.
+- **Live Registry & Prediction Verification:** Registered both `v1.0.0` artifacts via `/api/v1/ai/models/sync` and verified live `/api/v1/ai/crop-recommend` and `/api/v1/ai/disease-detect` responses through both `test_phase2_trained_models_live.py` and the Vite proxy (`http://localhost:5173/api/v1`).
 
 ## Phase 3 — Upcoming
 - Soil Testing & Lab Reports, Irrigation & Water Management, and Seeds/Fertilizers Inventory Management.

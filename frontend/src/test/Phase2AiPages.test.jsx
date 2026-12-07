@@ -159,6 +159,79 @@ describe('Phase 2 AI Pages', () => {
     expect(screen.getByRole('button', { name: /Analyze Leaf Disease/i })).toBeDisabled();
   });
 
+  it('uploads leaf image and renders disease diagnosis, severity, and treatment on DiseaseDetectionPage', async () => {
+    global.URL.createObjectURL = vi.fn(() => 'blob:mock-leaf-preview');
+    global.URL.revokeObjectURL = vi.fn();
+
+    apiClient.get.mockImplementation((url) => {
+      if (url === '/auth/me') {
+        return Promise.resolve({
+          data: { data: { id: 2, full_name: 'Farmer A', role: 'farmer', permissions: ['ai:predict', 'ai:history_read'] } },
+        });
+      }
+      if (url === '/ai/models/status') {
+        return Promise.resolve({
+          data: {
+            data: {
+              disease_detection: {
+                ready: true,
+                status: 'ready',
+                active_model: { version: 'v1.0.0', algorithm: 'LocalLeafCNN' },
+              },
+            },
+          },
+        });
+      }
+      if (url === '/farms' || url === '/plots' || url === '/ai/disease-detections') {
+        return Promise.resolve({ data: { data: { items: [], pagination: { page: 1, pages: 1, total: 0 } } } });
+      }
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+
+    apiClient.post.mockResolvedValueOnce({
+      data: {
+        data: {
+          id: 11,
+          crop_name: 'Tomato',
+          predicted_disease: 'Tomato___Early_blight',
+          confidence_score: 0.94,
+          severity_level: 'moderate',
+          affected_area_pct: 22.5,
+          model_version: 'v1.0.0',
+          image_url: '/api/v1/ai/disease-detections/image/sample.png',
+          image_quality: { width: 256, height: 256, is_blurry: false },
+          top_predictions: [{ disease: 'Tomato___Early_blight', confidence: 0.94 }],
+          treatment_advice: {
+            disease_display_name: 'Early Blight (Alternaria)',
+            symptoms: 'Dark brown concentric ring lesions.',
+            organic_treatment: ['Apply neem oil spray.'],
+            chemical_treatment: ['Apply protectant fungicide.'],
+            prevention: ['Use drip irrigation.'],
+          },
+        },
+      },
+    });
+
+    const { container } = renderWithAuth(<DiseaseDetectionPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Analyze Leaf Disease/i })).not.toBeDisabled();
+    });
+
+    const fileInput = container.querySelector('input[type="file"]');
+    const leafFile = new File([new Uint8Array([137, 80, 78, 71])], 'tomato_blight.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [leafFile] } });
+    fireEvent.click(screen.getByRole('button', { name: /Analyze Leaf Disease/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Scan complete: Tomato___Early_blight')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Early Blight (Alternaria)')).toBeInTheDocument();
+    expect(screen.getByText('Severity: moderate')).toBeInTheDocument();
+    expect(screen.getByText('22.5%')).toBeInTheDocument();
+    expect(screen.getByText('Apply neem oil spray.')).toBeInTheDocument();
+  });
+
   it('renders AiModelsPage and allows syncing and activating local versions', async () => {
     apiClient.get.mockImplementation((url) => {
       if (url === '/auth/me') {

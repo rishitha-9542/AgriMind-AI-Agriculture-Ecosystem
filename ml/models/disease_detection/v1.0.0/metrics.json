@@ -1,0 +1,23 @@
+{
+  "accuracy": 0.8268,
+  "f1_macro": 0.7982,
+  "train_samples": 12992,
+  "val_samples": 3245,
+  "num_classes": 13,
+  "epochs_trained": 5,
+  "classes": [
+    "Apple___Apple_scab",
+    "Apple___healthy",
+    "Corn_(maize)___Common_rust_",
+    "Corn_(maize)___Northern_Leaf_Blight",
+    "Corn_(maize)___healthy",
+    "Potato___Early_blight",
+    "Potato___Late_blight",
+    "Potato___healthy",
+    "Squash___Powdery_mildew",
+    "Tomato___Bacterial_spot",
+    "Tomato___Early_blight",
+    "Tomato___Late_blight",
+    "Tomato___healthy"
+  ]
+}

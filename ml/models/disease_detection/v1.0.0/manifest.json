@@ -1,0 +1,18 @@
+{
+  "task_type": "disease_detection",
+  "version": "v1.0.0",
+  "algorithm": "LocalLeafCNN",
+  "dataset_name": "plant_disease",
+  "artifact_file": "model.keras",
+  "metadata_file": "class_indices.json",
+  "metrics_file": "metrics.json",
+  "trained_at": "2026-12-07T14:05:35.667589+00:00",
+  "metrics": {
+    "accuracy": 0.8268,
+    "f1_macro": 0.7982,
+    "train_samples": 12992,
+    "val_samples": 3245,
+    "num_classes": 13,
+    "epochs_trained": 5
+  }
+}

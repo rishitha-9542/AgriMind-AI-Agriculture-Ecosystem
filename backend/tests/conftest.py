@@ -1,12 +1,21 @@
 """Shared pytest fixtures for AgriMind backend tests."""
 
-import pytest
+import os
+from pathlib import Path
 
-from agrimind import create_app
-from agrimind.common.security import hash_password
-from agrimind.extensions import db
-from agrimind.repositories.user_repository import RoleRepository, UserRepository
-from agrimind.services.rbac_service import RbacService
+_TEST_HOME = (Path(__file__).resolve().parents[1] / "storage" / ".test_home").resolve()
+(_TEST_HOME / ".keras").mkdir(parents=True, exist_ok=True)
+os.environ["KERAS_HOME"] = str(_TEST_HOME / ".keras")
+os.environ["USERPROFILE"] = str(_TEST_HOME)
+os.environ["HOME"] = str(_TEST_HOME)
+
+import pytest  # noqa: E402
+
+from agrimind import create_app  # noqa: E402
+from agrimind.common.security import hash_password  # noqa: E402
+from agrimind.extensions import db  # noqa: E402
+from agrimind.repositories.user_repository import RoleRepository, UserRepository  # noqa: E402
+from agrimind.services.rbac_service import RbacService  # noqa: E402
 
 
 @pytest.fixture()
