@@ -87,3 +87,54 @@ def save_profile_image(file_storage: FileStorage) -> str:
 def save_leaf_image(file_storage: FileStorage) -> tuple[str, Path]:
     """Validate uploaded leaf image and store under UPLOAD_FOLDER/leaf_images/."""
     return _validate_and_save_image(file_storage, "leaf_images")
+
+
+LAB_REPORT_MAX_BYTES = 10 * 1024 * 1024
+
+
+def save_lab_report_file(file_storage: FileStorage) -> tuple[str, str, str, int]:
+    """Validate and persist a soil lab report attachment (PDF, PNG, JPG, or CSV)."""
+    if not file_storage or not file_storage.filename:
+        raise ApiError("No lab report file provided.", status_code=400, code="FILE_REQUIRED")
+
+    raw_bytes = file_storage.stream.read(LAB_REPORT_MAX_BYTES + 1)
+    file_storage.stream.seek(0)
+    if not raw_bytes:
+        raise ApiError("Uploaded lab report file is empty.", status_code=400, code="EMPTY_FILE")
+    if len(raw_bytes) > LAB_REPORT_MAX_BYTES:
+        raise ApiError("Lab report file exceeds 10 MB limit.", status_code=400, code="FILE_TOO_LARGE")
+
+    original_name = Path(file_storage.filename).name[:255]
+    lower_name = original_name.lower()
+
+    ext = None
+    mime_type = None
+    if raw_bytes.startswith(b"%PDF-"):
+        ext = "pdf"
+        mime_type = "application/pdf"
+    elif raw_bytes.startswith(b"\xff\xd8\xff"):
+        ext = "jpg"
+        mime_type = "image/jpeg"
+    elif raw_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        ext = "png"
+        mime_type = "image/png"
+    elif lower_name.endswith(".csv") and b"\x00" not in raw_bytes:
+        try:
+            raw_bytes.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ApiError("CSV lab report must be valid UTF-8 text.", status_code=400, code="INVALID_REPORT_FORMAT") from exc
+        ext = "csv"
+        mime_type = "text/csv"
+
+    if not ext:
+        raise ApiError(
+            "Unsupported lab report format. Allowed formats: PDF, PNG, JPG, CSV.",
+            status_code=400,
+            code="INVALID_REPORT_FORMAT",
+        )
+
+    target_dir = Path(current_app.config["UPLOAD_FOLDER"]) / "lab_reports"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    stored_filename = f"{uuid.uuid4().hex}.{ext}"
+    (target_dir / stored_filename).write_bytes(raw_bytes)
+    return stored_filename, original_name, mime_type, len(raw_bytes)

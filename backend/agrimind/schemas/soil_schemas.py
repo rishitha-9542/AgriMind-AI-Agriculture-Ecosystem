@@ -47,3 +47,20 @@ class SoilTestUpdateSchema(Schema):
     boron_ppm = fields.Float(allow_none=True, validate=validate.Range(min=0.0, max=1000.0))
     soil_texture = fields.Str(allow_none=True, validate=validate.OneOf(SOIL_TYPES))
     notes = fields.Str(allow_none=True, validate=validate.Length(max=2000))
+
+
+class LabReportCreateSchema(Schema):
+    plot_id = fields.Int(required=True)
+    soil_test_id = fields.Int(load_default=None, allow_none=True)
+    report_code = fields.Str(load_default=None, allow_none=True, validate=validate.Length(min=3, max=50))
+    lab_name = fields.Str(required=True, validate=validate.Length(min=2, max=150))
+    lab_accreditation_no = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=80))
+    technician_name = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=120))
+    received_date = fields.Date(load_default=None, allow_none=True)
+    report_date = fields.Date(required=True)
+    summary_findings = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=4000))
+
+
+class LabReportVerifySchema(Schema):
+    status = fields.Str(required=True, validate=validate.OneOf(("verified", "rejected")))
+    verification_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))

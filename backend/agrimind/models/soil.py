@@ -1,4 +1,4 @@
-"""ORM model for Soil Testing records."""
+"""ORM models for Soil Testing and Laboratory Report records."""
 
 from agrimind.extensions import db
 from agrimind.models.base import BIGINT_PK, TimestampMixin
@@ -74,6 +74,72 @@ class SoilTest(TimestampMixin, db.Model):
             "soil_texture": self.soil_texture,
             "health_rating": self.health_rating,
             "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class SoilLabReport(TimestampMixin, db.Model):
+    """Accredited laboratory soil report attachment and verification workflow."""
+
+    __tablename__ = "soil_lab_reports"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="CASCADE"), nullable=False, index=True)
+    soil_test_id = db.Column(BIGINT_PK, db.ForeignKey("soil_tests.id", ondelete="SET NULL"), nullable=True, index=True)
+    uploaded_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    verified_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    report_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    lab_name = db.Column(db.String(150), nullable=False)
+    lab_accreditation_no = db.Column(db.String(80), nullable=True)
+    technician_name = db.Column(db.String(120), nullable=True)
+    received_date = db.Column(db.Date, nullable=True)
+    report_date = db.Column(db.Date, nullable=False, index=True)
+    status = db.Column(db.String(30), nullable=False, default="pending", index=True)
+    verification_notes = db.Column(db.Text, nullable=True)
+    verified_at = db.Column(db.DateTime, nullable=True)
+
+    attachment_filename = db.Column(db.String(255), nullable=True)
+    original_filename = db.Column(db.String(255), nullable=True)
+    mime_type = db.Column(db.String(100), nullable=True)
+    file_size_bytes = db.Column(db.Integer, nullable=True)
+    summary_findings = db.Column(db.Text, nullable=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    plot = db.relationship("FarmPlot", foreign_keys=[plot_id])
+    soil_test = db.relationship("SoilTest", foreign_keys=[soil_test_id])
+    uploaded_by = db.relationship("User", foreign_keys=[uploaded_by_id])
+    verified_by = db.relationship("User", foreign_keys=[verified_by_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "plot_id": self.plot_id,
+            "plot_name": self.plot.name if self.plot else None,
+            "soil_test_id": self.soil_test_id,
+            "soil_test_code": self.soil_test.sample_code if self.soil_test else None,
+            "uploaded_by_id": self.uploaded_by_id,
+            "uploaded_by_name": self.uploaded_by.full_name if self.uploaded_by else None,
+            "verified_by_id": self.verified_by_id,
+            "verified_by_name": self.verified_by.full_name if self.verified_by else None,
+            "report_code": self.report_code,
+            "lab_name": self.lab_name,
+            "lab_accreditation_no": self.lab_accreditation_no,
+            "technician_name": self.technician_name,
+            "received_date": self.received_date.isoformat() if self.received_date else None,
+            "report_date": self.report_date.isoformat() if self.report_date else None,
+            "status": self.status,
+            "verification_notes": self.verification_notes,
+            "verified_at": self.verified_at.isoformat() if self.verified_at else None,
+            "has_attachment": bool(self.attachment_filename),
+            "original_filename": self.original_filename,
+            "mime_type": self.mime_type,
+            "file_size_bytes": self.file_size_bytes,
+            "summary_findings": self.summary_findings,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

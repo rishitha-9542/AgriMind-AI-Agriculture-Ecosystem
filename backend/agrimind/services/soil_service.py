@@ -1,14 +1,20 @@
 """Business logic service for Soil Testing CRUD and initial health rating."""
 
 import uuid
+from pathlib import Path
+
+from flask import current_app
+from werkzeug.datastructures import FileStorage
 
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import paginate_query
+from agrimind.common.security import save_lab_report_file
 from agrimind.extensions import db
-from agrimind.models.soil import SoilTest
+from agrimind.models.base import utcnow
+from agrimind.models.soil import SoilLabReport, SoilTest
 from agrimind.models.user import User
 from agrimind.repositories.farm_repository import PlotRepository
-from agrimind.repositories.soil_repository import SoilTestRepository
+from agrimind.repositories.soil_repository import LabReportRepository, SoilTestRepository
 from agrimind.services.audit_service import AuditService
 from agrimind.services.farm_service import FarmService
 
@@ -229,5 +235,165 @@ class SoilTestService:
             entity_id=test_id,
             actor=user,
             details={"sample_code": sample_code},
+        )
+        db.session.commit()
+
+
+class LabReportService:
+    """Manages soil laboratory reports, attachments, and agronomist verification."""
+
+    @classmethod
+    def list_reports(
+        cls,
+        user: User,
+        page: int,
+        per_page: int,
+        farm_id: int | None = None,
+        plot_id: int | None = None,
+        soil_test_id: int | None = None,
+        status: str | None = None,
+        search: str | None = None,
+    ) -> dict:
+        query = LabReportRepository.list_accessible_query(
+            user_id=user.id,
+            permissions=set(user.permissions),
+            farm_id=farm_id,
+            plot_id=plot_id,
+            soil_test_id=soil_test_id,
+            status=status,
+            search=search,
+        )
+        return paginate_query(query, lambda item: item.to_dict(), page, per_page)
+
+    @classmethod
+    def create_report(cls, user: User, data: dict, attachment_file: FileStorage | None = None) -> dict:
+        plot = PlotRepository.get_by_id(data["plot_id"])
+        if not plot:
+            raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
+        SoilTestService._ensure_write_access(user, plot.farm)
+
+        soil_test_id = data.get("soil_test_id")
+        if soil_test_id is not None:
+            soil_test = SoilTestRepository.get_by_id(soil_test_id)
+            if not soil_test:
+                raise ApiError("Linked soil test not found.", status_code=404, code="SOIL_TEST_NOT_FOUND")
+            if soil_test.plot_id != plot.id:
+                raise ApiError(
+                    "Linked soil test does not belong to the specified plot.",
+                    status_code=400,
+                    code="SOIL_TEST_PLOT_MISMATCH",
+                )
+
+        report_code = (data.get("report_code") or f"LAB-{uuid.uuid4().hex[:6].upper()}").strip().upper()
+        if LabReportRepository.get_by_report_code(report_code):
+            raise ApiError("A lab report with this report code already exists.", status_code=409, code="REPORT_CODE_EXISTS")
+
+        stored_filename = original_filename = mime_type = None
+        file_size_bytes = None
+        if attachment_file and attachment_file.filename:
+            stored_filename, original_filename, mime_type, file_size_bytes = save_lab_report_file(attachment_file)
+
+        record = SoilLabReport(
+            farm_id=plot.farm_id,
+            plot_id=plot.id,
+            soil_test_id=soil_test_id,
+            uploaded_by_id=user.id,
+            report_code=report_code,
+            lab_name=data["lab_name"].strip(),
+            lab_accreditation_no=data.get("lab_accreditation_no"),
+            technician_name=data.get("technician_name"),
+            received_date=data.get("received_date"),
+            report_date=data["report_date"],
+            status="pending",
+            attachment_filename=stored_filename,
+            original_filename=original_filename,
+            mime_type=mime_type,
+            file_size_bytes=file_size_bytes,
+            summary_findings=data.get("summary_findings"),
+        )
+        db.session.add(record)
+        db.session.flush()
+
+        AuditService.log(
+            action="soil_lab_report.create",
+            entity_type="soil_lab_report",
+            entity_id=record.id,
+            actor=user,
+            details={"report_code": record.report_code, "plot_id": plot.id, "has_attachment": bool(stored_filename)},
+        )
+        db.session.commit()
+        return record.to_dict()
+
+    @classmethod
+    def get_report(cls, user: User, report_id: int) -> dict:
+        record = LabReportRepository.get_by_id(report_id)
+        if not record:
+            raise ApiError("Lab report not found.", status_code=404, code="LAB_REPORT_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, record.farm)
+        return record.to_dict()
+
+    @classmethod
+    def verify_report(cls, user: User, report_id: int, data: dict) -> dict:
+        if "soil:verify" not in set(user.permissions):
+            raise ApiError("You do not have permission to verify lab reports.", status_code=403, code="FORBIDDEN_LAB_VERIFY")
+        record = LabReportRepository.get_by_id(report_id)
+        if not record:
+            raise ApiError("Lab report not found.", status_code=404, code="LAB_REPORT_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, record.farm)
+
+        record.status = data["status"]
+        record.verification_notes = data.get("verification_notes")
+        record.verified_by_id = user.id
+        record.verified_at = utcnow()
+
+        AuditService.log(
+            action="soil_lab_report.verify",
+            entity_type="soil_lab_report",
+            entity_id=record.id,
+            actor=user,
+            details={"report_code": record.report_code, "status": record.status},
+        )
+        db.session.commit()
+        return record.to_dict()
+
+    @classmethod
+    def get_attachment_path(cls, user: User, report_id: int) -> tuple[Path, str, str]:
+        record = LabReportRepository.get_by_id(report_id)
+        if not record:
+            raise ApiError("Lab report not found.", status_code=404, code="LAB_REPORT_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, record.farm)
+        if not record.attachment_filename:
+            raise ApiError("This lab report has no attachment.", status_code=404, code="ATTACHMENT_NOT_FOUND")
+
+        base_dir = (Path(current_app.config["UPLOAD_FOLDER"]) / "lab_reports").resolve()
+        file_path = (base_dir / record.attachment_filename).resolve()
+        if not str(file_path).startswith(str(base_dir)) or not file_path.is_file():
+            raise ApiError("Attachment file missing on server.", status_code=404, code="ATTACHMENT_NOT_FOUND")
+
+        return file_path, record.original_filename or record.attachment_filename, record.mime_type or "application/octet-stream"
+
+    @classmethod
+    def delete_report(cls, user: User, report_id: int) -> None:
+        record = LabReportRepository.get_by_id(report_id)
+        if not record:
+            raise ApiError("Lab report not found.", status_code=404, code="LAB_REPORT_NOT_FOUND")
+        perms = set(user.permissions)
+        if "farms:manage_all" not in perms and not ("farms:manage_own" in perms and record.farm.owner_id == user.id):
+            raise ApiError("Only the farm owner or an administrator can delete lab reports.", status_code=403, code="FORBIDDEN_LAB_DELETE")
+
+        if record.attachment_filename:
+            base_dir = (Path(current_app.config["UPLOAD_FOLDER"]) / "lab_reports").resolve()
+            file_path = (base_dir / record.attachment_filename).resolve()
+            if str(file_path).startswith(str(base_dir)) and file_path.is_file():
+                file_path.unlink(missing_ok=True)
+
+        report_code = record.report_code
+        db.session.delete(record)
+        AuditService.log(
+            action="soil_lab_report.delete",
+            entity_type="soil_lab_report",
+            entity_id=report_id,
+            actor=user,
+            details={"report_code": report_code},
         )
         db.session.commit()
