@@ -114,6 +114,8 @@ FERTILIZER_CATEGORIES = (
     "crop_protection",
 )
 HAZARD_LEVELS = ("non_hazardous", "caution", "corrosive", "flammable", "toxic")
+PO_STATUSES = ("draft", "ordered", "received", "cancelled")
+PO_ITEM_TYPES = ("seed", "fertilizer", "other")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

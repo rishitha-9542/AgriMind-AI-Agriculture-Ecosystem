@@ -8,8 +8,10 @@ from agrimind.models.farm import Farm
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
+    PurchaseOrder,
     SeedInventoryItem,
     SeedStockTransaction,
+    Supplier,
 )
 from agrimind.repositories.scope import apply_farm_scope
 
@@ -132,3 +134,58 @@ class FertilizerInventoryRepository:
         return FertilizerTransaction.query.filter_by(fertilizer_item_id=fertilizer_item_id).order_by(
             FertilizerTransaction.transaction_date.desc(), FertilizerTransaction.id.desc()
         )
+
+
+class SupplierRepository:
+    @staticmethod
+    def get_by_id(supplier_id: int) -> Supplier | None:
+        return db.session.get(Supplier, supplier_id)
+
+    @staticmethod
+    def list_accessible_query(user_id: int, permissions: set[str], farm_id: int | None = None, search: str | None = None):
+        query = apply_farm_scope(
+            Supplier.query.join(Farm, Supplier.farm_id == Farm.id),
+            Supplier,
+            user_id,
+            permissions,
+        )
+        if farm_id is not None:
+            query = query.filter(Supplier.farm_id == farm_id)
+        if search:
+            term = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    Supplier.supplier_code.ilike(term),
+                    Supplier.name.ilike(term),
+                    Supplier.supply_categories.ilike(term),
+                )
+            )
+        return query.order_by(Supplier.name.asc(), Supplier.id.desc())
+
+
+class PurchaseOrderRepository:
+    @staticmethod
+    def get_by_id(po_id: int) -> PurchaseOrder | None:
+        return db.session.get(PurchaseOrder, po_id)
+
+    @staticmethod
+    def list_accessible_query(
+        user_id: int,
+        permissions: set[str],
+        farm_id: int | None = None,
+        supplier_id: int | None = None,
+        status: str | None = None,
+    ):
+        query = apply_farm_scope(
+            PurchaseOrder.query.join(Farm, PurchaseOrder.farm_id == Farm.id),
+            PurchaseOrder,
+            user_id,
+            permissions,
+        )
+        if farm_id is not None:
+            query = query.filter(PurchaseOrder.farm_id == farm_id)
+        if supplier_id is not None:
+            query = query.filter(PurchaseOrder.supplier_id == supplier_id)
+        if status:
+            query = query.filter(PurchaseOrder.status == status.strip())
+        return query.order_by(PurchaseOrder.order_date.desc(), PurchaseOrder.id.desc())
