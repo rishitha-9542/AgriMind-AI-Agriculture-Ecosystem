@@ -88,13 +88,32 @@
 
 ### GitHub Growth & Metrics Report (Measured via `backend/scripts/measure_repo_metrics.py`)
 - **Repository:** `https://github.com/rishitha-9542/AgriMind-AI-Agriculture-Ecosystem` (`main`)
-- **Commits on `main` (pre-PR #10 merge commit):** `29` (reaches `31` upon merging PR #10)
-- **Merged Phase 3 PRs:** `10` (`#1` through `#10`)
-- **Production LOC (measured pre-merge commit on `feature/phase3-inventory-analytics-ui`, excluding tests, docs, datasets, weights, venv, node_modules):**
-  - Backend (`backend/agrimind/`): `7,058`
-  - Database (`models/` + `migrations/`): `2,131`
-  - Local ML (`ml/*.py`): `878`
-  - Frontend (`frontend/src/` excl. `test/`): `7,005`
-  - **Total Genuine Production LOC:** `15,975` (up from `9,971` at start of Phase 3)
-- **Test & Build Status:** `42` backend `pytest` tests passed, `ruff check . ..\ml` passed, `18` frontend Vitest tests passed (`6` files), and clean Vite production build.
-- **Project-Wide Multi-Phase Growth Status:** Phase 3 delivered `10` genuine PRs and expanded genuine production code to `15,975` LOC without artificial bloat or duplicated code. Project-wide long-term targets (`100+` commits and `100,000+` LOC across the full 16-module roadmap including Marketplace, Equipment Rental, Finance/Accounting, Schemes, Expert Consultation, Community, Logistics, and Analytics) remain in progress across upcoming phases (`84,025` LOC and `~69` commits remaining after Phase 3).
+- **Verified Post-PR #10 Audit on `main` (`b4b463ca1c69c670a250fa0f059a17db81221956`):**
+  - `git fetch origin`: `main` matches `origin/main` (`0 0`), working tree clean.
+  - **Commits on `main`:** `31`
+  - **Merged Phase 3 PRs:** `10` (`#1`–`#10`, all verified via `gh pr list --state merged`)
+  - **Production LOC Breakdown (excluding tests, docs, datasets, weights, venv, node_modules):**
+    - Backend (`backend/agrimind/`): `7,058`
+    - Database (`models/` + `migrations/`): `2,131`
+    - Local ML (`ml/*.py`): `878`
+    - Frontend (`frontend/src/` excl. `test/`): `7,005`
+    - **Total Genuine Production LOC:** `15,975`
+- **MySQL Integration Status:** `backend/.env` is not configured (`DATABASE_URL` absent; MySQL TCP connectivity not configured locally). Alembic migrations `20261207_0001`–`20261207_0009` use MySQL 8.0 `InnoDB` / `utf8mb4_unicode_ci` DDL and are verified reversible in isolated SQLite integration tests.
+
+## Phase 4 — Equipment, Marketplace, Finance, Schemes, Consultation, Community, Logistics & Analytics (In Progress)
+### Planned Phase 4 Pull Requests (15+ Feature PRs: PR #11 – PR #25)
+1. **PR #11 (`feature/phase4-equipment-rental-core`):** Equipment catalog (`equipment_assets`, `equipment_maintenance_logs`), migration `20261207_0010`, CRUD & maintenance APIs.
+2. **PR #12 (`feature/phase4-equipment-booking`):** Equipment availability check, overlap prevention & booking lifecycle (`equipment_bookings`, migration `20261207_0011`).
+3. **PR #13 (`feature/phase4-equipment-payments-returns`):** Rental return inspections, hour-meter settlement, deposits (`equipment_settlements`, migration `20261207_0012`) + React Equipment Rental UI (`/equipment`).
+4. **PR #14 (`feature/phase4-marketplace-catalog`):** Marketplace harvest & input listings (`marketplace_listings`, migration `20261207_0013`) and search APIs.
+5. **PR #15 (`feature/phase4-marketplace-orders`):** Multi-item checkout, atomic stock reservation/restore & order lifecycle (`marketplace_orders`, `marketplace_order_items`, migration `20261207_0014`).
+6. **PR #16 (`feature/phase4-marketplace-payments-ui`):** Farmer settlements & invoices (`marketplace_payments`, migration `20261207_0015`) + React Marketplace UI (`/marketplace`).
+7. **PR #17 (`feature/phase4-farm-finance-ledger`):** Farm income & expense ledger (`finance_transactions`, migration `20261207_0016`) + CRUD APIs.
+8. **PR #18 (`feature/phase4-profitability-reports-ui`):** Crop-wise ROI, margins, break-even analytics & CSV export + React Farm Finance UI (`/finance`).
+9. **PR #19 (`feature/phase4-schemes-catalog`):** Government schemes & subsidies catalog (`government_schemes`, migration `20261207_0017`) + seeded/admin APIs.
+10. **PR #20 (`feature/phase4-schemes-eligibility-ui`):** Farmer eligibility scorer & application review (`scheme_applications`, migration `20261207_0018`) + React Schemes UI (`/schemes`).
+11. **PR #21 (`feature/phase4-expert-consultation-booking`):** Consultation requests & threaded advisory messages (`expert_consultations`, `consultation_messages`, migration `20261207_0019`).
+12. **PR #22 (`feature/phase4-expert-availability-ui`):** Agronomist availability schedule slots & prescriptions (`expert_availability_slots`, migration `20261207_0020`) + React Consultation UI (`/consultations`).
+13. **PR #23 (`feature/phase4-farmer-community-ui`):** Community discussions, replies & helpful votes (`community_posts`, `community_replies`, `community_reactions`, migration `20261207_0021`) + React Community UI (`/community`).
+14. **PR #24 (`feature/phase4-agricultural-logistics-ui`):** Fleet vehicles, shipments & cold-chain checkpoints (`logistics_vehicles`, `logistics_shipments`, `shipment_checkpoints`, migration `20261207_0022`) + React Logistics UI (`/logistics`).
+15. **PR #25 (`feature/phase4-advanced-analytics-ui`):** Cross-module executive & role analytics + React Analytics & Reports UI (`/analytics`), integrated Dashboard, and verified Phase 4 Metrics Report.
