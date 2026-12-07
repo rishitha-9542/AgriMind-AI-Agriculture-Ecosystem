@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  BarChart3,
   Cpu,
   Droplets,
   FlaskConical,
@@ -65,6 +66,7 @@ export default function AppLayout() {
     { to: '/consultations', label: 'Expert Advice', icon: Stethoscope, show: hasPermission('consultation:read') },
     { to: '/community', label: 'Community', icon: MessageSquare, show: hasPermission('community:read') },
     { to: '/logistics', label: 'Logistics', icon: Truck, show: hasPermission('logistics:read') },
+    { to: '/analytics', label: 'Analytics', icon: BarChart3, show: hasPermission('analytics:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

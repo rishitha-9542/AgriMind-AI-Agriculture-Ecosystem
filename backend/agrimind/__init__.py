@@ -6,6 +6,7 @@ from flask import Flask, jsonify
 from agrimind import models  # noqa: F401
 from agrimind.api.admin import admin_bp
 from agrimind.api.ai import ai_bp
+from agrimind.api.analytics import analytics_bp
 from agrimind.api.auth import auth_bp
 from agrimind.api.community import community_bp
 from agrimind.api.consultations import consultations_bp
@@ -85,5 +86,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(consultations_bp, url_prefix="/api/v1/consultations")
     app.register_blueprint(community_bp, url_prefix="/api/v1/community")
     app.register_blueprint(logistics_bp, url_prefix="/api/v1/logistics")
+    app.register_blueprint(analytics_bp, url_prefix="/api/v1/analytics")
 
     return app

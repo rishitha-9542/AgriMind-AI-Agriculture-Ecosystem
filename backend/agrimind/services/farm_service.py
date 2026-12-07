@@ -545,4 +545,19 @@ class FarmService:
             "open_purchase_orders": open_pos,
         }
 
+        from agrimind.services.analytics_service import AnalyticsService
+
+        overview = AnalyticsService.get_overview(user)
+        summary["phase4_kpis"] = {
+            "equipment_rental_revenue": overview["equipment"]["rental_revenue_settled"],
+            "marketplace_orders": overview["marketplace"]["orders_count"],
+            "marketplace_gross_sales": overview["marketplace"]["gross_sales"],
+            "finance_net_profit": overview["finance"]["net_profit"],
+            "subsidies_disbursed": overview["schemes"]["disbursed_subsidies_amount"],
+            "consultations_resolved": overview["community_and_advisory"]["consultations_resolved"],
+            "community_posts": overview["community_and_advisory"]["community_posts"],
+            "shipments_total": overview["logistics"]["shipments_total"],
+            "on_time_delivery_pct": overview["logistics"]["on_time_rate_pct"],
+        }
+
         return summary
