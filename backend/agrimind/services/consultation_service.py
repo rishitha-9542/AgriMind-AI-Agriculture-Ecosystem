@@ -6,7 +6,11 @@ from agrimind.common.errors import ApiError
 from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
-from agrimind.models.consultation import ConsultationMessage, ExpertConsultation
+from agrimind.models.consultation import (
+    ConsultationMessage,
+    ExpertAvailabilitySlot,
+    ExpertConsultation,
+)
 from agrimind.models.user import User
 from agrimind.repositories.consultation_repository import ConsultationRepository
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
@@ -163,3 +167,55 @@ class ConsultationService:
         c.farmer_rating = rating
         db.session.commit()
         return c.to_dict(include_messages=False)
+
+    @classmethod
+    def list_expert_slots(cls, expert_id: int) -> list[dict]:
+        slots = (
+            ExpertAvailabilitySlot.query.filter_by(expert_id=expert_id, is_active=True)
+            .order_by(ExpertAvailabilitySlot.day_of_week.asc(), ExpertAvailabilitySlot.start_time.asc())
+            .all()
+        )
+        return [s.to_dict() for s in slots]
+
+    @classmethod
+    def create_availability_slot(cls, user: User, data: dict) -> dict:
+        if data["end_time"] <= data["start_time"]:
+            raise ApiError("end_time must be after start_time.", status_code=422, code="VALIDATION_ERROR")
+        slot = ExpertAvailabilitySlot(
+            expert_id=user.id,
+            day_of_week=data["day_of_week"],
+            start_time=data["start_time"],
+            end_time=data["end_time"],
+            consultation_mode=data.get("consultation_mode", "chat"),
+            max_sessions_per_day=data.get("max_sessions_per_day", 4),
+            is_active=True,
+        )
+        db.session.add(slot)
+        db.session.commit()
+        return slot.to_dict()
+
+    @classmethod
+    def delete_availability_slot(cls, user: User, slot_id: int) -> None:
+        slot = db.session.get(ExpertAvailabilitySlot, slot_id)
+        if not slot:
+            raise ApiError("Availability slot not found.", status_code=404, code="SLOT_NOT_FOUND")
+        if slot.expert_id != user.id and user.role != "admin":
+            raise ApiError("You can only delete your own availability slots.", status_code=403, code="FORBIDDEN_SLOT_DELETE")
+        db.session.delete(slot)
+        db.session.commit()
+
+    @classmethod
+    def get_analytics(cls, user: User) -> dict:
+        is_admin = "farms:manage_all" in set(user.permissions) or user.role == "admin"
+        rows = ConsultationRepository.list_accessible_query(user_id=user.id, is_admin=is_admin).all()
+        ratings = [r.farmer_rating for r in rows if r.farmer_rating is not None]
+        topic_counts: dict[str, int] = {}
+        for r in rows:
+            topic_counts[r.topic] = topic_counts.get(r.topic, 0) + 1
+        return {
+            "total_consultations": len(rows),
+            "resolved_count": sum(1 for r in rows if r.status == "resolved"),
+            "open_count": sum(1 for r in rows if r.status in ("requested", "scheduled", "in_progress")),
+            "avg_farmer_rating": round(sum(ratings) / len(ratings), 2) if ratings else None,
+            "topic_distribution": topic_counts,
+        }

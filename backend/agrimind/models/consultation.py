@@ -107,3 +107,38 @@ class ConsultationMessage(TimestampMixin, db.Model):
             "is_prescription": self.is_prescription,
             "sent_at": self.sent_at.isoformat() if self.sent_at else None,
         }
+
+
+DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+class ExpertAvailabilitySlot(TimestampMixin, db.Model):
+    """Weekly recurring consultation availability window published by an agronomist."""
+
+    __tablename__ = "expert_availability_slots"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    expert_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    day_of_week = db.Column(db.Integer, nullable=False, index=True)
+    start_time = db.Column(db.String(10), nullable=False)
+    end_time = db.Column(db.String(10), nullable=False)
+    consultation_mode = db.Column(db.String(30), nullable=False, default="chat")
+    max_sessions_per_day = db.Column(db.Integer, nullable=False, default=4)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+
+    expert = db.relationship("User", foreign_keys=[expert_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "expert_id": self.expert_id,
+            "expert_name": self.expert.full_name if self.expert else None,
+            "day_of_week": self.day_of_week,
+            "day_name": DAY_NAMES[self.day_of_week] if 0 <= self.day_of_week < 7 else str(self.day_of_week),
+            "start_time": self.start_time,
+            "end_time": self.end_time,
+            "consultation_mode": self.consultation_mode,
+            "max_sessions_per_day": self.max_sessions_per_day,
+            "is_active": self.is_active,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
