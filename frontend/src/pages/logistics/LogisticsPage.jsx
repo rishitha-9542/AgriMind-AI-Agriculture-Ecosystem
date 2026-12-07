@@ -57,6 +57,9 @@ export default function LogisticsPage() {
   const [checkpointForm, setCheckpointForm] = useState(INITIAL_CHECKPOINT);
   const [showShipmentForm, setShowShipmentForm] = useState(false);
   const [showVehicleForm, setShowVehicleForm] = useState(false);
+  const [coldAlerts, setColdAlerts] = useState([]);
+  const [quoteForm, setQuoteForm] = useState({ distance_km: '120', cargo_weight_kg: '1000', requires_cold_chain: true });
+  const [routeQuote, setRouteQuote] = useState(null);
 
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -92,6 +95,49 @@ export default function LogisticsPage() {
       active = false;
     };
   }, [authLoading, page, loadAll]);
+
+  const loadAlerts = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/logistics/alerts');
+      setColdAlerts(res.data.data || []);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load cold-chain alerts.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authLoading && activeTab === 'alerts') {
+      loadAlerts();
+    }
+  }, [authLoading, activeTab, loadAlerts]);
+
+  const handleAcknowledgeAlert = async (alertId) => {
+    try {
+      await apiClient.post(`/logistics/alerts/${alertId}/acknowledge`, {
+        resolution_notes: 'Checked from Logistics Console',
+      });
+      setSuccess('Cold-chain excursion alert acknowledged.');
+      await loadAlerts();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to acknowledge alert.'));
+    }
+  };
+
+  const handleEstimateQuote = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiClient.get('/logistics/estimate', {
+        params: {
+          distance_km: Number(quoteForm.distance_km),
+          cargo_weight_kg: Number(quoteForm.cargo_weight_kg),
+          requires_cold_chain: quoteForm.requires_cold_chain ? 'true' : 'false',
+        },
+      });
+      setRouteQuote(res.data.data);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to estimate freight quote.'));
+    }
+  };
 
   const openShipment = async (shipmentId) => {
     try {
@@ -315,6 +361,9 @@ export default function LogisticsPage() {
         <button type="button" className={`btn ${activeTab === 'fleet' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setActiveTab('fleet')}>
           Fleet Vehicles ({vehiclesData.items.length})
         </button>
+        <button type="button" className={`btn ${activeTab === 'alerts' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setActiveTab('alerts')}>
+          Cold-Chain Alerts &amp; Quote
+        </button>
       </div>
 
       {activeTab === 'shipments' && (
@@ -439,6 +488,73 @@ export default function LogisticsPage() {
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {activeTab === 'alerts' && (
+        <div className="page-stack">
+          <section className="card">
+            <h3>Route Freight &amp; Cold-Chain Estimator</h3>
+            <form className="form-grid" onSubmit={handleEstimateQuote}>
+              <label>
+                Distance (km)
+                <input type="number" value={quoteForm.distance_km} onChange={(e) => setQuoteForm({ ...quoteForm, distance_km: e.target.value })} required />
+              </label>
+              <label>
+                Cargo Weight (kg)
+                <input type="number" value={quoteForm.cargo_weight_kg} onChange={(e) => setQuoteForm({ ...quoteForm, cargo_weight_kg: e.target.value })} required />
+              </label>
+              <label style={{ flexDirection: 'row', alignItems: 'center', gap: '0.5rem' }}>
+                <input type="checkbox" checked={quoteForm.requires_cold_chain} onChange={(e) => setQuoteForm({ ...quoteForm, requires_cold_chain: e.target.checked })} />
+                <span>Refrigerated Carrier</span>
+              </label>
+              <button type="submit" className="btn btn-primary">Estimate Freight</button>
+            </form>
+            {routeQuote && (
+              <p style={{ marginTop: '0.75rem' }}>
+                <strong>Quote: INR {routeQuote.estimated_cost}</strong> ({routeQuote.rate_per_km}/km • Est. {routeQuote.estimated_transit_hours} hrs • {routeQuote.available_matching_vehicles} matching vehicles)
+              </p>
+            )}
+          </section>
+
+          <section className="card">
+            <h3>Cold-Chain Temperature Excursion Alerts</h3>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Shipment</th>
+                  <th>Recorded / Target</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  {canManage && <th>Action</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {coldAlerts.map((a) => (
+                  <tr key={a.id}>
+                    <td>{a.shipment_code}</td>
+                    <td>{a.recorded_temp_c} C (Target {a.target_temp_c} C)</td>
+                    <td><StatusBadge status={a.severity} /></td>
+                    <td><StatusBadge status={a.status} /></td>
+                    {canManage && (
+                      <td>
+                        {a.status === 'open' && (
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleAcknowledgeAlert(a.id)}>
+                            Acknowledge
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {coldAlerts.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="muted">No cold-chain excursions recorded.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </section>
         </div>
       )}
     </div>

@@ -31,6 +31,7 @@ from agrimind.models.marketplace_extras import MarketplacePriceOffer, Marketplac
 from agrimind.models.schemes import GovernmentScheme, SchemeApplication
 from agrimind.models.schemes_extras import SchemeBookmark, SchemeDocumentCheck
 from agrimind.models.logistics import LogisticsShipment, LogisticsVehicle, ShipmentCheckpoint
+from agrimind.models.logistics_alerts import ColdChainAlert
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -104,4 +105,5 @@ __all__ = [
     "LogisticsVehicle",
     "LogisticsShipment",
     "ShipmentCheckpoint",
+    "ColdChainAlert",
 ]

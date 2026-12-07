@@ -110,6 +110,12 @@ describe('Phase 4 Agricultural Logistics Page', () => {
           },
         });
       }
+      if (url === '/logistics/alerts') {
+        return Promise.resolve({ data: { data: [{ id: 5, shipment_code: 'SHP-1009', recorded_temp_c: 8.5, target_temp_c: 4.0, severity: 'critical', status: 'open' }] } });
+      }
+      if (url === '/logistics/estimate') {
+        return Promise.resolve({ data: { data: { estimated_cost: 2880, rate_per_km: 24, estimated_transit_hours: 2.9, available_matching_vehicles: 1 } } });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -148,5 +154,8 @@ describe('Phase 4 Agricultural Logistics Page', () => {
         expect.objectContaining({ location_name: 'Thane Highway Hub', checkpoint_status: 'in_transit' })
       );
     });
+
+    fireEvent.click(screen.getByRole('button', { name: /Cold-Chain Alerts & Quote/i }));
+    expect(await screen.findByText(/8\.5 C/i)).toBeInTheDocument();
   });
 });

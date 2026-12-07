@@ -8,6 +8,8 @@ export default function AnalyticsPage() {
   const { loading: authLoading } = useAuth();
   const [overview, setOverview] = useState(null);
   const [farmRows, setFarmRows] = useState([]);
+  const [trends, setTrends] = useState([]);
+  const [benchmarks, setBenchmarks] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -15,12 +17,16 @@ export default function AnalyticsPage() {
     setLoading(true);
     setError('');
     try {
-      const [ovRes, perfRes] = await Promise.all([
+      const [ovRes, perfRes, trRes, bnRes] = await Promise.all([
         apiClient.get('/analytics/overview'),
         apiClient.get('/analytics/farm-performance'),
+        apiClient.get('/analytics/trends').catch(() => ({ data: { data: [] } })),
+        apiClient.get('/analytics/benchmarks').catch(() => ({ data: { data: null } })),
       ]);
       setOverview(ovRes.data.data);
       setFarmRows(perfRes.data.data || []);
+      setTrends(trRes.data.data || []);
+      setBenchmarks(bnRes.data.data || null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load advanced ecosystem analytics.'));
     } finally {
@@ -166,6 +172,48 @@ export default function AnalyticsPage() {
           </table>
         </div>
       </section>
+
+      {benchmarks && (
+        <section className="card" style={{ marginTop: '1rem' }}>
+          <h3>Ecosystem Benchmarks</h3>
+          <p>
+            Average Farm ROI: <strong>{benchmarks.avg_roi_pct}%</strong> across {benchmarks.farms_evaluated} farm(s)
+            {benchmarks.top_profit_farm ? ` • Top Profit Farm: ${benchmarks.top_profit_farm.farm_name} (INR ${benchmarks.top_profit_farm.net_profit})` : ''}
+          </p>
+        </section>
+      )}
+
+      {trends.length > 0 && (
+        <section className="card" style={{ marginTop: '1rem' }}>
+          <h3>Monthly Cashflow &amp; Logistics Trends</h3>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Income</th>
+                  <th>Expense</th>
+                  <th>Net Profit</th>
+                  <th>Marketplace Volume</th>
+                  <th>Shipments</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trends.map((t) => (
+                  <tr key={t.month}>
+                    <td>{t.month}</td>
+                    <td>INR {t.income}</td>
+                    <td>INR {t.expense}</td>
+                    <td>INR {t.net_profit}</td>
+                    <td>INR {t.marketplace_sales}</td>
+                    <td>{t.shipments_count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

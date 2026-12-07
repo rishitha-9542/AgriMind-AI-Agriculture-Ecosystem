@@ -161,3 +161,28 @@
   - `measure_repo_metrics.py`: `24,871` total production LOC (`12,084` backend app `.py`, `4,044` DB models & migrations `.py`, `878` ML `.py`, `9,910` frontend `.js`/`.jsx`/`.css`).
 - **MySQL 8.0 Remaining Requirement (Highest Priority):**
   - Windows service `MySQL80` is running on `127.0.0.1:3306` with `mysql.exe` and `mysqldump.exe` present, but `backend/.env` and `DATABASE_URL` credentials are not configured locally. Live MySQL backup, `flask db upgrade` (`0001`–`20261207_0022`), live schema/role verification, and MySQL CRUD integration tests remain pending until credentials are supplied.
+
+
+## Phase 4 Continuation — Expansion Modules (PRs #29–#34) & Verified Metrics
+
+After Phase 5 security, workflow, and deployment readiness PRs (`#26`–`#28`), Phase 4 was extended with six additional independently testable domain PRs (`#29`–`#34`), bringing the Phase 4 PR total to **21 PRs** (`#11`–`#25` + `#29`–`#34`, exceeding the 20-PR Phase 4 target):
+
+1. **PR #29 (`feature/phase4-equipment-telemetry-invoices`, merged):** `EquipmentUsageLog` (migration `20261207_0023`), daily field hours/fuel/acres logging, fleet utilization & ROI report, and settlement invoice CSV export (`/equipment` `Utilization & Usage` tab).
+2. **PR #30 (`feature/phase4-marketplace-reviews-negotiation`, merged):** `MarketplaceReview` and `MarketplacePriceOffer` (migration `20261207_0024`), verified-buyer produce reviews, bulk quote negotiation, and negotiated checkout (`/marketplace` `Reviews & Quote` + `Bulk Quotes` tabs).
+3. **PR #31 (`feature/phase4-finance-breakeven-loans`, merged):** `FarmLoan` and `FarmLoanRepayment` (migration `20261207_0025`), KCC/crop loan EMI repayment tracking, and break-even yield simulator (`/finance` `Loans & Break-Even` tab).
+4. **PR #32 (`feature/phase4-schemes-documents-alerts`, merged):** `SchemeBookmark` and `SchemeDocumentCheck` (migration `20261207_0026`), bookmark/deadline alerts, multi-scheme eligibility ranking matrix, and document verification checklist (`/schemes` `Deadlines & Matrix` tab).
+5. **PR #33 (`feature/phase4-consultation-community-reputation`, merged):** `ConsultationFollowupTask` (migration `20261207_0027`), consultation follow-up action checklist, and community contributor leaderboard (`/consultations` + `/community`).
+6. **PR #34 (`feature/phase4-logistics-analytics-forecasting`):** `ColdChainAlert` (migration `20261207_0028`), persistent temperature/humidity excursions, alert acknowledgement, delivery cost/duration estimator, monthly ROI/soil-health/water trends & cross-farm benchmarks, plus `verify_mysql_schema.py` alignment across all 54 core tables (`/logistics` + `/analytics`).
+
+### Verified Checks (PR #34 Pre-Commit Full Suite — SQLite / Local Build)
+- **Ruff Lint (`ruff check . ..\ml`):** `All checks passed!`
+- **Backend Tests (`pytest -v` on SQLite):** `91 passed` (`0 failed`, `0 skipped`; includes reversible migration tests through `20261207_0028` and full 13-domain workflow E2E test)
+- **Frontend Unit Tests (`vitest run`):** `26 passed` across `14` test files
+- **Frontend Production Build (`vite build`):** Passed (`1694` modules transformed)
+- **Measured Production LOC (`backend/scripts/measure_repo_metrics.py`):**
+  - `backend_app_py`: `13,423`
+  - `database_models_and_migrations`: `4,671`
+  - `ml_py`: `878`
+  - `frontend_src`: `10,822`
+  - `total_production_loc`: `27,422` (**`+11,447` genuine production LOC** over Phase 3 baseline `15,975`; still **`13,553` LOC** short of the `+25,000` / `40,975` stretch target, intentionally without artificial bloat or duplicated filler code)
+- **Live MySQL 8.0 Current Blocker:** Host MySQL (`127.0.0.1:3306`) is reachable, and an earlier check in this session applied/verified migrations `0001`–`20261207_0022` (`46` tables) before PRs `#29`–`#34`; however, `backend/.env`, `DATABASE_URL`, and `TEST_DATABASE_URL` are currently absent on disk and in Windows environment scopes, so pre-migration backup, migrations `20261207_0023`–`20261207_0028`, and live MySQL CRUD/RBAC tests against `agrimind_test_db` remain pending until `backend/.env` is configured.
