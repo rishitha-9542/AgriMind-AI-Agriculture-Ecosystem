@@ -12,6 +12,7 @@ from agrimind.api.farms import farms_bp
 from agrimind.api.health import health_bp
 from agrimind.api.plots import plots_bp
 from agrimind.api.profile import profile_bp
+from agrimind.api.soil import soil_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.config import CONFIG_MAP
 from agrimind.extensions import cors, db, jwt, migrate
@@ -65,5 +66,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(dashboard_bp, url_prefix="/api/v1/dashboard")
     app.register_blueprint(admin_bp, url_prefix="/api/v1/admin")
     app.register_blueprint(ai_bp, url_prefix="/api/v1/ai")
+    app.register_blueprint(soil_bp, url_prefix="/api/v1/soil")
 
     return app

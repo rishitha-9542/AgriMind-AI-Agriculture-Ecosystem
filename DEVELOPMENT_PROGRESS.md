@@ -73,5 +73,28 @@
   - `disease_detection/v1.0.0/model.keras` (`LocalLeafCNN`, 5 epochs early-stopped): validation accuracy `0.8268` (`3,245` samples), macro F1 `0.7982`.
 - **Live Registry & Prediction Verification:** Registered both `v1.0.0` artifacts via `/api/v1/ai/models/sync` and verified live `/api/v1/ai/crop-recommend` and `/api/v1/ai/disease-detect` responses through both `test_phase2_trained_models_live.py` and the Vite proxy (`http://localhost:5173/api/v1`).
 
-## Phase 3 — Upcoming
-- Soil Testing & Lab Reports, Irrigation & Water Management, and Seeds/Fertilizers Inventory Management.
+## Phase 3 — Soil Testing, Irrigation & Water Management, and Inventory (In Progress)
+### Planned Phase 3 Pull Requests (10+ Feature PRs)
+1. **PR #1 (`feature/phase3-soil-testing-api`):** Soil testing database (`soil_tests`), Alembic migration `20261207_0003`, RBAC permissions, repository/service/API CRUD, and metrics script.
+2. **PR #2 (`feature/phase3-lab-reports`):** Laboratory report management (`soil_lab_reports`), file upload/parsing/verification workflow, and endpoints.
+3. **PR #3 (`feature/phase3-soil-health-analysis`):** Soil health analysis engine, amendment recommendations, NPK/pH historical trend analytics, and React Soil Testing & Health UI.
+4. **PR #4 (`feature/phase3-irrigation-scheduling`):** Irrigation scheduling models, Alembic migration, schedule CRUD, and next-run calculation APIs.
+5. **PR #5 (`feature/phase3-water-consumption`):** Water consumption logs, efficiency tracking, and farm/plot water budgets.
+6. **PR #6 (`feature/phase3-crop-water-engine`):** Deterministic crop water requirement engine (ET0 / crop coefficient Kc / soil moisture deficit) + React Irrigation & Water Management UI.
+7. **PR #7 (`feature/phase3-seed-inventory`):** Seed inventory management, batch/germination/expiry tracking, and plot allocation transactions.
+8. **PR #8 (`feature/phase3-fertilizer-inventory`):** Fertilizer & crop-input inventory management, nutrient composition, and low-stock/expiry alerts.
+9. **PR #9 (`feature/phase3-suppliers-purchase-orders`):** Supplier directory and purchase order lifecycle with atomic stock-in receiving.
+10. **PR #10 (`feature/phase3-inventory-analytics-ui`):** Inventory analytics, valuation/usage dashboards, and React Inventory & Supplier UI.
+
+### GitHub Growth & Metrics Report (Measured via `backend/scripts/measure_repo_metrics.py`)
+- **Repository:** `https://github.com/rishitha-9542/AgriMind-AI-Agriculture-Ecosystem` (`main`)
+- **Main Branch Commits (before PR #1 merge):** `11` (Latest on `main`: `2305625`)
+- **Total Merged PRs:** `0` → opening **PR #1**
+- **Phase 3 PRs Created / Merged:** `1` created (`feature/phase3-soil-testing-api`)
+- **Production LOC (excluding tests, docs, datasets, weights, venv, node_modules):**
+  - Backend (`backend/agrimind/`): `3,664`
+  - Database (`models/` + `migrations/`): `1,098`
+  - Local ML (`ml/*.py`): `878`
+  - Frontend (`frontend/src/` excl. `test/`): `4,912`
+  - **Total Genuine Production LOC:** `9,971`
+- **Test Status:** `27` backend tests (`25` existing + `2` new Soil Testing tests) & `14` frontend Vitest tests passing.

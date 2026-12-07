@@ -19,6 +19,8 @@ ROLE_DEFINITIONS = {
             "ai:predict",
             "ai:history_read",
             "ai:models_manage",
+            "soil:read",
+            "soil:manage",
         ],
     },
     "farmer": {
@@ -33,6 +35,8 @@ ROLE_DEFINITIONS = {
             "dashboard:farmer",
             "ai:predict",
             "ai:history_read",
+            "soil:read",
+            "soil:manage",
         ],
     },
     "agronomist": {
@@ -46,6 +50,8 @@ ROLE_DEFINITIONS = {
             "dashboard:agronomist",
             "ai:predict",
             "ai:history_read",
+            "soil:read",
+            "soil:manage",
         ],
     },
     "field_officer": {
@@ -61,12 +67,16 @@ ROLE_DEFINITIONS = {
             "dashboard:field_officer",
             "ai:predict",
             "ai:history_read",
+            "soil:read",
+            "soil:manage",
         ],
     },
 }
 
 AI_TASK_TYPES = ("crop_recommendation", "disease_detection")
 DISEASE_SEVERITIES = ("healthy", "mild", "moderate", "severe")
+SOIL_TESTING_METHODS = ("lab", "field_kit", "sensor")
+SOIL_HEALTH_RATINGS = ("optimal", "moderate", "deficient", "critical")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
