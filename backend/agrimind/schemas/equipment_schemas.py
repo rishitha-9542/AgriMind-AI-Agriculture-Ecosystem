@@ -7,6 +7,7 @@ from agrimind.common.constants import (
     EQUIPMENT_CATEGORIES,
     EQUIPMENT_CONDITIONS,
     EQUIPMENT_STATUSES,
+    PAYMENT_METHODS,
 )
 
 
@@ -76,3 +77,15 @@ class EquipmentBookingCreateSchema(Schema):
 class EquipmentBookingActionSchema(Schema):
     reason = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
     start_meter_reading = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=500000.0))
+
+
+class EquipmentReturnSchema(Schema):
+    return_date = fields.Date(load_default=None, allow_none=True)
+    end_meter_reading = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=500000.0))
+    damage_fee = fields.Float(load_default=0.0, validate=validate.Range(min=0.0, max=5000000.0))
+    deposit_collected = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=5000000.0))
+    amount_paid = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=10000000.0))
+    payment_method = fields.Str(load_default="upi", validate=validate.OneOf(PAYMENT_METHODS))
+    payment_reference = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=100))
+    return_condition = fields.Str(load_default="good", validate=validate.OneOf(EQUIPMENT_CONDITIONS))
+    inspection_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))

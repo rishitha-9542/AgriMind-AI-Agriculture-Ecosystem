@@ -186,3 +186,74 @@ class EquipmentBooking(TimestampMixin, db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class EquipmentRentalSettlement(TimestampMixin, db.Model):
+    """Return inspection, hour-meter settlement, deposit reconciliation, and rental payment."""
+
+    __tablename__ = "equipment_settlements"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    booking_id = db.Column(
+        BIGINT_PK, db.ForeignKey("equipment_bookings.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    equipment_id = db.Column(
+        BIGINT_PK, db.ForeignKey("equipment_assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    renter_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    inspected_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    invoice_number = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    return_date = db.Column(db.Date, nullable=False, index=True)
+    end_meter_reading = db.Column(db.Numeric(10, 1), nullable=True)
+    actual_hours_used = db.Column(db.Numeric(8, 1), nullable=False, default=0)
+
+    base_rental_charge = db.Column(db.Numeric(12, 2), nullable=False)
+    overtime_charge = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    damage_fee = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    deposit_collected = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    deposit_refunded = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    net_payable_amount = db.Column(db.Numeric(12, 2), nullable=False)
+    amount_paid = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+
+    payment_method = db.Column(db.String(30), nullable=False, default="upi")
+    payment_reference = db.Column(db.String(100), nullable=True)
+    settlement_status = db.Column(db.String(30), nullable=False, default="settled", index=True)
+    return_condition = db.Column(db.String(30), nullable=False, default="good")
+    inspection_notes = db.Column(db.Text, nullable=True)
+
+    booking = db.relationship("EquipmentBooking", foreign_keys=[booking_id])
+    equipment = db.relationship("EquipmentAsset", foreign_keys=[equipment_id])
+    renter = db.relationship("User", foreign_keys=[renter_id])
+    owner = db.relationship("User", foreign_keys=[owner_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "booking_id": self.booking_id,
+            "booking_code": self.booking.booking_code if self.booking else None,
+            "equipment_id": self.equipment_id,
+            "equipment_name": self.equipment.name if self.equipment else None,
+            "renter_id": self.renter_id,
+            "renter_name": self.renter.full_name if self.renter else None,
+            "owner_id": self.owner_id,
+            "owner_name": self.owner.full_name if self.owner else None,
+            "invoice_number": self.invoice_number,
+            "return_date": self.return_date.isoformat() if self.return_date else None,
+            "end_meter_reading": float(self.end_meter_reading) if self.end_meter_reading is not None else None,
+            "actual_hours_used": float(self.actual_hours_used),
+            "base_rental_charge": float(self.base_rental_charge),
+            "overtime_charge": float(self.overtime_charge),
+            "damage_fee": float(self.damage_fee),
+            "deposit_collected": float(self.deposit_collected),
+            "deposit_refunded": float(self.deposit_refunded),
+            "net_payable_amount": float(self.net_payable_amount),
+            "amount_paid": float(self.amount_paid),
+            "payment_method": self.payment_method,
+            "payment_reference": self.payment_reference,
+            "settlement_status": self.settlement_status,
+            "return_condition": self.return_condition,
+            "inspection_notes": self.inspection_notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
