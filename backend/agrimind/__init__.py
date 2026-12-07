@@ -13,6 +13,7 @@ from agrimind.api.farms import farms_bp
 from agrimind.api.health import health_bp
 from agrimind.api.inventory import inventory_bp
 from agrimind.api.irrigation import irrigation_bp
+from agrimind.api.marketplace import marketplace_bp
 from agrimind.api.plots import plots_bp
 from agrimind.api.profile import profile_bp
 from agrimind.api.soil import soil_bp
@@ -73,5 +74,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(irrigation_bp, url_prefix="/api/v1/irrigation")
     app.register_blueprint(inventory_bp, url_prefix="/api/v1/inventory")
     app.register_blueprint(equipment_bp, url_prefix="/api/v1/equipment")
+    app.register_blueprint(marketplace_bp, url_prefix="/api/v1/marketplace")
 
     return app
