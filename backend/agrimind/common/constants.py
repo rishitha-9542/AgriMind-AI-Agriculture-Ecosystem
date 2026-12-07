@@ -42,6 +42,8 @@ ROLE_DEFINITIONS = {
             "community:read",
             "community:post",
             "community:moderate",
+            "logistics:read",
+            "logistics:manage",
         ],
     },
     "farmer": {
@@ -75,6 +77,8 @@ ROLE_DEFINITIONS = {
             "consultation:request",
             "community:read",
             "community:post",
+            "logistics:read",
+            "logistics:manage",
         ],
     },
     "agronomist": {
@@ -102,6 +106,7 @@ ROLE_DEFINITIONS = {
             "consultation:advise",
             "community:read",
             "community:post",
+            "logistics:read",
         ],
     },
     "field_officer": {
@@ -135,6 +140,8 @@ ROLE_DEFINITIONS = {
             "consultation:request",
             "community:read",
             "community:post",
+            "logistics:read",
+            "logistics:manage",
         ],
     },
 }
@@ -237,6 +244,9 @@ COMMUNITY_CATEGORIES = (
     "success_story",
     "general",
 )
+VEHICLE_TYPES = ("pickup_van", "mini_truck", "refrigerated_van", "tractor_trailer", "heavy_truck")
+VEHICLE_STATUSES = ("available", "on_trip", "maintenance", "retired")
+SHIPMENT_STATUSES = ("scheduled", "picked_up", "in_transit", "out_for_delivery", "delivered", "cancelled")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
