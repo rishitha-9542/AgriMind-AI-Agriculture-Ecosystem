@@ -79,6 +79,12 @@ describe('Phase 4 Farmer Community Page', () => {
           },
         });
       }
+      if (url === '/community/contributors') {
+        return Promise.resolve({ data: { data: [{ user_id: 9, full_name: 'Dr. Kiran Agro', role: 'agronomist', verified_answers_count: 3, reputation_score: 65 }] } });
+      }
+      if (url === '/community/stats') {
+        return Promise.resolve({ data: { data: { total_posts: 5, resolved_posts: 2, verified_answers: 3, total_upvotes: 12 } } });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -106,5 +112,6 @@ describe('Phase 4 Farmer Community Page', () => {
     await waitFor(() => {
       expect(apiClient.post).toHaveBeenCalledWith('/community/posts/7/replies/15/accept');
     });
+    expect(screen.getByText('Dr. Kiran Agro')).toBeInTheDocument();
   });
 });

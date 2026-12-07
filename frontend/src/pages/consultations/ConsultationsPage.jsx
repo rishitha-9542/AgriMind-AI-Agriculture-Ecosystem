@@ -49,6 +49,12 @@ export default function ConsultationsPage() {
   const [bookForm, setBookForm] = useState(INITIAL_BOOK);
   const [showBookForm, setShowBookForm] = useState(false);
   const [slotForm, setSlotForm] = useState(INITIAL_SLOT);
+  const [followups, setFollowups] = useState([]);
+  const [followupForm, setFollowupForm] = useState({
+    task_title: '',
+    dosage_instruction: '',
+    due_date: new Date().toISOString().slice(0, 10),
+  });
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -76,8 +82,12 @@ export default function ConsultationsPage() {
 
   const loadSelectedThread = useCallback(async (cid) => {
     try {
-      const res = await apiClient.get(`/consultations/${cid}`);
+      const [res, fuRes] = await Promise.all([
+        apiClient.get(`/consultations/${cid}`),
+        apiClient.get(`/consultations/${cid}/followups`).catch(() => ({ data: { data: [] } })),
+      ]);
       setSelectedCon(res.data.data);
+      setFollowups(fuRes.data.data || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to open consultation thread.'));
     }
@@ -167,6 +177,29 @@ export default function ConsultationsPage() {
       setExpertSlots(res.data.data.items || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Unable to add availability slot.'));
+    }
+  };
+
+  const handleAddFollowup = async (e) => {
+    e.preventDefault();
+    if (!selectedCon) return;
+    try {
+      await apiClient.post(`/consultations/${selectedCon.id}/followups`, followupForm);
+      setFollowupForm({ task_title: '', dosage_instruction: '', due_date: new Date().toISOString().slice(0, 10) });
+      setSuccess('Follow-up treatment task assigned.');
+      await loadSelectedThread(selectedCon.id);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to add follow-up task.'));
+    }
+  };
+
+  const handleCompleteFollowup = async (taskId) => {
+    try {
+      await apiClient.post(`/consultations/followups/${taskId}/complete`);
+      setSuccess('Follow-up task marked completed.');
+      if (selectedCon) await loadSelectedThread(selectedCon.id);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to complete follow-up task.'));
     }
   };
 
@@ -357,6 +390,46 @@ export default function ConsultationsPage() {
                   <button type="submit" className="btn btn-primary btn-sm">Mark Resolved</button>
                 </form>
               )}
+
+              <div className="card-inset" style={{ marginTop: '0.75rem' }}>
+                <strong>Follow-Up Action Checklist ({followups.length})</strong>
+                <div className="list-stack" style={{ marginTop: '0.5rem' }}>
+                  {followups.map((t) => (
+                    <div key={t.id} className="list-row">
+                      <div>
+                        <strong>{t.task_title}</strong>
+                        <div className="muted-sm">Due: {t.due_date}{t.dosage_instruction ? ` • ${t.dosage_instruction}` : ''}</div>
+                      </div>
+                      <div className="action-row">
+                        <StatusBadge status={t.status} />
+                        {t.status !== 'completed' && (
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleCompleteFollowup(t.id)}>
+                            Done
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {canAdvise && (
+                  <form className="action-row" style={{ marginTop: '0.5rem' }} onSubmit={handleAddFollowup}>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Follow-up spray / field check..."
+                      value={followupForm.task_title}
+                      onChange={(e) => setFollowupForm({ ...followupForm, task_title: e.target.value })}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Dosage note"
+                      value={followupForm.dosage_instruction}
+                      onChange={(e) => setFollowupForm({ ...followupForm, dosage_instruction: e.target.value })}
+                    />
+                    <button type="submit" className="btn btn-secondary btn-sm">Assign Task</button>
+                  </form>
+                )}
+              </div>
             </section>
           )}
         </div>

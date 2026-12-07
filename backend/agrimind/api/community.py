@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, request
 from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.community_schemas import CommunityPostCreateSchema, CommunityReplyCreateSchema
+from agrimind.services.advisory_reputation_service import AdvisoryReputationService
 from agrimind.services.community_service import CommunityService
 
 community_bp = Blueprint("community", __name__)
@@ -75,3 +76,17 @@ def delete_post(post_id: int):
     user = get_current_user()
     CommunityService.delete_post(user, post_id)
     return jsonify({"status": "ok", "message": "Community post deleted successfully."}), 200
+
+
+@community_bp.get("/contributors")
+@permissions_required("community:read")
+def list_community_contributors():
+    data = AdvisoryReputationService.get_community_contributors(limit=10)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@community_bp.get("/stats")
+@permissions_required("community:read")
+def get_community_stats():
+    data = AdvisoryReputationService.get_community_stats()
+    return jsonify({"status": "ok", "data": data}), 200

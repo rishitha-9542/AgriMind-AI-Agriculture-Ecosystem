@@ -11,6 +11,7 @@ from agrimind.schemas.consultation_schemas import (
     ConsultationResolveSchema,
     ExpertAvailabilitySlotCreateSchema,
 )
+from agrimind.services.advisory_reputation_service import AdvisoryReputationService
 from agrimind.services.consultation_service import ConsultationService
 
 consultations_bp = Blueprint("consultations", __name__)
@@ -118,4 +119,29 @@ def delete_availability_slot(slot_id: int):
 def get_consultation_analytics():
     user = get_current_user()
     data = ConsultationService.get_analytics(user)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@consultations_bp.get("/<int:consultation_id>/followups")
+@permissions_required("consultation:read")
+def list_consultation_followups(consultation_id: int):
+    user = get_current_user()
+    data = AdvisoryReputationService.list_followups(user, consultation_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@consultations_bp.post("/<int:consultation_id>/followups")
+@permissions_required("consultation:advise")
+def create_consultation_followup(consultation_id: int):
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    data = AdvisoryReputationService.create_followup(user, consultation_id, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@consultations_bp.post("/followups/<int:task_id>/complete")
+@permissions_required("consultation:read")
+def complete_consultation_followup(task_id: int):
+    user = get_current_user()
+    data = AdvisoryReputationService.complete_followup(user, task_id)
     return jsonify({"status": "ok", "data": data}), 200
