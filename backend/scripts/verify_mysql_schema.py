@@ -55,6 +55,15 @@ EXPECTED_CORE_TABLES = {
     "logistics_vehicles",
     "logistics_shipments",
     "shipment_checkpoints",
+    "equipment_usage_logs",
+    "marketplace_reviews",
+    "marketplace_price_offers",
+    "farm_loans",
+    "farm_loan_repayments",
+    "scheme_bookmarks",
+    "scheme_document_checks",
+    "consultation_followup_tasks",
+    "logistics_cold_chain_alerts",
 }
 
 

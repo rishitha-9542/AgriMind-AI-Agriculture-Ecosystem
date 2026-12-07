@@ -6,6 +6,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 from scripts.backup_mysql import build_backup_command
 from scripts.verify_mysql_schema import inspect_database
@@ -64,7 +65,7 @@ def test_backup_command_sanitizer_and_schema_inspector(tmp_path, monkeypatch):
         report = inspect_database(db_url)
         assert report["schema_complete"] is True
         assert report["missing_expected_tables"] == []
-        assert report["alembic_version"] == "20261207_0022"
+        assert report["alembic_version"] == ScriptDirectory.from_config(cfg).get_current_head()
         assert report["foreign_key_count"] >= 40
         db.session.remove()
 

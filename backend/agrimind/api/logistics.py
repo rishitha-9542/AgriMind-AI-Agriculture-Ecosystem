@@ -92,3 +92,29 @@ def analytics():
     user = get_current_user()
     data = LogisticsService.analytics(user)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@logistics_bp.get("/alerts")
+@permissions_required("logistics:read")
+def list_cold_alerts():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": LogisticsService.list_cold_alerts(user)}), 200
+
+
+@logistics_bp.post("/alerts/<int:alert_id>/acknowledge")
+@permissions_required("logistics:manage")
+def acknowledge_cold_alert(alert_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    data = LogisticsService.acknowledge_cold_alert(user, alert_id, notes=body.get("resolution_notes"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@logistics_bp.get("/estimate")
+@permissions_required("logistics:read")
+def estimate_freight_quote():
+    distance_km = float(request.args.get("distance_km", 50))
+    cargo_weight_kg = float(request.args.get("cargo_weight_kg", 500))
+    cold = request.args.get("requires_cold_chain", "").lower() in ("1", "true", "yes")
+    data = LogisticsService.estimate_route_quote(distance_km, cargo_weight_kg, requires_cold_chain=cold)
+    return jsonify({"status": "ok", "data": data}), 200

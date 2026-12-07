@@ -34,3 +34,17 @@ def export_overview_csv():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=agrimind_farm_performance.csv"},
     )
+
+
+@analytics_bp.get("/trends")
+@permissions_required("analytics:read")
+def analytics_trends():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": AnalyticsService.get_monthly_trends(user)}), 200
+
+
+@analytics_bp.get("/benchmarks")
+@permissions_required("analytics:read")
+def analytics_benchmarks():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": AnalyticsService.get_benchmarks(user)}), 200

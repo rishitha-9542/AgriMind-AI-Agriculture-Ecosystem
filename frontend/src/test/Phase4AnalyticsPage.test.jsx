@@ -74,6 +74,16 @@ describe('Phase 4 Advanced Analytics Page', () => {
           },
         });
       }
+      if (url === '/analytics/trends') {
+        return Promise.resolve({
+          data: { data: [{ month: '2026-12', income: 75000, expense: 30000, net_profit: 45000, marketplace_sales: 32000, shipments_count: 2 }] },
+        });
+      }
+      if (url === '/analytics/benchmarks') {
+        return Promise.resolve({
+          data: { data: { farms_evaluated: 1, avg_roi_pct: 150, top_profit_farm: { farm_name: 'Sahyadri Orchard', net_profit: 45000 } } },
+        });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -91,5 +101,7 @@ describe('Phase 4 Advanced Analytics Page', () => {
     expect(await screen.findByText('Sahyadri Orchard')).toBeInTheDocument();
     expect(screen.getByText('ROI: 150%')).toBeInTheDocument();
     expect(screen.getByText('75% Optimal Soil')).toBeInTheDocument();
+    expect(screen.getByText(/Average Farm ROI:/i)).toBeInTheDocument();
+    expect(screen.getByText('2026-12')).toBeInTheDocument();
   });
 });

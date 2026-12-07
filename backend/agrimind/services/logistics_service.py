@@ -9,6 +9,7 @@ from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
 from agrimind.models.farm import Farm
 from agrimind.models.logistics import LogisticsShipment, LogisticsVehicle, ShipmentCheckpoint
+from agrimind.models.logistics_alerts import ColdChainAlert
 from agrimind.models.marketplace import MarketplaceOrder
 
 ACTIVE_TRIP_STATUSES = {"picked_up", "in_transit", "out_for_delivery"}
@@ -200,14 +201,25 @@ class LogisticsService:
             elif new_status in TERMINAL_SHIPMENT_STATUSES:
                 shipment.vehicle.status = "available"
 
-        db.session.commit()
-
         cold_chain_alert = bool(
             shipment.requires_cold_chain
             and shipment.target_temp_c is not None
             and temp is not None
             and temp > shipment.target_temp_c
         )
+        if cold_chain_alert:
+            delta = float(temp) - float(shipment.target_temp_c)
+            alert = ColdChainAlert(
+                shipment_id=shipment.id,
+                checkpoint_id=cp.id,
+                recorded_temp_c=temp,
+                target_temp_c=shipment.target_temp_c,
+                severity="critical" if delta >= 3.0 else "warning",
+                status="open",
+            )
+            db.session.add(alert)
+            db.session.commit()
+
         result = shipment.to_dict(include_checkpoints=True)
         result["cold_chain_alert"] = cold_chain_alert
         return result
@@ -238,4 +250,49 @@ class LogisticsService:
             "on_time_rate_pct": on_time_rate,
             "total_cargo_kg": round(sum(float(s.cargo_weight_kg) for s in shipments), 2),
             "total_freight_cost": round(sum(float(s.estimated_cost) for s in shipments), 2),
+        }
+
+    @staticmethod
+    def list_cold_alerts(user) -> list[dict]:
+        query = ColdChainAlert.query.join(LogisticsShipment, ColdChainAlert.shipment_id == LogisticsShipment.id)
+        if user.role not in ("admin", "field_officer", "agronomist"):
+            query = query.filter(LogisticsShipment.created_by_id == user.id)
+        rows = query.order_by(ColdChainAlert.created_at.desc(), ColdChainAlert.id.desc()).all()
+        return [r.to_dict() for r in rows]
+
+    @staticmethod
+    def acknowledge_cold_alert(user, alert_id: int, notes: str | None = None) -> dict:
+        alert = db.session.get(ColdChainAlert, alert_id)
+        if not alert:
+            raise ApiError("Cold-chain alert not found.", status_code=404, code="ALERT_NOT_FOUND")
+        LogisticsService._ensure_manage_access(user, alert.shipment.created_by_id)
+        alert.status = "acknowledged"
+        alert.acknowledged_by_id = user.id
+        alert.acknowledged_at = _utcnow_naive()
+        alert.resolution_notes = notes
+        db.session.commit()
+        return alert.to_dict()
+
+    @staticmethod
+    def estimate_route_quote(distance_km: float, cargo_weight_kg: float, requires_cold_chain: bool = False) -> dict:
+        base_rate = 24.0 if requires_cold_chain else 18.0
+        matching = LogisticsVehicle.query.filter(
+            LogisticsVehicle.status == "available",
+            LogisticsVehicle.capacity_kg >= Decimal(str(cargo_weight_kg)),
+        )
+        if requires_cold_chain:
+            matching = matching.filter(LogisticsVehicle.is_refrigerated.is_(True))
+        vehicles = matching.order_by(LogisticsVehicle.rate_per_km.asc()).all()
+        chosen_rate = float(vehicles[0].rate_per_km) if vehicles else base_rate
+        estimated_cost = round(distance_km * chosen_rate, 2)
+        est_hours = round(max(1.0, distance_km / 42.0), 1)
+        return {
+            "distance_km": distance_km,
+            "cargo_weight_kg": cargo_weight_kg,
+            "requires_cold_chain": requires_cold_chain,
+            "recommended_vehicle": vehicles[0].to_dict() if vehicles else None,
+            "available_matching_vehicles": len(vehicles),
+            "rate_per_km": chosen_rate,
+            "estimated_cost": estimated_cost,
+            "estimated_transit_hours": est_hours,
         }

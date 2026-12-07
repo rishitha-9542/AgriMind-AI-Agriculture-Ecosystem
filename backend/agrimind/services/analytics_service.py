@@ -255,3 +255,66 @@ class AnalyticsService:
                 ]
             )
         return output.getvalue()
+
+    @classmethod
+    def get_monthly_trends(cls, user) -> list[dict]:
+        is_privileged = user.role in ("admin", "field_officer", "agronomist")
+        farms = cls._scoped_farms(user)
+        farm_ids = [f.id for f in farms]
+        buckets: dict[str, dict] = {}
+
+        def _bucket(ym: str) -> dict:
+            return buckets.setdefault(
+                ym,
+                {
+                    "month": ym,
+                    "income": 0.0,
+                    "expense": 0.0,
+                    "net_profit": 0.0,
+                    "marketplace_sales": 0.0,
+                    "shipments_count": 0,
+                },
+            )
+
+        txs = FinanceTransaction.query.filter(FinanceTransaction.farm_id.in_(farm_ids)).all() if farm_ids else []
+        for t in txs:
+            ym = t.transaction_date.strftime("%Y-%m")
+            b = _bucket(ym)
+            amt = float(t.amount)
+            if t.entry_type == "income":
+                b["income"] = round(b["income"] + amt, 2)
+            else:
+                b["expense"] = round(b["expense"] + amt, 2)
+            b["net_profit"] = round(b["income"] - b["expense"], 2)
+
+        orders_q = MarketplaceOrder.query if is_privileged else MarketplaceOrder.query.filter(
+            (MarketplaceOrder.buyer_id == user.id) | (MarketplaceOrder.seller_id == user.id)
+        )
+        for o in orders_q.all():
+            ym = o.order_date.strftime("%Y-%m")
+            b = _bucket(ym)
+            b["marketplace_sales"] = round(b["marketplace_sales"] + float(o.total_amount), 2)
+
+        shipments_q = LogisticsShipment.query if is_privileged else LogisticsShipment.query.filter(
+            LogisticsShipment.created_by_id == user.id
+        )
+        for s in shipments_q.all():
+            ym = s.scheduled_pickup_at.strftime("%Y-%m")
+            _bucket(ym)["shipments_count"] += 1
+
+        return [buckets[k] for k in sorted(buckets.keys())]
+
+    @classmethod
+    def get_benchmarks(cls, user) -> dict:
+        rows = cls.get_farm_performance(user)
+        if not rows:
+            return {"farms_evaluated": 0, "avg_roi_pct": 0.0, "top_profit_farm": None, "top_roi_farm": None}
+        top_profit = max(rows, key=lambda r: r["net_profit"])
+        top_roi = max(rows, key=lambda r: r["roi_pct"])
+        avg_roi = round(sum(r["roi_pct"] for r in rows) / len(rows), 1)
+        return {
+            "farms_evaluated": len(rows),
+            "avg_roi_pct": avg_roi,
+            "top_profit_farm": {"farm_name": top_profit["farm_name"], "net_profit": top_profit["net_profit"]},
+            "top_roi_farm": {"farm_name": top_roi["farm_name"], "roi_pct": top_roi["roi_pct"]},
+        }
