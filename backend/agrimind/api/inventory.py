@@ -16,7 +16,11 @@ from agrimind.schemas.inventory_schemas import (
     SupplierUpdateSchema,
 )
 from agrimind.services.inventory_service import FertilizerInventoryService, SeedInventoryService
-from agrimind.services.procurement_service import PurchaseOrderService, SupplierService
+from agrimind.services.procurement_service import (
+    InventoryAnalyticsService,
+    PurchaseOrderService,
+    SupplierService,
+)
 
 inventory_bp = Blueprint("inventory", __name__)
 seed_create_schema = SeedItemCreateSchema()
@@ -280,4 +284,12 @@ def receive_purchase_order(po_id: int):
 def cancel_purchase_order(po_id: int):
     user = get_current_user()
     data = PurchaseOrderService.cancel_order(user, po_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.get("/analytics")
+@permissions_required("inventory:read")
+def get_inventory_analytics():
+    user = get_current_user()
+    data = InventoryAnalyticsService.get_analytics(user, farm_id=_parse_int_arg("farm_id"))
     return jsonify({"status": "ok", "data": data}), 200

@@ -19,6 +19,7 @@ import DiseaseDetectionPage from './pages/ai/DiseaseDetectionPage';
 import AiModelsPage from './pages/ai/AiModelsPage';
 import SoilManagementPage from './pages/soil/SoilManagementPage';
 import IrrigationManagementPage from './pages/irrigation/IrrigationManagementPage';
+import InventoryManagementPage from './pages/inventory/InventoryManagementPage';
 
 export default function App() {
   return (
@@ -47,6 +48,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="irrigation:read" />}>
                 <Route path="/irrigation" element={<IrrigationManagementPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="inventory:read" />}>
+                <Route path="/inventory" element={<InventoryManagementPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>

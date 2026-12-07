@@ -488,4 +488,61 @@ class FarmService:
         elif "farms:read_assigned" in perms or user.role == "field_officer":
             summary["stats"]["assigned_farms"] = Farm.query.filter(Farm.assigned_officer_id == user.id).count()
 
+        from agrimind.models.inventory import PurchaseOrder, SeedInventoryItem, FertilizerInventoryItem
+        from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog
+        from agrimind.models.soil import SoilTest
+        from agrimind.repositories.scope import apply_farm_scope
+
+        soil_count = apply_farm_scope(
+            SoilTest.query.join(Farm, SoilTest.farm_id == Farm.id), SoilTest, user.id, perms
+        ).count()
+        active_sched_count = (
+            apply_farm_scope(
+                IrrigationSchedule.query.join(Farm, IrrigationSchedule.farm_id == Farm.id),
+                IrrigationSchedule,
+                user.id,
+                perms,
+            )
+            .filter(IrrigationSchedule.status == "active")
+            .count()
+        )
+        water_liters = float(
+            apply_farm_scope(
+                WaterConsumptionLog.query.join(Farm, WaterConsumptionLog.farm_id == Farm.id),
+                WaterConsumptionLog,
+                user.id,
+                perms,
+            )
+            .with_entities(func.coalesce(func.sum(WaterConsumptionLog.volume_liters), 0))
+            .scalar()
+            or 0
+        )
+        seeds = apply_farm_scope(
+            SeedInventoryItem.query.join(Farm, SeedInventoryItem.farm_id == Farm.id), SeedInventoryItem, user.id, perms
+        ).all()
+        ferts = apply_farm_scope(
+            FertilizerInventoryItem.query.join(Farm, FertilizerInventoryItem.farm_id == Farm.id),
+            FertilizerInventoryItem,
+            user.id,
+            perms,
+        ).all()
+        inv_value = round(sum(float(i.quantity_on_hand) * float(i.unit_cost) for i in seeds + ferts), 2)
+        inv_alerts = sum(1 for i in seeds + ferts if i.stock_status in ("low_stock", "out_of_stock", "expired"))
+        open_pos = (
+            apply_farm_scope(
+                PurchaseOrder.query.join(Farm, PurchaseOrder.farm_id == Farm.id), PurchaseOrder, user.id, perms
+            )
+            .filter(PurchaseOrder.status.in_(("draft", "ordered")))
+            .count()
+        )
+
+        summary["phase3_kpis"] = {
+            "soil_tests_total": soil_count,
+            "active_irrigation_schedules": active_sched_count,
+            "water_liters_logged": round(water_liters, 2),
+            "inventory_total_value": inv_value,
+            "inventory_alerts_count": inv_alerts,
+            "open_purchase_orders": open_pos,
+        }
+
         return summary

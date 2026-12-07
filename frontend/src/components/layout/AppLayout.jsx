@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   ScanSearch,
   ShieldCheck,
   Sprout,
@@ -49,6 +50,7 @@ export default function AppLayout() {
     { to: '/ai/disease-scanner', label: 'Disease Scanner', icon: ScanSearch, show: hasPermission('ai:predict') },
     { to: '/soil', label: 'Soil & Labs', icon: FlaskConical, show: hasPermission('soil:read') },
     { to: '/irrigation', label: 'Irrigation & Water', icon: Droplets, show: hasPermission('irrigation:read') },
+    { to: '/inventory', label: 'Inputs & Inventory', icon: Package, show: hasPermission('inventory:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
