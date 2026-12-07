@@ -33,6 +33,9 @@ ROLE_DEFINITIONS = {
             "marketplace:buy",
             "finance:read",
             "finance:manage",
+            "schemes:read",
+            "schemes:manage",
+            "schemes:apply",
         ],
     },
     "farmer": {
@@ -60,6 +63,8 @@ ROLE_DEFINITIONS = {
             "marketplace:buy",
             "finance:read",
             "finance:manage",
+            "schemes:read",
+            "schemes:apply",
         ],
     },
     "agronomist": {
@@ -82,6 +87,7 @@ ROLE_DEFINITIONS = {
             "equipment:read",
             "marketplace:read",
             "finance:read",
+            "schemes:read",
         ],
     },
     "field_officer": {
@@ -109,6 +115,8 @@ ROLE_DEFINITIONS = {
             "marketplace:buy",
             "finance:read",
             "finance:manage",
+            "schemes:read",
+            "schemes:apply",
         ],
     },
 }
@@ -185,6 +193,16 @@ FINANCE_CATEGORIES = (
     "subsidy",
     "transport",
     "utilities",
+    "other",
+)
+SCHEME_CATEGORIES = (
+    "income_support",
+    "micro_irrigation",
+    "crop_insurance",
+    "mechanization",
+    "soil_health",
+    "organic_farming",
+    "credit_interest",
     "other",
 )
 
