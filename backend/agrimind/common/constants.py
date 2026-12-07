@@ -16,6 +16,9 @@ ROLE_DEFINITIONS = {
             "plots:manage_all",
             "profile:manage_own",
             "dashboard:admin",
+            "ai:predict",
+            "ai:history_read",
+            "ai:models_manage",
         ],
     },
     "farmer": {
@@ -28,6 +31,8 @@ ROLE_DEFINITIONS = {
             "plots:manage_own",
             "profile:manage_own",
             "dashboard:farmer",
+            "ai:predict",
+            "ai:history_read",
         ],
     },
     "agronomist": {
@@ -39,6 +44,8 @@ ROLE_DEFINITIONS = {
             "plots:update_crop",
             "profile:manage_own",
             "dashboard:agronomist",
+            "ai:predict",
+            "ai:history_read",
         ],
     },
     "field_officer": {
@@ -52,9 +59,14 @@ ROLE_DEFINITIONS = {
             "plots:manage_assigned",
             "profile:manage_own",
             "dashboard:field_officer",
+            "ai:predict",
+            "ai:history_read",
         ],
     },
 }
+
+AI_TASK_TYPES = ("crop_recommendation", "disease_detection")
+DISEASE_SEVERITIES = ("healthy", "mild", "moderate", "severe")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

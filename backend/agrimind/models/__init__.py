@@ -1,6 +1,7 @@
 """SQLAlchemy model registry imported by Alembic migrations."""
 
 from agrimind.extensions import db  # noqa: F401
+from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
 from agrimind.models.user import (
     AuditLog,
@@ -22,4 +23,7 @@ __all__ = [
     "Farm",
     "FarmPlot",
     "PlotHistory",
+    "MLModel",
+    "CropRecommendation",
+    "DiseaseDetection",
 ]

@@ -32,5 +32,14 @@
 ### Pending Environment Step for Live MySQL Execution
 - Create `agrimind_db` and `agrimind_test_db` using `backend/scripts/init_mysql.sql`, copy `backend/.env.example` to `backend/.env` with your MySQL credentials, and run `flask --app app.py db upgrade` + `python scripts/create_admin.py`.
 
-## Phase 2 — Upcoming
-- Local AI/ML Crop Recommendation (Scikit-learn) and Crop Disease Detection (TensorFlow + OpenCV) with strict `503 MODEL_NOT_TRAINED` honesty handling when model artifacts are absent.
+## Phase 2 — Local AI/ML Ecosystem (In Progress)
+### Module 2.1 — AI Database Schema, Reversible Migrations & Model Registry (Completed)
+- **Models & Alembic Migration (`20261207_0002`):** Added `ml_models`, `crop_recommendations`, and `disease_detections` tables with foreign keys, indexes, and reversible downgrade preserving all Phase 1 tables.
+- **RBAC AI Permissions:** Added `ai:predict`, `ai:history_read`, and `ai:models_manage` to role definitions.
+- **Model Registry Service & Endpoints:** Implemented `/api/v1/ai/models/status`, `/api/v1/ai/models`, `/api/v1/ai/models/sync`, and `/api/v1/ai/models/<id>/activate` with strict on-disk artifact verification (`status: "not_trained"` when artifacts are absent).
+- **Tests:** Verified with `16 passed` pytest cases (`test_phase2_module1_registry_and_migrations.py`), `ruff` clean, and MySQL DDL generation.
+
+### Upcoming Phase 2 Modules
+- **Module 2.2:** Local ML training, evaluation & strict inference (`ml/` — Scikit-learn, TensorFlow, OpenCV).
+- **Module 2.3:** AI Crop Recommendation & Disease Detection prediction/history APIs.
+- **Module 2.4:** React AI Crop Advisor, Disease Scanner & Model Registry UI + Vitest tests.
