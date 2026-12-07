@@ -28,6 +28,9 @@ ROLE_DEFINITIONS = {
             "inventory:manage",
             "equipment:read",
             "equipment:manage",
+            "marketplace:read",
+            "marketplace:sell",
+            "marketplace:buy",
         ],
     },
     "farmer": {
@@ -50,6 +53,9 @@ ROLE_DEFINITIONS = {
             "inventory:manage",
             "equipment:read",
             "equipment:manage",
+            "marketplace:read",
+            "marketplace:sell",
+            "marketplace:buy",
         ],
     },
     "agronomist": {
@@ -70,6 +76,7 @@ ROLE_DEFINITIONS = {
             "irrigation:manage",
             "inventory:read",
             "equipment:read",
+            "marketplace:read",
         ],
     },
     "field_officer": {
@@ -93,6 +100,8 @@ ROLE_DEFINITIONS = {
             "inventory:manage",
             "equipment:read",
             "equipment:manage",
+            "marketplace:read",
+            "marketplace:buy",
         ],
     },
 }
@@ -141,6 +150,19 @@ BOOKING_STATUSES = ("requested", "approved", "active", "returned", "completed", 
 BOOKING_RATE_TYPES = ("hourly", "daily")
 PAYMENT_METHODS = ("upi", "bank_transfer", "cash", "card", "wallet")
 SETTLEMENT_STATUSES = ("pending", "deposit_held", "settled", "refunded", "disputed")
+MARKETPLACE_CATEGORIES = (
+    "grains",
+    "pulses",
+    "oilseeds",
+    "vegetables",
+    "fruits",
+    "spices",
+    "dairy",
+    "organic_inputs",
+    "other",
+)
+QUALITY_GRADES = ("Grade A", "Grade B", "Export Grade", "Fair Average Quality")
+LISTING_STATUSES = ("active", "paused", "sold_out", "expired", "archived")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

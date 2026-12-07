@@ -1,0 +1,80 @@
+"""Agricultural Marketplace API Blueprint."""
+
+from flask import Blueprint, jsonify, request
+
+from agrimind.common.decorators import get_current_user, permissions_required
+from agrimind.common.errors import ApiError
+from agrimind.common.pagination import get_pagination_params
+from agrimind.schemas.marketplace_schemas import (
+    MarketplaceListingCreateSchema,
+    MarketplaceListingUpdateSchema,
+)
+from agrimind.services.marketplace_service import MarketplaceCatalogService
+
+marketplace_bp = Blueprint("marketplace", __name__)
+listing_create_schema = MarketplaceListingCreateSchema()
+listing_update_schema = MarketplaceListingUpdateSchema()
+
+
+def _parse_float_arg(name: str) -> float | None:
+    raw = request.args.get(name)
+    if raw is None or raw == "":
+        return None
+    try:
+        return float(raw)
+    except ValueError as exc:
+        raise ApiError(f"Invalid numeric value for '{name}'.", status_code=400, code="INVALID_PARAMETER") from exc
+
+
+@marketplace_bp.get("/listings")
+@permissions_required("marketplace:read")
+def list_marketplace_listings():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = MarketplaceCatalogService.list_listings(
+        user=user,
+        page=page,
+        per_page=per_page,
+        seller_only=request.args.get("seller_only", "").lower() in ("1", "true", "yes"),
+        category=request.args.get("category"),
+        crop_name=request.args.get("crop_name"),
+        district=request.args.get("district"),
+        organic_only=request.args.get("organic_only", "").lower() in ("1", "true", "yes"),
+        max_price=_parse_float_arg("max_price"),
+        status=request.args.get("status"),
+        search=request.args.get("search"),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.post("/listings")
+@permissions_required("marketplace:sell")
+def create_marketplace_listing():
+    user = get_current_user()
+    payload = listing_create_schema.load(request.get_json(silent=True) or {})
+    record = MarketplaceCatalogService.create_listing(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@marketplace_bp.get("/listings/<int:listing_id>")
+@permissions_required("marketplace:read")
+def get_marketplace_listing(listing_id: int):
+    record = MarketplaceCatalogService.get_listing(listing_id)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@marketplace_bp.put("/listings/<int:listing_id>")
+@permissions_required("marketplace:sell")
+def update_marketplace_listing(listing_id: int):
+    user = get_current_user()
+    payload = listing_update_schema.load(request.get_json(silent=True) or {})
+    record = MarketplaceCatalogService.update_listing(user, listing_id, payload)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@marketplace_bp.delete("/listings/<int:listing_id>")
+@permissions_required("marketplace:sell")
+def delete_marketplace_listing(listing_id: int):
+    user = get_current_user()
+    MarketplaceCatalogService.delete_listing(user, listing_id)
+    return jsonify({"status": "ok", "message": "Marketplace listing deleted successfully."}), 200
