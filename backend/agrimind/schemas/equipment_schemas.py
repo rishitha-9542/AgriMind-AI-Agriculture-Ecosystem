@@ -3,6 +3,7 @@
 from marshmallow import Schema, fields, validate
 
 from agrimind.common.constants import (
+    BOOKING_RATE_TYPES,
     EQUIPMENT_CATEGORIES,
     EQUIPMENT_CONDITIONS,
     EQUIPMENT_STATUSES,
@@ -58,3 +59,20 @@ class EquipmentMaintenanceSchema(Schema):
     new_availability_status = fields.Str(load_default=None, allow_none=True, validate=validate.OneOf(EQUIPMENT_STATUSES))
     next_service_due_hours = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=500000.0))
     notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
+
+
+class EquipmentBookingCreateSchema(Schema):
+    equipment_id = fields.Int(required=True)
+    farm_id = fields.Int(load_default=None, allow_none=True)
+    plot_id = fields.Int(load_default=None, allow_none=True)
+    rate_type = fields.Str(load_default="daily", validate=validate.OneOf(BOOKING_RATE_TYPES))
+    start_date = fields.Date(required=True)
+    end_date = fields.Date(required=True)
+    planned_hours = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=1.0, max=1000.0))
+    operator_requested = fields.Bool(load_default=False)
+    purpose_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
+
+
+class EquipmentBookingActionSchema(Schema):
+    reason = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
+    start_meter_reading = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=500000.0))

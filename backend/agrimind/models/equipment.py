@@ -117,3 +117,72 @@ class EquipmentMaintenanceLog(TimestampMixin, db.Model):
             "notes": self.notes,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class EquipmentBooking(TimestampMixin, db.Model):
+    """Reservation & rental agreement between an equipment owner and a renter farmer."""
+
+    __tablename__ = "equipment_bookings"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    equipment_id = db.Column(
+        BIGINT_PK, db.ForeignKey("equipment_assets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    renter_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="SET NULL"), nullable=True, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="SET NULL"), nullable=True, index=True)
+    approved_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    booking_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    rate_type = db.Column(db.String(20), nullable=False, default="daily")
+    start_date = db.Column(db.Date, nullable=False, index=True)
+    end_date = db.Column(db.Date, nullable=False, index=True)
+    planned_hours = db.Column(db.Numeric(8, 1), nullable=True)
+
+    estimated_rental_amount = db.Column(db.Numeric(12, 2), nullable=False)
+    security_deposit_required = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    operator_requested = db.Column(db.Boolean, nullable=False, default=False)
+
+    status = db.Column(db.String(30), nullable=False, default="requested", index=True)
+    start_meter_reading = db.Column(db.Numeric(10, 1), nullable=True)
+    purpose_notes = db.Column(db.Text, nullable=True)
+    rejection_reason = db.Column(db.Text, nullable=True)
+
+    equipment = db.relationship("EquipmentAsset", foreign_keys=[equipment_id])
+    renter = db.relationship("User", foreign_keys=[renter_id])
+    owner = db.relationship("User", foreign_keys=[owner_id])
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    plot = db.relationship("FarmPlot", foreign_keys=[plot_id])
+    approved_by = db.relationship("User", foreign_keys=[approved_by_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "equipment_id": self.equipment_id,
+            "equipment_name": self.equipment.name if self.equipment else None,
+            "asset_code": self.equipment.asset_code if self.equipment else None,
+            "renter_id": self.renter_id,
+            "renter_name": self.renter.full_name if self.renter else None,
+            "owner_id": self.owner_id,
+            "owner_name": self.owner.full_name if self.owner else None,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "plot_id": self.plot_id,
+            "plot_name": self.plot.name if self.plot else None,
+            "approved_by_id": self.approved_by_id,
+            "booking_code": self.booking_code,
+            "rate_type": self.rate_type,
+            "start_date": self.start_date.isoformat() if self.start_date else None,
+            "end_date": self.end_date.isoformat() if self.end_date else None,
+            "planned_hours": float(self.planned_hours) if self.planned_hours is not None else None,
+            "estimated_rental_amount": float(self.estimated_rental_amount),
+            "security_deposit_required": float(self.security_deposit_required),
+            "operator_requested": self.operator_requested,
+            "status": self.status,
+            "start_meter_reading": float(self.start_meter_reading) if self.start_meter_reading is not None else None,
+            "purpose_notes": self.purpose_notes,
+            "rejection_reason": self.rejection_reason,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }

@@ -137,6 +137,8 @@ EQUIPMENT_CATEGORIES = (
 )
 EQUIPMENT_CONDITIONS = ("excellent", "good", "fair", "maintenance_required", "out_of_service")
 EQUIPMENT_STATUSES = ("available", "booked", "rented_out", "maintenance", "retired")
+BOOKING_STATUSES = ("requested", "approved", "active", "returned", "completed", "cancelled", "rejected")
+BOOKING_RATE_TYPES = ("hourly", "daily")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

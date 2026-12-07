@@ -2,7 +2,7 @@
 
 from agrimind.extensions import db  # noqa: F401
 from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
-from agrimind.models.equipment import EquipmentAsset, EquipmentMaintenanceLog
+from agrimind.models.equipment import EquipmentAsset, EquipmentBooking, EquipmentMaintenanceLog
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
 from agrimind.models.soil import SoilLabReport, SoilTest
 from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog, WaterSourceBudget
@@ -52,4 +52,5 @@ __all__ = [
     "PurchaseOrderItem",
     "EquipmentAsset",
     "EquipmentMaintenanceLog",
+    "EquipmentBooking",
 ]

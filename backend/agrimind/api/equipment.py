@@ -1,21 +1,28 @@
 """Equipment Rental API Blueprint."""
 
+from datetime import date
+
 from flask import Blueprint, jsonify, request
 
 from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.equipment_schemas import (
+    EquipmentBookingActionSchema,
+    EquipmentBookingCreateSchema,
     EquipmentCreateSchema,
     EquipmentMaintenanceSchema,
     EquipmentUpdateSchema,
 )
+from agrimind.services.equipment_booking_service import EquipmentBookingService
 from agrimind.services.equipment_service import EquipmentCatalogService
 
 equipment_bp = Blueprint("equipment", __name__)
 asset_create_schema = EquipmentCreateSchema()
 asset_update_schema = EquipmentUpdateSchema()
 maintenance_schema = EquipmentMaintenanceSchema()
+booking_create_schema = EquipmentBookingCreateSchema()
+booking_action_schema = EquipmentBookingActionSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -96,3 +103,102 @@ def create_asset_maintenance(asset_id: int):
     payload = maintenance_schema.load(request.get_json(silent=True) or {})
     data = EquipmentCatalogService.log_maintenance(user, asset_id, payload)
     return jsonify({"status": "ok", "data": data}), 201
+
+
+def _parse_iso_date(name: str) -> date:
+    raw = request.args.get(name)
+    if not raw:
+        raise ApiError(f"Query parameter '{name}' is required (YYYY-MM-DD).", status_code=400, code="INVALID_PARAMETER")
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ApiError(f"Invalid ISO date for '{name}'.", status_code=400, code="INVALID_PARAMETER") from exc
+
+
+@equipment_bp.get("/assets/<int:asset_id>/availability")
+@permissions_required("equipment:read")
+def check_asset_availability(asset_id: int):
+    start_date = _parse_iso_date("start_date")
+    end_date = _parse_iso_date("end_date")
+    rate_type = request.args.get("rate_type", "daily")
+    planned_hours = _parse_float_arg("planned_hours")
+    data = EquipmentBookingService.check_availability(
+        asset_id=asset_id,
+        start_date=start_date,
+        end_date=end_date,
+        rate_type=rate_type,
+        planned_hours=planned_hours,
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.get("/bookings")
+@permissions_required("equipment:read")
+def list_bookings():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    eqp_raw = request.args.get("equipment_id")
+    equipment_id = int(eqp_raw) if eqp_raw and eqp_raw.isdigit() else None
+    data = EquipmentBookingService.list_bookings(
+        user=user,
+        page=page,
+        per_page=per_page,
+        role_view=request.args.get("role_view"),
+        status=request.args.get("status"),
+        equipment_id=equipment_id,
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.post("/bookings")
+@permissions_required("equipment:read")
+def create_booking():
+    user = get_current_user()
+    payload = booking_create_schema.load(request.get_json(silent=True) or {})
+    data = EquipmentBookingService.create_booking(user, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@equipment_bp.get("/bookings/<int:booking_id>")
+@permissions_required("equipment:read")
+def get_booking(booking_id: int):
+    user = get_current_user()
+    data = EquipmentBookingService.get_booking(user, booking_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.post("/bookings/<int:booking_id>/approve")
+@permissions_required("equipment:read")
+def approve_booking(booking_id: int):
+    user = get_current_user()
+    data = EquipmentBookingService.approve_booking(user, booking_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.post("/bookings/<int:booking_id>/reject")
+@permissions_required("equipment:read")
+def reject_booking(booking_id: int):
+    user = get_current_user()
+    payload = booking_action_schema.load(request.get_json(silent=True) or {})
+    data = EquipmentBookingService.reject_booking(user, booking_id, reason=payload.get("reason"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.post("/bookings/<int:booking_id>/dispatch")
+@permissions_required("equipment:read")
+def dispatch_booking(booking_id: int):
+    user = get_current_user()
+    payload = booking_action_schema.load(request.get_json(silent=True) or {})
+    data = EquipmentBookingService.dispatch_booking(
+        user, booking_id, start_meter_reading=payload.get("start_meter_reading")
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.post("/bookings/<int:booking_id>/cancel")
+@permissions_required("equipment:read")
+def cancel_booking(booking_id: int):
+    user = get_current_user()
+    payload = booking_action_schema.load(request.get_json(silent=True) or {})
+    data = EquipmentBookingService.cancel_booking(user, booking_id, reason=payload.get("reason"))
+    return jsonify({"status": "ok", "data": data}), 200
