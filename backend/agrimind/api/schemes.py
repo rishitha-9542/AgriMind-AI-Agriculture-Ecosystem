@@ -11,6 +11,7 @@ from agrimind.schemas.schemes_schemas import (
     SchemeApplicationCreateSchema,
     SchemeApplicationReviewSchema,
 )
+from agrimind.services.schemes_alerts_service import SchemeAlertsService
 from agrimind.services.schemes_service import SchemeCatalogService, SchemeEligibilityService
 
 schemes_bp = Blueprint("schemes", __name__)
@@ -117,3 +118,51 @@ def review_scheme_application(app_id: int):
     payload = application_review_schema.load(request.get_json(silent=True) or {})
     data = SchemeEligibilityService.review_application(user, app_id, payload)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@schemes_bp.get("/bookmarks")
+@permissions_required("schemes:read")
+def list_scheme_bookmarks():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": SchemeAlertsService.list_bookmarks(user)}), 200
+
+
+@schemes_bp.post("/<int:scheme_id>/bookmark")
+@permissions_required("schemes:read")
+def toggle_scheme_bookmark(scheme_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    data = SchemeAlertsService.toggle_bookmark(user, scheme_id, reminder_notes=body.get("reminder_notes"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@schemes_bp.get("/deadlines")
+@permissions_required("schemes:read")
+def upcoming_scheme_deadlines():
+    raw_days = request.args.get("within_days", "60")
+    within_days = int(raw_days) if raw_days.isdigit() else 60
+    data = SchemeAlertsService.get_upcoming_deadlines(within_days=within_days)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@schemes_bp.get("/eligibility-matrix")
+@permissions_required("schemes:read")
+def scheme_eligibility_matrix():
+    user = get_current_user()
+    raw_farm = request.args.get("farm_id")
+    if not raw_farm or not raw_farm.isdigit():
+        raise ApiError("Valid integer query parameter 'farm_id' is required.", status_code=400, code="INVALID_PARAMETER")
+    data = SchemeAlertsService.get_eligibility_matrix(user, int(raw_farm))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@schemes_bp.post("/applications/<int:app_id>/documents")
+@permissions_required("schemes:manage")
+def verify_application_documents(app_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    docs = body.get("documents") or []
+    if not isinstance(docs, list) or not docs:
+        raise ApiError("Non-empty 'documents' list is required.", status_code=400, code="INVALID_DOCUMENTS")
+    data = SchemeAlertsService.verify_application_documents(user, app_id, docs)
+    return jsonify({"status": "ok", "data": data}), 201

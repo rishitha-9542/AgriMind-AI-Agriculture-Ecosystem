@@ -37,6 +37,9 @@ export default function SchemesPage() {
   const [eligibilityByScheme, setEligibilityByScheme] = useState({});
   const [schemeForm, setSchemeForm] = useState(INITIAL_SCHEME);
   const [showSchemeForm, setShowSchemeForm] = useState(false);
+  const [deadlines, setDeadlines] = useState([]);
+  const [bookmarks, setBookmarks] = useState([]);
+  const [matrixRows, setMatrixRows] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -68,6 +71,30 @@ export default function SchemesPage() {
       loadAll(schemesPage).finally(() => setLoading(false));
     }
   }, [authLoading, schemesPage, loadAll]);
+
+  const loadMatrixAndDeadlines = useCallback(async () => {
+    try {
+      const reqs = [
+        apiClient.get('/schemes/deadlines', { params: { within_days: 90 } }),
+        apiClient.get('/schemes/bookmarks'),
+      ];
+      if (selectedFarmId) {
+        reqs.push(apiClient.get('/schemes/eligibility-matrix', { params: { farm_id: Number(selectedFarmId) } }));
+      }
+      const [dlRes, bmRes, mxRes] = await Promise.all(reqs);
+      setDeadlines(dlRes.data.data || []);
+      setBookmarks(bmRes.data.data || []);
+      setMatrixRows(mxRes ? mxRes.data.data || [] : []);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load deadlines and eligibility matrix.'));
+    }
+  }, [selectedFarmId]);
+
+  useEffect(() => {
+    if (!authLoading && activeTab === 'insights') {
+      loadMatrixAndDeadlines();
+    }
+  }, [authLoading, activeTab, loadMatrixAndDeadlines]);
 
   const handleSeedDefaults = async () => {
     setError('');
@@ -152,6 +179,18 @@ export default function SchemesPage() {
     }
   };
 
+  const handleToggleBookmark = async (schemeId) => {
+    try {
+      const res = await apiClient.post(`/schemes/${schemeId}/bookmark`, {});
+      setSuccess(res.data.data.bookmarked ? 'Scheme saved to bookmarks.' : 'Bookmark removed.');
+      if (activeTab === 'insights') {
+        await loadMatrixAndDeadlines();
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to update bookmark.'));
+    }
+  };
+
   if (authLoading || loading) {
     return <LoadingState message="Loading government schemes & subsidy eligibility engine..." />;
   }
@@ -187,6 +226,13 @@ export default function SchemesPage() {
             onClick={() => setActiveTab('applications')}
           >
             Applications ({apps.length})
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'insights' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('insights')}
+          >
+            Deadlines &amp; Matrix
           </button>
         </div>
       </header>
@@ -282,6 +328,9 @@ export default function SchemesPage() {
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleCheckEligibility(s.id)}>
                         Check Eligibility
                       </button>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleToggleBookmark(s.id)}>
+                        Save
+                      </button>
                       {canApply && (
                         <button type="button" className="btn btn-primary btn-sm" onClick={() => handleApplyScheme(s.id)}>
                           Apply
@@ -344,6 +393,56 @@ export default function SchemesPage() {
             </table>
           </div>
         </section>
+      )}
+      {activeTab === 'insights' && (
+        <div className="page-stack">
+          <section className="card">
+            <h2>Upcoming Application Deadlines (Next 90 Days)</h2>
+            <div className="list-stack">
+              {deadlines.map((d) => (
+                <div key={d.scheme_id} className="list-row">
+                  <div>
+                    <strong>{d.title} ({d.scheme_code})</strong>
+                    <div className="muted-sm">Deadline: {d.application_deadline}</div>
+                  </div>
+                  <StatusBadge status={d.days_remaining <= 15 ? 'warning' : 'optimal'} label={`${d.days_remaining}d left`} />
+                </div>
+              ))}
+              {deadlines.length === 0 && <p className="muted">No schemes closing within the next 90 days.</p>}
+            </div>
+          </section>
+
+          <section className="card">
+            <h2>Multi-Scheme Eligibility Matrix ({bookmarks.length} Saved)</h2>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Scheme</th>
+                    <th>Max Benefit</th>
+                    <th>Match Score</th>
+                    <th>Eligibility</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {matrixRows.map((row) => (
+                    <tr key={row.scheme_id}>
+                      <td><strong>{row.title}</strong><div className="muted-sm">{row.scheme_code}</div></td>
+                      <td>{row.max_benefit_amount ? `₹${row.max_benefit_amount}` : '-'}</td>
+                      <td>{row.eligibility_score}%</td>
+                      <td><StatusBadge status={row.eligible ? 'optimal' : 'critical'} label={row.eligible ? 'Eligible' : 'Not Eligible'} /></td>
+                    </tr>
+                  ))}
+                  {matrixRows.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="muted">Select a farm in catalog to evaluate full eligibility matrix.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );
