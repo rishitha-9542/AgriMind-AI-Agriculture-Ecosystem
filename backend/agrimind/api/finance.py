@@ -8,16 +8,23 @@ from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.finance_schemas import (
+    BreakEvenAnalysisSchema,
     FarmExpenseBudgetCreateSchema,
+    FarmLoanCreateSchema,
+    FarmLoanRepaymentSchema,
     FinanceTransactionCreateSchema,
     FinanceTransactionUpdateSchema,
 )
+from agrimind.services.finance_credit_service import FinanceCreditService
 from agrimind.services.finance_service import FinanceService
 
 finance_bp = Blueprint("finance", __name__)
 tx_create_schema = FinanceTransactionCreateSchema()
 tx_update_schema = FinanceTransactionUpdateSchema()
 budget_create_schema = FarmExpenseBudgetCreateSchema()
+loan_create_schema = FarmLoanCreateSchema()
+repayment_schema = FarmLoanRepaymentSchema()
+breakeven_schema = BreakEvenAnalysisSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -129,3 +136,39 @@ def export_finance_csv():
         mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=agrimind_finance_ledger.csv"},
     )
+
+
+@finance_bp.get("/loans")
+@permissions_required("finance:read")
+def list_farm_loans():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = FinanceCreditService.list_loans(user, page, per_page, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@finance_bp.post("/loans")
+@permissions_required("finance:manage")
+def create_farm_loan():
+    user = get_current_user()
+    payload = loan_create_schema.load(request.get_json(silent=True) or {})
+    data = FinanceCreditService.create_loan(user, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@finance_bp.post("/loans/<int:loan_id>/repayments")
+@permissions_required("finance:manage")
+def record_loan_repayment(loan_id: int):
+    user = get_current_user()
+    payload = repayment_schema.load(request.get_json(silent=True) or {})
+    data = FinanceCreditService.record_repayment(user, loan_id, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@finance_bp.post("/breakeven")
+@permissions_required("finance:read")
+def calculate_breakeven():
+    user = get_current_user()
+    payload = breakeven_schema.load(request.get_json(silent=True) or {})
+    data = FinanceCreditService.calculate_breakeven(user, payload)
+    return jsonify({"status": "ok", "data": data}), 200
