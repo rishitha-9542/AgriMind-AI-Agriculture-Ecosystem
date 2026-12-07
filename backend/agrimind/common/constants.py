@@ -103,6 +103,17 @@ BUDGET_PERIODS = ("weekly", "monthly", "seasonal")
 INVENTORY_UNITS = ("kg", "grams", "packets", "bags", "liters", "ml", "tonnes")
 STOCK_TX_TYPES = ("stock_in", "sowing_issue", "field_use", "adjustment", "spoilage", "return")
 INVENTORY_STOCK_STATUSES = ("in_stock", "low_stock", "out_of_stock", "expired")
+FERTILIZER_CATEGORIES = (
+    "nitrogenous",
+    "phosphatic",
+    "potassic",
+    "npk_complex",
+    "organic",
+    "micronutrient",
+    "biofertilizer",
+    "crop_protection",
+)
+HAZARD_LEVELS = ("non_hazardous", "caution", "corrosive", "flammable", "toxic")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

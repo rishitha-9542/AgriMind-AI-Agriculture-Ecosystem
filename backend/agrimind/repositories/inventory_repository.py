@@ -5,7 +5,12 @@ from sqlalchemy import or_
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
 from agrimind.models.farm import Farm
-from agrimind.models.inventory import SeedInventoryItem, SeedStockTransaction
+from agrimind.models.inventory import (
+    FertilizerInventoryItem,
+    FertilizerTransaction,
+    SeedInventoryItem,
+    SeedStockTransaction,
+)
 from agrimind.repositories.scope import apply_farm_scope
 
 
@@ -74,4 +79,56 @@ class SeedInventoryRepository:
     def list_transactions_query(seed_item_id: int):
         return SeedStockTransaction.query.filter_by(seed_item_id=seed_item_id).order_by(
             SeedStockTransaction.transaction_date.desc(), SeedStockTransaction.id.desc()
+        )
+
+
+class FertilizerInventoryRepository:
+    @staticmethod
+    def get_by_id(item_id: int) -> FertilizerInventoryItem | None:
+        return db.session.get(FertilizerInventoryItem, item_id)
+
+    @staticmethod
+    def get_by_sku(sku_code: str) -> FertilizerInventoryItem | None:
+        return FertilizerInventoryItem.query.filter_by(sku_code=sku_code).first()
+
+    @staticmethod
+    def list_accessible_query(
+        user_id: int,
+        permissions: set[str],
+        farm_id: int | None = None,
+        category: str | None = None,
+        stock_status: str | None = None,
+        hazard_level: str | None = None,
+        search: str | None = None,
+    ):
+        query = apply_farm_scope(
+            FertilizerInventoryItem.query.join(Farm, FertilizerInventoryItem.farm_id == Farm.id),
+            FertilizerInventoryItem,
+            user_id,
+            permissions,
+        )
+        if farm_id is not None:
+            query = query.filter(FertilizerInventoryItem.farm_id == farm_id)
+        if category:
+            query = query.filter(FertilizerInventoryItem.category == category.strip())
+        if hazard_level:
+            query = query.filter(FertilizerInventoryItem.hazard_level == hazard_level.strip())
+        if stock_status:
+            query = _apply_stock_status_filter(query, FertilizerInventoryItem, stock_status)
+        if search:
+            term = f"%{search.strip()}%"
+            query = query.filter(
+                or_(
+                    FertilizerInventoryItem.sku_code.ilike(term),
+                    FertilizerInventoryItem.product_name.ilike(term),
+                    FertilizerInventoryItem.npk_ratio.ilike(term),
+                    FertilizerInventoryItem.batch_number.ilike(term),
+                )
+            )
+        return query.order_by(FertilizerInventoryItem.product_name.asc(), FertilizerInventoryItem.id.desc())
+
+    @staticmethod
+    def list_transactions_query(fertilizer_item_id: int):
+        return FertilizerTransaction.query.filter_by(fertilizer_item_id=fertilizer_item_id).order_by(
+            FertilizerTransaction.transaction_date.desc(), FertilizerTransaction.id.desc()
         )
