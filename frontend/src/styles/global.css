@@ -546,6 +546,38 @@ code {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 0.75rem;
+  align-items: center;
+}
+
+.filter-toggle {
+  white-space: nowrap;
+}
+
+.inline-assign-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.inline-assign-card h2 {
+  font-size: 1rem;
+}
+
+.inline-assign-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.inline-assign-controls select {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background: #ffffff;
 }
 
 /* Tables & Lists */

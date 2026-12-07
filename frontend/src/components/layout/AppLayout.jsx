@@ -16,24 +16,38 @@ import {
 import { useAuth } from '../../context/AuthContext';
 
 export default function AppLayout() {
-  const { user, logout, hasRole } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const navItems = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/farms', label: 'Farms', icon: Tractor },
-    { to: '/plots', label: 'Plots', icon: Grid2x2 },
-    { to: '/profile', label: 'My Profile', icon: UserCircle },
-  ];
+    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, show: true },
+    {
+      to: '/farms',
+      label: 'Farms',
+      icon: Tractor,
+      show:
+        hasPermission('farms:read_all') ||
+        hasPermission('farms:read_own') ||
+        hasPermission('farms:read_assigned'),
+    },
+    {
+      to: '/plots',
+      label: 'Plots',
+      icon: Grid2x2,
+      show:
+        hasPermission('plots:read_all') ||
+        hasPermission('plots:read_own') ||
+        hasPermission('plots:read_assigned'),
+    },
+    { to: '/profile', label: 'My Profile', icon: UserCircle, show: hasPermission('profile:manage_own') },
+  ].filter((item) => item.show);
 
-  const adminItems = hasRole('admin')
-    ? [
-        { to: '/admin/users', label: 'Users', icon: Users },
-        { to: '/admin/roles', label: 'Roles & RBAC', icon: ShieldCheck },
-        { to: '/admin/audit-logs', label: 'Audit Logs', icon: Activity },
-      ]
-    : [];
+  const adminItems = [
+    { to: '/admin/users', label: 'Users', icon: Users, show: hasPermission('users:read') },
+    { to: '/admin/roles', label: 'Roles & RBAC', icon: ShieldCheck, show: hasPermission('roles:read') },
+    { to: '/admin/audit-logs', label: 'Audit Logs', icon: Activity, show: hasPermission('audit:read') },
+  ].filter((item) => item.show);
 
   const handleLogout = async () => {
     await logout();

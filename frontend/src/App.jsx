@@ -33,9 +33,13 @@ export default function App() {
               <Route path="/plots/:plotId" element={<PlotDetailPage />} />
               <Route path="/profile" element={<ProfilePage />} />
 
-              <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="users:read" />}>
                 <Route path="/admin/users" element={<AdminUsersPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="roles:read" />}>
                 <Route path="/admin/roles" element={<AdminRolesPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="audit:read" />}>
                 <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
               </Route>
             </Route>

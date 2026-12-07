@@ -13,8 +13,10 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function FarmDetailPage() {
   const { farmId } = useParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading, hasPermission } = useAuth();
   const [farm, setFarm] = useState(null);
+  const [officers, setOfficers] = useState([]);
+  const [selectedOfficerId, setSelectedOfficerId] = useState('');
   const [metadata, setMetadata] = useState({ soil_types: [], irrigation_types: [], plot_statuses: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,16 +37,23 @@ export default function FarmDetailPage() {
     notes: '',
   });
 
+  const canAssignOfficer = hasPermission('farms:manage_all');
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [farmRes, metaRes] = await Promise.all([
-        apiClient.get(`/farms/${farmId}`),
-        apiClient.get('/plots/metadata'),
-      ]);
+      const requests = [apiClient.get(`/farms/${farmId}`), apiClient.get('/plots/metadata')];
+      if (canAssignOfficer) {
+        requests.push(apiClient.get('/farms/field-officers'));
+      }
+      const [farmRes, metaRes, officersRes] = await Promise.all(requests);
       const f = farmRes.data.data;
       setFarm(f);
+      setSelectedOfficerId(f.assigned_officer_id ? String(f.assigned_officer_id) : '');
       setMetadata(metaRes.data.data);
+      if (officersRes) {
+        setOfficers(officersRes.data.data || []);
+      }
       setFarmForm({
         name: f.name,
         district: f.district,
@@ -53,6 +62,7 @@ export default function FarmDetailPage() {
         total_area_acres: f.total_area_acres,
         primary_water_source: f.primary_water_source || '',
         ownership_type: f.ownership_type,
+        assigned_officer_id: f.assigned_officer_id ? String(f.assigned_officer_id) : '',
         description: f.description || '',
       });
     } catch (err) {
@@ -60,31 +70,64 @@ export default function FarmDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [farmId]);
+  }, [farmId, canAssignOfficer]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!authLoading) {
+      loadData();
+    }
+  }, [authLoading, loadData]);
 
   const canModifyFarm =
-    user?.role === 'admin' ||
-    (user?.role === 'farmer' && farm?.owner_id === user?.id) ||
-    (user?.role === 'field_officer' && farm?.assigned_officer_id === user?.id);
+    hasPermission('farms:manage_all') ||
+    (hasPermission('farms:manage_own') && farm?.owner_id === user?.id) ||
+    (hasPermission('farms:manage_assigned') && farm?.assigned_officer_id === user?.id);
+
+  const canModifyPlots =
+    hasPermission('plots:manage_all') ||
+    (hasPermission('plots:manage_own') && farm?.owner_id === user?.id) ||
+    (hasPermission('plots:manage_assigned') && farm?.assigned_officer_id === user?.id);
 
   const handleUpdateFarm = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      const res = await apiClient.put(`/farms/${farmId}`, {
+      const payload = {
         ...farmForm,
         total_area_acres: Number(farmForm.total_area_acres),
         village_or_city: farmForm.village_or_city || null,
         primary_water_source: farmForm.primary_water_source || null,
         description: farmForm.description || null,
-      });
+      };
+      if (canAssignOfficer) {
+        payload.assigned_officer_id = farmForm.assigned_officer_id ? Number(farmForm.assigned_officer_id) : null;
+      } else {
+        delete payload.assigned_officer_id;
+      }
+      const res = await apiClient.put(`/farms/${farmId}`, payload);
       setFarm(res.data.data);
+      setSelectedOfficerId(res.data.data.assigned_officer_id ? String(res.data.data.assigned_officer_id) : '');
       setEditOpen(false);
       setSuccess('Farm updated successfully.');
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  const handleAssignmentSave = async (officerIdValue) => {
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiClient.put(`/farms/${farmId}`, {
+        assigned_officer_id: officerIdValue ? Number(officerIdValue) : null,
+      });
+      setFarm(res.data.data);
+      setSelectedOfficerId(res.data.data.assigned_officer_id ? String(res.data.data.assigned_officer_id) : '');
+      setSuccess(
+        res.data.data.assigned_officer_name
+          ? `Assigned ${res.data.data.assigned_officer_name} to this farm.`
+          : 'Field Officer assignment removed.'
+      );
     } catch (err) {
       setError(extractErrorMessage(err));
     }
@@ -158,17 +201,23 @@ export default function FarmDetailPage() {
           </p>
         </div>
 
-        {canModifyFarm && (
+        {(canModifyFarm || canModifyPlots) && (
           <div className="header-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => setEditOpen(true)}>
-              <Edit3 size={16} /> Edit Farm
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={handleToggleStatus}>
-              {farm.is_active ? 'Deactivate' : 'Activate'}
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => setPlotModalOpen(true)}>
-              <Plus size={16} /> Add Plot
-            </button>
+            {canModifyFarm && (
+              <>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditOpen(true)}>
+                  <Edit3 size={16} /> Edit Farm
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={handleToggleStatus}>
+                  {farm.is_active ? 'Deactivate' : 'Activate'}
+                </button>
+              </>
+            )}
+            {canModifyPlots && (
+              <button type="button" className="btn btn-primary" onClick={() => setPlotModalOpen(true)}>
+                <Plus size={16} /> Add Plot
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -200,6 +249,45 @@ export default function FarmDetailPage() {
           <strong>{farm.assigned_officer_name || 'Unassigned'}</strong>
         </div>
       </div>
+
+      {canAssignOfficer && (
+        <section className="card inline-assign-card">
+          <div>
+            <h2>Field Officer Assignment</h2>
+            <p className="muted-sm">Assign, reassign, or unassign the Field Officer responsible for this farm.</p>
+          </div>
+          <div className="inline-assign-controls">
+            <select
+              aria-label="Assigned Field Officer"
+              value={selectedOfficerId}
+              onChange={(e) => setSelectedOfficerId(e.target.value)}
+            >
+              <option value="">Unassigned</option>
+              {officers.map((officer) => (
+                <option key={officer.id} value={String(officer.id)}>
+                  {officer.full_name} ({officer.email})
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => handleAssignmentSave(selectedOfficerId)}
+            >
+              Save Assignment
+            </button>
+            {farm.assigned_officer_id && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => handleAssignmentSave('')}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="card">
         <div className="card-header">
@@ -294,6 +382,22 @@ export default function FarmDetailPage() {
               onChange={(e) => setFarmForm({ ...farmForm, primary_water_source: e.target.value })}
             />
           </label>
+          {canAssignOfficer && (
+            <label className="form-field form-span-2">
+              <span>Assigned Field Officer</span>
+              <select
+                value={farmForm.assigned_officer_id || ''}
+                onChange={(e) => setFarmForm({ ...farmForm, assigned_officer_id: e.target.value })}
+              >
+                <option value="">Unassigned</option>
+                {officers.map((officer) => (
+                  <option key={officer.id} value={String(officer.id)}>
+                    {officer.full_name} ({officer.email})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="form-span-2 modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setEditOpen(false)}>
               Cancel

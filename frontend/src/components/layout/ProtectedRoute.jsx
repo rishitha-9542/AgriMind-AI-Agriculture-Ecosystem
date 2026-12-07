@@ -3,8 +3,8 @@ import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LoadingState } from '../common/UiComponents';
 
-export function ProtectedRoute({ allowedRoles }) {
-  const { user, loading } = useAuth();
+export function ProtectedRoute({ allowedRoles, requiredPermission }) {
+  const { user, loading, hasPermission } = useAuth();
 
   if (loading) {
     return (
@@ -18,7 +18,9 @@ export function ProtectedRoute({ allowedRoles }) {
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  const roleDenied = allowedRoles && !allowedRoles.includes(user.role);
+  const permDenied = requiredPermission && !hasPermission(requiredPermission);
+  if (roleDenied || permDenied) {
     return (
       <div className="card access-denied-card">
         <ShieldAlert size={36} className="text-danger" />

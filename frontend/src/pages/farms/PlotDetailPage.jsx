@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 export default function PlotDetailPage() {
   const { plotId } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { hasPermission } = useAuth();
   const [plot, setPlot] = useState(null);
   const [metadata, setMetadata] = useState({ soil_types: [], irrigation_types: [], plot_statuses: [] });
   const [form, setForm] = useState({});
@@ -53,7 +53,10 @@ export default function PlotDetailPage() {
     loadPlot();
   }, [loadPlot]);
 
-  const isAgronomistOnly = user?.role === 'agronomist';
+  const canFullManagePlot =
+    hasPermission('plots:manage_all') || hasPermission('plots:manage_own') || hasPermission('plots:manage_assigned');
+  const isAgronomistOnly = !canFullManagePlot && hasPermission('plots:update_crop');
+  const canDeletePlot = hasPermission('plots:manage_all') || hasPermission('plots:manage_own');
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -127,7 +130,7 @@ export default function PlotDetailPage() {
           </p>
         </div>
 
-        {(user?.role === 'farmer' || user?.role === 'admin') && (
+        {canDeletePlot && (
           <button type="button" className="btn btn-danger" onClick={handleDelete}>
             <Trash2 size={16} /> Delete Plot
           </button>

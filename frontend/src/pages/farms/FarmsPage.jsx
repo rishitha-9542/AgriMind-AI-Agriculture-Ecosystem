@@ -21,15 +21,23 @@ const INITIAL_FARM = {
   total_area_acres: '',
   primary_water_source: '',
   ownership_type: 'owned',
+  assigned_officer_id: '',
   description: '',
 };
 
 export default function FarmsPage() {
-  const { hasRole } = useAuth();
+  const { loading: authLoading, hasPermission } = useAuth();
   const [farms, setFarms] = useState([]);
+  const [officers, setOfficers] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({ search: '', state: '', ownership_type: '', is_active: '' });
+  const [filters, setFilters] = useState({
+    search: '',
+    state: '',
+    ownership_type: '',
+    is_active: '',
+    assigned_to_me: false,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -37,7 +45,9 @@ export default function FarmsPage() {
   const [form, setForm] = useState(INITIAL_FARM);
   const [saving, setSaving] = useState(false);
 
-  const canCreate = hasRole('farmer', 'admin');
+  const canCreate = hasPermission('farms:manage_all') || hasPermission('farms:manage_own');
+  const canAssignOfficer = hasPermission('farms:manage_all');
+  const canFilterAssigned = hasPermission('farms:read_assigned');
 
   const fetchFarms = useCallback(async () => {
     setLoading(true);
@@ -51,6 +61,7 @@ export default function FarmsPage() {
           state: filters.state || undefined,
           ownership_type: filters.ownership_type || undefined,
           is_active: filters.is_active || undefined,
+          assigned_to_me: filters.assigned_to_me ? 'true' : undefined,
         },
       });
       setFarms(res.data.data.items);
@@ -63,8 +74,18 @@ export default function FarmsPage() {
   }, [page, filters]);
 
   useEffect(() => {
-    fetchFarms();
-  }, [fetchFarms]);
+    if (!authLoading) {
+      fetchFarms();
+    }
+  }, [authLoading, fetchFarms]);
+
+  useEffect(() => {
+    if (authLoading || !canAssignOfficer) return;
+    apiClient
+      .get('/farms/field-officers')
+      .then((res) => setOfficers(res.data.data || []))
+      .catch(() => setOfficers([]));
+  }, [authLoading, canAssignOfficer]);
 
   const handleCreateFarm = async (e) => {
     e.preventDefault();
@@ -77,6 +98,7 @@ export default function FarmsPage() {
         village_or_city: form.village_or_city || null,
         location_address: form.location_address || null,
         primary_water_source: form.primary_water_source || null,
+        assigned_officer_id: form.assigned_officer_id ? Number(form.assigned_officer_id) : null,
         description: form.description || null,
       });
       setModalOpen(false);
@@ -152,6 +174,19 @@ export default function FarmsPage() {
           <option value="true">Active</option>
           <option value="false">Inactive</option>
         </select>
+        {canFilterAssigned && (
+          <label className="checkbox-item filter-toggle">
+            <input
+              type="checkbox"
+              checked={filters.assigned_to_me}
+              onChange={(e) => {
+                setPage(1);
+                setFilters({ ...filters, assigned_to_me: e.target.checked });
+              }}
+            />
+            <span>Assigned to me</span>
+          </label>
+        )}
       </div>
 
       {loading ? (
@@ -171,6 +206,7 @@ export default function FarmsPage() {
                   <th>Location</th>
                   <th>Area</th>
                   <th>Plots</th>
+                  <th>Field Officer</th>
                   <th>Ownership</th>
                   <th>Status</th>
                 </tr>
@@ -192,6 +228,7 @@ export default function FarmsPage() {
                     </td>
                     <td>{farm.total_area_acres} ac</td>
                     <td>{farm.plots_count}</td>
+                    <td>{farm.assigned_officer_name || 'Unassigned'}</td>
                     <td className="capitalize">{farm.ownership_type}</td>
                     <td>
                       <StatusBadge status={farm.is_active ? 'active' : 'inactive'} />
@@ -273,6 +310,22 @@ export default function FarmsPage() {
               onChange={(e) => setForm({ ...form, primary_water_source: e.target.value })}
             />
           </label>
+          {canAssignOfficer && (
+            <label className="form-field form-span-2">
+              <span>Assign Field Officer</span>
+              <select
+                value={form.assigned_officer_id}
+                onChange={(e) => setForm({ ...form, assigned_officer_id: e.target.value })}
+              >
+                <option value="">Unassigned</option>
+                {officers.map((officer) => (
+                  <option key={officer.id} value={officer.id}>
+                    {officer.full_name} ({officer.email})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="form-field form-span-2">
             <span>Address / Notes</span>
             <textarea
