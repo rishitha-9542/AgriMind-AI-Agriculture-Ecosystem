@@ -9,14 +9,24 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+DEV_DEFAULT_SECRET = "agrimind-dev-secret-key-please-change-in-env-32bytes"
+DEV_DEFAULT_JWT_SECRET = "agrimind-dev-jwt-secret-key-please-change-in-env-32b"
+
 
 class BaseConfig:
     """Shared configuration defaults."""
 
-    SECRET_KEY = os.getenv("SECRET_KEY", "agrimind-dev-secret-key-please-change-in-env-32bytes")
-    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "agrimind-dev-jwt-secret-key-please-change-in-env-32b")
+    SECRET_KEY = os.getenv("SECRET_KEY", DEV_DEFAULT_SECRET)
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", DEV_DEFAULT_JWT_SECRET)
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=30)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=7)
+
+    RATELIMIT_ENABLED = os.getenv("RATELIMIT_ENABLED", "true").lower() in ("1", "true", "yes")
+    RATELIMIT_AUTH_PER_MINUTE = int(os.getenv("RATELIMIT_AUTH_PER_MINUTE", "20"))
+    RATELIMIT_DEFAULT_PER_MINUTE = int(os.getenv("RATELIMIT_DEFAULT_PER_MINUTE", "180"))
+    HTTPS_ENABLED = os.getenv("HTTPS_ENABLED", "false").lower() in ("1", "true", "yes")
+    LOG_FORMAT = os.getenv("LOG_FORMAT", "text")
+    MAX_IMAGE_UPLOAD_MB = int(os.getenv("MAX_IMAGE_UPLOAD_MB", "5"))
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
@@ -51,6 +61,7 @@ class TestingConfig(BaseConfig):
 
     TESTING = True
     DEBUG = False
+    RATELIMIT_ENABLED = False
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "TEST_DATABASE_URL",
         "sqlite:///:memory:",
@@ -61,7 +72,25 @@ class ProductionConfig(BaseConfig):
     """Production configuration requiring explicit environment secrets."""
 
     DEBUG = False
+    RATELIMIT_ENABLED = True
+    LOG_FORMAT = os.getenv("LOG_FORMAT", "json")
+    SESSION_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "")
+
+
+def validate_production_config(app_config) -> None:
+    """Fail fast on insecure defaults when running under ProductionConfig."""
+    if not app_config.get("SQLALCHEMY_DATABASE_URI"):
+        raise RuntimeError("DATABASE_URL must be configured in production.")
+
+    secret = app_config.get("SECRET_KEY", "")
+    jwt_secret = app_config.get("JWT_SECRET_KEY", "")
+    if not secret or secret == DEV_DEFAULT_SECRET or len(secret) < 32:
+        raise RuntimeError("SECRET_KEY must be set to a strong 32+ character secret in production.")
+    if not jwt_secret or jwt_secret == DEV_DEFAULT_JWT_SECRET or len(jwt_secret) < 32:
+        raise RuntimeError("JWT_SECRET_KEY must be set to a strong 32+ character secret in production.")
 
 
 CONFIG_MAP = {
