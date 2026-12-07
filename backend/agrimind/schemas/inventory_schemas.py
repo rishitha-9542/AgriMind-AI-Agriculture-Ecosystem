@@ -6,6 +6,7 @@ from agrimind.common.constants import (
     FERTILIZER_CATEGORIES,
     HAZARD_LEVELS,
     INVENTORY_UNITS,
+    PO_ITEM_TYPES,
     STOCK_TX_TYPES,
 )
 
@@ -83,3 +84,44 @@ class FertilizerItemUpdateSchema(Schema):
     storage_requirements = fields.Str(allow_none=True, validate=validate.Length(max=200))
     expiry_date = fields.Date(allow_none=True)
     notes = fields.Str(allow_none=True, validate=validate.Length(max=2000))
+
+
+class SupplierCreateSchema(Schema):
+    farm_id = fields.Int(required=True)
+    name = fields.Str(required=True, validate=validate.Length(min=2, max=150))
+    contact_person = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=120))
+    phone = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=40))
+    email = fields.Email(load_default=None, allow_none=True)
+    address = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=500))
+    supply_categories = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=150))
+    rating = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=1.0, max=5.0))
+
+
+class SupplierUpdateSchema(Schema):
+    name = fields.Str(validate=validate.Length(min=2, max=150))
+    contact_person = fields.Str(allow_none=True, validate=validate.Length(max=120))
+    phone = fields.Str(allow_none=True, validate=validate.Length(max=40))
+    email = fields.Email(allow_none=True)
+    address = fields.Str(allow_none=True, validate=validate.Length(max=500))
+    supply_categories = fields.Str(allow_none=True, validate=validate.Length(max=150))
+    rating = fields.Float(allow_none=True, validate=validate.Range(min=1.0, max=5.0))
+    is_active = fields.Bool()
+
+
+class PurchaseOrderLineSchema(Schema):
+    item_type = fields.Str(required=True, validate=validate.OneOf(PO_ITEM_TYPES))
+    seed_item_id = fields.Int(load_default=None, allow_none=True)
+    fertilizer_item_id = fields.Int(load_default=None, allow_none=True)
+    item_name = fields.Str(required=True, validate=validate.Length(min=2, max=150))
+    quantity = fields.Float(required=True, validate=validate.Range(min=0.01, max=1000000.0))
+    unit = fields.Str(load_default="kg", validate=validate.OneOf(INVENTORY_UNITS))
+    unit_price = fields.Float(required=True, validate=validate.Range(min=0.0, max=1000000.0))
+
+
+class PurchaseOrderCreateSchema(Schema):
+    farm_id = fields.Int(required=True)
+    supplier_id = fields.Int(required=True)
+    order_date = fields.Date(required=True)
+    expected_delivery_date = fields.Date(load_default=None, allow_none=True)
+    notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
+    items = fields.List(fields.Nested(PurchaseOrderLineSchema), required=True, validate=validate.Length(min=1))

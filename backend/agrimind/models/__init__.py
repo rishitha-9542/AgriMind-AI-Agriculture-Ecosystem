@@ -8,8 +8,11 @@ from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog, 
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
+    PurchaseOrder,
+    PurchaseOrderItem,
     SeedInventoryItem,
     SeedStockTransaction,
+    Supplier,
 )
 from agrimind.models.user import (
     AuditLog,
@@ -43,4 +46,7 @@ __all__ = [
     "SeedStockTransaction",
     "FertilizerInventoryItem",
     "FertilizerTransaction",
+    "Supplier",
+    "PurchaseOrder",
+    "PurchaseOrderItem",
 ]

@@ -225,3 +225,127 @@ class FertilizerTransaction(TimestampMixin, db.Model):
             "notes": self.notes,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class Supplier(TimestampMixin, db.Model):
+    """Agricultural input supplier directory entry per farm."""
+
+    __tablename__ = "suppliers"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    supplier_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    name = db.Column(db.String(150), nullable=False)
+    contact_person = db.Column(db.String(120), nullable=True)
+    phone = db.Column(db.String(40), nullable=True)
+    email = db.Column(db.String(150), nullable=True)
+    address = db.Column(db.Text, nullable=True)
+    supply_categories = db.Column(db.String(150), nullable=True)
+    rating = db.Column(db.Numeric(3, 2), nullable=True)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "supplier_code": self.supplier_code,
+            "name": self.name,
+            "contact_person": self.contact_person,
+            "phone": self.phone,
+            "email": self.email,
+            "address": self.address,
+            "supply_categories": self.supply_categories,
+            "rating": float(self.rating) if self.rating is not None else None,
+            "is_active": self.is_active,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class PurchaseOrder(TimestampMixin, db.Model):
+    """Farm procurement purchase order linked to a supplier and line items."""
+
+    __tablename__ = "purchase_orders"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    supplier_id = db.Column(BIGINT_PK, db.ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    received_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    po_number = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    order_date = db.Column(db.Date, nullable=False, index=True)
+    expected_delivery_date = db.Column(db.Date, nullable=True)
+    received_at = db.Column(db.DateTime, nullable=True)
+    status = db.Column(db.String(30), nullable=False, default="draft", index=True)
+    total_amount = db.Column(db.Numeric(14, 2), nullable=False, default=0)
+    notes = db.Column(db.Text, nullable=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    supplier = db.relationship("Supplier", foreign_keys=[supplier_id])
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+    received_by = db.relationship("User", foreign_keys=[received_by_id])
+    items = db.relationship("PurchaseOrderItem", back_populates="purchase_order", cascade="all, delete-orphan")
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "supplier_id": self.supplier_id,
+            "supplier_name": self.supplier.name if self.supplier else None,
+            "po_number": self.po_number,
+            "order_date": self.order_date.isoformat() if self.order_date else None,
+            "expected_delivery_date": self.expected_delivery_date.isoformat() if self.expected_delivery_date else None,
+            "received_at": self.received_at.isoformat() if self.received_at else None,
+            "received_by_name": self.received_by.full_name if self.received_by else None,
+            "status": self.status,
+            "total_amount": float(self.total_amount),
+            "notes": self.notes,
+            "items": [line.to_dict() for line in self.items],
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class PurchaseOrderItem(TimestampMixin, db.Model):
+    """Line item belonging to a purchase order, optionally linked to an inventory lot."""
+
+    __tablename__ = "purchase_order_items"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    purchase_order_id = db.Column(
+        BIGINT_PK, db.ForeignKey("purchase_orders.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_type = db.Column(db.String(30), nullable=False, default="seed")
+    seed_item_id = db.Column(BIGINT_PK, db.ForeignKey("seed_inventory_items.id", ondelete="SET NULL"), nullable=True, index=True)
+    fertilizer_item_id = db.Column(
+        BIGINT_PK, db.ForeignKey("fertilizer_inventory_items.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    item_name = db.Column(db.String(150), nullable=False)
+    quantity = db.Column(db.Numeric(12, 2), nullable=False)
+    unit = db.Column(db.String(20), nullable=False, default="kg")
+    unit_price = db.Column(db.Numeric(10, 2), nullable=False)
+    line_total = db.Column(db.Numeric(14, 2), nullable=False)
+
+    purchase_order = db.relationship("PurchaseOrder", back_populates="items")
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "purchase_order_id": self.purchase_order_id,
+            "item_type": self.item_type,
+            "seed_item_id": self.seed_item_id,
+            "fertilizer_item_id": self.fertilizer_item_id,
+            "item_name": self.item_name,
+            "quantity": float(self.quantity),
+            "unit": self.unit,
+            "unit_price": float(self.unit_price),
+            "line_total": float(self.line_total),
+        }

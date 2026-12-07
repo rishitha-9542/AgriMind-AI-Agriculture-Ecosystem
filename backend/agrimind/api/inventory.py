@@ -8,11 +8,15 @@ from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.inventory_schemas import (
     FertilizerItemCreateSchema,
     FertilizerItemUpdateSchema,
+    PurchaseOrderCreateSchema,
     SeedItemCreateSchema,
     SeedItemUpdateSchema,
     StockAdjustmentSchema,
+    SupplierCreateSchema,
+    SupplierUpdateSchema,
 )
 from agrimind.services.inventory_service import FertilizerInventoryService, SeedInventoryService
+from agrimind.services.procurement_service import PurchaseOrderService, SupplierService
 
 inventory_bp = Blueprint("inventory", __name__)
 seed_create_schema = SeedItemCreateSchema()
@@ -20,6 +24,9 @@ seed_update_schema = SeedItemUpdateSchema()
 fert_create_schema = FertilizerItemCreateSchema()
 fert_update_schema = FertilizerItemUpdateSchema()
 stock_adjust_schema = StockAdjustmentSchema()
+supplier_create_schema = SupplierCreateSchema()
+supplier_update_schema = SupplierUpdateSchema()
+po_create_schema = PurchaseOrderCreateSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -175,4 +182,102 @@ def delete_fertilizer(item_id: int):
 def get_inventory_alerts():
     user = get_current_user()
     data = FertilizerInventoryService.get_alerts(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.get("/suppliers")
+@permissions_required("inventory:read")
+def list_suppliers():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = SupplierService.list_suppliers(
+        user=user,
+        page=page,
+        per_page=per_page,
+        farm_id=_parse_int_arg("farm_id"),
+        search=request.args.get("search"),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.post("/suppliers")
+@permissions_required("inventory:manage")
+def create_supplier():
+    user = get_current_user()
+    payload = supplier_create_schema.load(request.get_json(silent=True) or {})
+    data = SupplierService.create_supplier(user, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@inventory_bp.put("/suppliers/<int:supplier_id>")
+@permissions_required("inventory:manage")
+def update_supplier(supplier_id: int):
+    user = get_current_user()
+    payload = supplier_update_schema.load(request.get_json(silent=True) or {})
+    data = SupplierService.update_supplier(user, supplier_id, payload)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.delete("/suppliers/<int:supplier_id>")
+@permissions_required("inventory:manage")
+def delete_supplier(supplier_id: int):
+    user = get_current_user()
+    SupplierService.delete_supplier(user, supplier_id)
+    return jsonify({"status": "ok", "message": "Supplier deleted successfully."}), 200
+
+
+@inventory_bp.get("/purchase-orders")
+@permissions_required("inventory:read")
+def list_purchase_orders():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = PurchaseOrderService.list_orders(
+        user=user,
+        page=page,
+        per_page=per_page,
+        farm_id=_parse_int_arg("farm_id"),
+        supplier_id=_parse_int_arg("supplier_id"),
+        status=request.args.get("status"),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.post("/purchase-orders")
+@permissions_required("inventory:manage")
+def create_purchase_order():
+    user = get_current_user()
+    payload = po_create_schema.load(request.get_json(silent=True) or {})
+    data = PurchaseOrderService.create_order(user, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@inventory_bp.get("/purchase-orders/<int:po_id>")
+@permissions_required("inventory:read")
+def get_purchase_order(po_id: int):
+    user = get_current_user()
+    data = PurchaseOrderService.get_order(user, po_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.post("/purchase-orders/<int:po_id>/submit")
+@permissions_required("inventory:manage")
+def submit_purchase_order(po_id: int):
+    user = get_current_user()
+    data = PurchaseOrderService.submit_order(user, po_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.post("/purchase-orders/<int:po_id>/receive")
+@permissions_required("inventory:manage")
+def receive_purchase_order(po_id: int):
+    user = get_current_user()
+    data = PurchaseOrderService.receive_order(user, po_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@inventory_bp.post("/purchase-orders/<int:po_id>/cancel")
+@permissions_required("inventory:manage")
+def cancel_purchase_order(po_id: int):
+    user = get_current_user()
+    data = PurchaseOrderService.cancel_order(user, po_id)
     return jsonify({"status": "ok", "data": data}), 200
