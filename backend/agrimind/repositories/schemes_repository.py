@@ -3,7 +3,7 @@
 from sqlalchemy import or_
 
 from agrimind.extensions import db
-from agrimind.models.schemes import GovernmentScheme
+from agrimind.models.schemes import GovernmentScheme, SchemeApplication
 
 
 class SchemeRepository:
@@ -44,3 +44,28 @@ class SchemeRepository:
                 )
             )
         return query.order_by(GovernmentScheme.title.asc(), GovernmentScheme.id.desc())
+
+
+class SchemeApplicationRepository:
+    @staticmethod
+    def get_by_id(app_id: int) -> SchemeApplication | None:
+        return db.session.get(SchemeApplication, app_id)
+
+    @staticmethod
+    def find_active_application(scheme_id: int, farm_id: int) -> SchemeApplication | None:
+        return SchemeApplication.query.filter(
+            SchemeApplication.scheme_id == scheme_id,
+            SchemeApplication.farm_id == farm_id,
+            SchemeApplication.status.in_(("submitted", "under_review", "approved", "disbursed")),
+        ).first()
+
+    @staticmethod
+    def list_accessible_query(user_id: int, is_reviewer: bool = False, status: str | None = None, farm_id: int | None = None):
+        query = SchemeApplication.query
+        if not is_reviewer:
+            query = query.filter(SchemeApplication.applicant_id == user_id)
+        if status:
+            query = query.filter(SchemeApplication.status == status.strip())
+        if farm_id is not None:
+            query = query.filter(SchemeApplication.farm_id == farm_id)
+        return query.order_by(SchemeApplication.applied_date.desc(), SchemeApplication.id.desc())

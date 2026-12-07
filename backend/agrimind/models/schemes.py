@@ -66,3 +66,64 @@ class GovernmentScheme(TimestampMixin, db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class SchemeApplication(TimestampMixin, db.Model):
+    """Farmer subsidy/scheme application linked to a registered farm and scheme."""
+
+    __tablename__ = "scheme_applications"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    scheme_id = db.Column(
+        BIGINT_PK, db.ForeignKey("government_schemes.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    applicant_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    reviewed_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    application_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    applied_date = db.Column(db.Date, nullable=False, index=True)
+    requested_benefit_amount = db.Column(db.Numeric(14, 2), nullable=True)
+    approved_amount = db.Column(db.Numeric(14, 2), nullable=True)
+    eligibility_score = db.Column(db.Integer, nullable=False, default=100)
+    eligibility_matched_notes = db.Column(db.Text, nullable=True)
+
+    submitted_documents_json = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(30), nullable=False, default="submitted", index=True)
+    reviewer_notes = db.Column(db.Text, nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+    disbursed_at = db.Column(db.DateTime, nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+
+    scheme = db.relationship("GovernmentScheme", foreign_keys=[scheme_id])
+    applicant = db.relationship("User", foreign_keys=[applicant_id])
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    reviewed_by = db.relationship("User", foreign_keys=[reviewed_by_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "scheme_id": self.scheme_id,
+            "scheme_code": self.scheme.scheme_code if self.scheme else None,
+            "scheme_title": self.scheme.title if self.scheme else None,
+            "applicant_id": self.applicant_id,
+            "applicant_name": self.applicant.full_name if self.applicant else None,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "reviewed_by_name": self.reviewed_by.full_name if self.reviewed_by else None,
+            "application_code": self.application_code,
+            "applied_date": self.applied_date.isoformat() if self.applied_date else None,
+            "requested_benefit_amount": (
+                float(self.requested_benefit_amount) if self.requested_benefit_amount is not None else None
+            ),
+            "approved_amount": float(self.approved_amount) if self.approved_amount is not None else None,
+            "eligibility_score": self.eligibility_score,
+            "eligibility_matched_notes": self.eligibility_matched_notes,
+            "submitted_documents": _parse_json_list(self.submitted_documents_json),
+            "status": self.status,
+            "reviewer_notes": self.reviewer_notes,
+            "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None,
+            "disbursed_at": self.disbursed_at.isoformat() if self.disbursed_at else None,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

@@ -23,6 +23,7 @@ import InventoryManagementPage from './pages/inventory/InventoryManagementPage';
 import EquipmentManagementPage from './pages/equipment/EquipmentManagementPage';
 import MarketplacePage from './pages/marketplace/MarketplacePage';
 import FinancePage from './pages/finance/FinancePage';
+import SchemesPage from './pages/schemes/SchemesPage';
 
 export default function App() {
   return (
@@ -63,6 +64,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="finance:read" />}>
                 <Route path="/finance" element={<FinancePage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="schemes:read" />}>
+                <Route path="/schemes" element={<SchemesPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>
