@@ -3,7 +3,7 @@
 from sqlalchemy import or_
 
 from agrimind.extensions import db
-from agrimind.models.marketplace import MarketplaceListing
+from agrimind.models.marketplace import MarketplaceListing, MarketplaceOrder
 
 
 class MarketplaceListingRepository:
@@ -48,3 +48,24 @@ class MarketplaceListingRepository:
                 )
             )
         return query.order_by(MarketplaceListing.created_at.desc(), MarketplaceListing.id.desc())
+
+
+class MarketplaceOrderRepository:
+    @staticmethod
+    def get_by_id(order_id: int) -> MarketplaceOrder | None:
+        return db.session.get(MarketplaceOrder, order_id)
+
+    @staticmethod
+    def list_user_orders_query(user_id: int, is_admin: bool = False, role_view: str | None = None, status: str | None = None):
+        query = MarketplaceOrder.query
+        if is_admin and role_view == "all":
+            pass
+        elif role_view == "seller":
+            query = query.filter(MarketplaceOrder.seller_id == user_id)
+        elif role_view == "buyer":
+            query = query.filter(MarketplaceOrder.buyer_id == user_id)
+        elif not is_admin:
+            query = query.filter(or_(MarketplaceOrder.buyer_id == user_id, MarketplaceOrder.seller_id == user_id))
+        if status:
+            query = query.filter(MarketplaceOrder.status == status.strip())
+        return query.order_by(MarketplaceOrder.order_date.desc(), MarketplaceOrder.id.desc())

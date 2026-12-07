@@ -8,12 +8,17 @@ from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.marketplace_schemas import (
     MarketplaceListingCreateSchema,
     MarketplaceListingUpdateSchema,
+    MarketplaceOrderCreateSchema,
+    MarketplaceOrderTransitionSchema,
 )
+from agrimind.services.marketplace_order_service import MarketplaceOrderService
 from agrimind.services.marketplace_service import MarketplaceCatalogService
 
 marketplace_bp = Blueprint("marketplace", __name__)
 listing_create_schema = MarketplaceListingCreateSchema()
 listing_update_schema = MarketplaceListingUpdateSchema()
+order_create_schema = MarketplaceOrderCreateSchema()
+order_transition_schema = MarketplaceOrderTransitionSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -78,3 +83,44 @@ def delete_marketplace_listing(listing_id: int):
     user = get_current_user()
     MarketplaceCatalogService.delete_listing(user, listing_id)
     return jsonify({"status": "ok", "message": "Marketplace listing deleted successfully."}), 200
+
+
+@marketplace_bp.get("/orders")
+@permissions_required("marketplace:read")
+def list_marketplace_orders():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = MarketplaceOrderService.list_orders(
+        user=user,
+        page=page,
+        per_page=per_page,
+        role_view=request.args.get("role_view"),
+        status=request.args.get("status"),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.post("/orders")
+@permissions_required("marketplace:buy")
+def create_marketplace_order():
+    user = get_current_user()
+    payload = order_create_schema.load(request.get_json(silent=True) or {})
+    data = MarketplaceOrderService.create_order(user, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@marketplace_bp.get("/orders/<int:order_id>")
+@permissions_required("marketplace:read")
+def get_marketplace_order(order_id: int):
+    user = get_current_user()
+    data = MarketplaceOrderService.get_order(user, order_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.post("/orders/<int:order_id>/transition")
+@permissions_required("marketplace:read")
+def transition_marketplace_order(order_id: int):
+    user = get_current_user()
+    payload = order_transition_schema.load(request.get_json(silent=True) or {})
+    data = MarketplaceOrderService.transition_order(user, order_id, payload["status"])
+    return jsonify({"status": "ok", "data": data}), 200

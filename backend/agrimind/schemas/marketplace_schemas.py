@@ -6,6 +6,7 @@ from agrimind.common.constants import (
     INVENTORY_UNITS,
     LISTING_STATUSES,
     MARKETPLACE_CATEGORIES,
+    MARKETPLACE_ORDER_STATUSES,
     QUALITY_GRADES,
 )
 
@@ -45,3 +46,19 @@ class MarketplaceListingUpdateSchema(Schema):
     delivery_available = fields.Bool()
     status = fields.Str(validate=validate.OneOf(LISTING_STATUSES))
     description = fields.Str(allow_none=True, validate=validate.Length(max=3000))
+
+
+class MarketplaceOrderLineInputSchema(Schema):
+    listing_id = fields.Int(required=True)
+    quantity = fields.Float(required=True, validate=validate.Range(min=0.1, max=1000000.0))
+
+
+class MarketplaceOrderCreateSchema(Schema):
+    items = fields.List(fields.Nested(MarketplaceOrderLineInputSchema), required=True, validate=validate.Length(min=1))
+    delivery_fee = fields.Float(load_default=0.0, validate=validate.Range(min=0.0, max=100000.0))
+    delivery_address = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
+    buyer_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
+
+
+class MarketplaceOrderTransitionSchema(Schema):
+    status = fields.Str(required=True, validate=validate.OneOf(MARKETPLACE_ORDER_STATUSES))
