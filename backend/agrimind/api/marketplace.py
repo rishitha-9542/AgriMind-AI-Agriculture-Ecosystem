@@ -12,7 +12,11 @@ from agrimind.schemas.marketplace_schemas import (
     MarketplaceOrderTransitionSchema,
     MarketplacePaymentCreateSchema,
     MarketplacePayoutSettleSchema,
+    MarketplaceOfferCreateSchema,
+    MarketplaceOfferRespondSchema,
+    MarketplaceReviewCreateSchema,
 )
+from agrimind.services.marketplace_engagement_service import MarketplaceEngagementService
 from agrimind.services.marketplace_order_service import MarketplaceOrderService, MarketplacePaymentService
 from agrimind.services.marketplace_service import MarketplaceCatalogService
 
@@ -23,6 +27,9 @@ order_create_schema = MarketplaceOrderCreateSchema()
 order_transition_schema = MarketplaceOrderTransitionSchema()
 payment_create_schema = MarketplacePaymentCreateSchema()
 payout_settle_schema = MarketplacePayoutSettleSchema()
+review_create_schema = MarketplaceReviewCreateSchema()
+offer_create_schema = MarketplaceOfferCreateSchema()
+offer_respond_schema = MarketplaceOfferRespondSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -156,4 +163,47 @@ def settle_marketplace_payout(payment_id: int):
     user = get_current_user()
     payload = payout_settle_schema.load(request.get_json(silent=True) or {})
     data = MarketplacePaymentService.settle_farmer_payout(user, payment_id, payload)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.get("/listings/<int:listing_id>/reviews")
+@permissions_required("marketplace:read")
+def list_listing_reviews(listing_id: int):
+    data = MarketplaceEngagementService.list_reviews(listing_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.post("/listings/<int:listing_id>/reviews")
+@permissions_required("marketplace:buy")
+def add_listing_review(listing_id: int):
+    user = get_current_user()
+    payload = review_create_schema.load(request.get_json(silent=True) or {})
+    data = MarketplaceEngagementService.add_review(user, listing_id, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@marketplace_bp.get("/offers")
+@permissions_required("marketplace:read")
+def list_marketplace_offers():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = MarketplaceEngagementService.list_offers(user, page, per_page, status=request.args.get("status"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.post("/listings/<int:listing_id>/offers")
+@permissions_required("marketplace:buy")
+def create_marketplace_offer(listing_id: int):
+    user = get_current_user()
+    payload = offer_create_schema.load(request.get_json(silent=True) or {})
+    data = MarketplaceEngagementService.create_offer(user, listing_id, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@marketplace_bp.post("/offers/<int:offer_id>/respond")
+@permissions_required("marketplace:sell")
+def respond_marketplace_offer(offer_id: int):
+    user = get_current_user()
+    payload = offer_respond_schema.load(request.get_json(silent=True) or {})
+    data = MarketplaceEngagementService.respond_offer(user, offer_id, payload)
     return jsonify({"status": "ok", "data": data}), 200

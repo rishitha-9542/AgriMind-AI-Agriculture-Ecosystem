@@ -113,6 +113,12 @@ describe('Phase 4 Marketplace Page', () => {
           },
         });
       }
+      if (url === '/marketplace/listings/10/reviews') {
+        return Promise.resolve({ data: { data: { listing_id: 10, average_rating: 5, total_reviews: 0, items: [] } } });
+      }
+      if (url === '/marketplace/offers') {
+        return Promise.resolve({ data: { data: { items: [], pagination: { page: 1, pages: 1, total: 0 } } } });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -155,6 +161,17 @@ describe('Phase 4 Marketplace Page', () => {
 
     await waitFor(() => {
       expect(apiClient.post).toHaveBeenCalledWith('/marketplace/payments/40/settle', {});
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Produce Catalog' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Reviews & Quote/i }));
+    fireEvent.change(await screen.findByLabelText(/Review Comment/i), { target: { value: 'Fresh export turmeric' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post Review' }));
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/marketplace/listings/10/reviews',
+        expect.objectContaining({ comment: 'Fresh export turmeric' })
+      );
     });
   });
 });

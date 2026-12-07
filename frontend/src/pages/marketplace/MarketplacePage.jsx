@@ -47,6 +47,12 @@ export default function MarketplacePage() {
   const [orderQty, setOrderQty] = useState('25');
   const [deliveryAddress, setDeliveryAddress] = useState('');
 
+  const [offersData, setOffersData] = useState({ items: [], pagination: null });
+  const [reviewListing, setReviewListing] = useState(null);
+  const [reviewsState, setReviewsState] = useState({ average_rating: 0, total_reviews: 0, items: [] });
+  const [offerForm, setOfferForm] = useState({ listing_id: '', requested_quantity: '25', offered_price_per_unit: '100', buyer_notes: '' });
+  const [reviewForm, setReviewForm] = useState({ rating: 5, freshness_score: 5, comment: '' });
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -95,6 +101,21 @@ export default function MarketplacePage() {
       );
     }
   }, [authLoading, listingsPage, ordersPage, loadListings, loadOrdersAndPayments]);
+
+  const loadOffers = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/marketplace/offers', { params: { page: 1, per_page: 25 } });
+      setOffersData(res.data.data);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load negotiated price offers.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authLoading && activeTab === 'offers') {
+      loadOffers();
+    }
+  }, [authLoading, activeTab, loadOffers]);
 
   const handleCreateListing = async (e) => {
     e.preventDefault();
@@ -176,6 +197,72 @@ export default function MarketplacePage() {
     }
   };
 
+  const openListingReviews = async (item) => {
+    setReviewListing(item);
+    setOfferForm((prev) => ({
+      ...prev,
+      listing_id: String(item.id),
+      requested_quantity: String(item.min_order_quantity || 10),
+      offered_price_per_unit: String(Math.max(1, Number(item.price_per_unit) - 5)),
+    }));
+    try {
+      const res = await apiClient.get(`/marketplace/listings/${item.id}/reviews`);
+      setReviewsState(res.data.data);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load produce reviews.'));
+    }
+  };
+
+  const handleSubmitOffer = async (e) => {
+    e.preventDefault();
+    if (!offerForm.listing_id) return;
+    setSubmitting(true);
+    try {
+      await apiClient.post(`/marketplace/listings/${offerForm.listing_id}/offers`, {
+        requested_quantity: Number(offerForm.requested_quantity),
+        offered_price_per_unit: Number(offerForm.offered_price_per_unit),
+        buyer_notes: offerForm.buyer_notes || null,
+      });
+      setSuccess('Bulk price quote sent to seller.');
+      setActiveTab('offers');
+      await loadOffers();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to submit price offer.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (!reviewListing) return;
+    setSubmitting(true);
+    try {
+      await apiClient.post(`/marketplace/listings/${reviewListing.id}/reviews`, {
+        rating: Number(reviewForm.rating),
+        freshness_score: Number(reviewForm.freshness_score),
+        comment: reviewForm.comment,
+      });
+      setReviewForm({ rating: 5, freshness_score: 5, comment: '' });
+      setSuccess('Produce quality review published.');
+      await openListingReviews(reviewListing);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to submit produce review.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRespondOffer = async (offerId, action) => {
+    try {
+      await apiClient.post(`/marketplace/offers/${offerId}/respond`, { action });
+      setSuccess(`Price offer ${action}.`);
+      await Promise.all([loadOffers(), loadOrdersAndPayments(ordersPage), loadListings(listingsPage)]);
+    } catch (err) {
+      setError(extractErrorMessage(err, `Failed to mark offer ${action}.`));
+    }
+  };
+
   if (authLoading || loading) {
     return <LoadingState message="Loading farmer-to-buyer marketplace..." />;
   }
@@ -214,6 +301,13 @@ export default function MarketplacePage() {
             onClick={() => setActiveTab('payments')}
           >
             Payments & Payouts
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'offers' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('offers')}
+          >
+            Bulk Quotes
           </button>
         </div>
       </header>
@@ -349,7 +443,7 @@ export default function MarketplacePage() {
                     <td>₹{item.price_per_unit}/{item.unit}</td>
                     <td><StatusBadge status={item.status} /></td>
                     {canBuy && (
-                      <td>
+                      <td className="action-row">
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
@@ -358,6 +452,13 @@ export default function MarketplacePage() {
                         >
                           Buy Lot
                         </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openListingReviews(item)}
+                        >
+                          Reviews &amp; Quote
+                        </button>
                       </td>
                     )}
                   </tr>
@@ -365,6 +466,45 @@ export default function MarketplacePage() {
               </tbody>
             </table>
           </div>
+          {reviewListing && (
+            <div className="card-inset" style={{ marginTop: '1rem' }}>
+              <div className="card-header">
+                <strong>{reviewListing.title} — Reviews ({reviewsState.total_reviews}, Avg {reviewsState.average_rating}/5) &amp; Bulk Quote</strong>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setReviewListing(null)}>Close</button>
+              </div>
+              <div className="form-grid-2" style={{ marginTop: '0.75rem' }}>
+                <form className="form-stack" onSubmit={handleSubmitOffer}>
+                  <h4>Submit Bulk Price Quote</h4>
+                  <label className="field">
+                    <span>Quantity ({reviewListing.unit})</span>
+                    <input type="number" value={offerForm.requested_quantity} onChange={(e) => setOfferForm({ ...offerForm, requested_quantity: e.target.value })} required />
+                  </label>
+                  <label className="field">
+                    <span>Offered Price / {reviewListing.unit}</span>
+                    <input type="number" value={offerForm.offered_price_per_unit} onChange={(e) => setOfferForm({ ...offerForm, offered_price_per_unit: e.target.value })} required />
+                  </label>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={submitting || user?.id === reviewListing.seller_id}>Send Quote</button>
+                </form>
+                <form className="form-stack" onSubmit={handleSubmitReview}>
+                  <h4>Write Quality Review</h4>
+                  <label className="field">
+                    <span>Rating (1-5)</span>
+                    <input type="number" min="1" max="5" value={reviewForm.rating} onChange={(e) => setReviewForm({ ...reviewForm, rating: e.target.value })} required />
+                  </label>
+                  <label className="field">
+                    <span>Review Comment</span>
+                    <input type="text" value={reviewForm.comment} onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })} required placeholder="Quality & grading feedback" />
+                  </label>
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={submitting || user?.id === reviewListing.seller_id}>Post Review</button>
+                </form>
+              </div>
+              {(reviewsState.items || []).map((rv) => (
+                <div key={rv.id} style={{ padding: '0.4rem 0', borderTop: '1px solid #e2e8f0', marginTop: '0.5rem' }}>
+                  <strong>{rv.reviewer_name}</strong> ({rv.rating}/5){rv.is_verified_buyer ? ' • Verified Buyer' : ''}: {rv.comment}
+                </div>
+              ))}
+            </div>
+          )}
           <PaginationBar pagination={listingsData.pagination} onPageChange={setListingsPage} />
         </section>
       )}
@@ -432,6 +572,53 @@ export default function MarketplacePage() {
             </table>
           </div>
           <PaginationBar pagination={ordersData.pagination} onPageChange={setOrdersPage} />
+        </section>
+      )}
+
+      {activeTab === 'offers' && (
+        <section className="card">
+          <h2>Negotiated Bulk Price Quotes</h2>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Quote Code</th>
+                  <th>Produce</th>
+                  <th>Qty</th>
+                  <th>Offered Price</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(offersData.items || []).map((o) => {
+                  const isSeller = user?.id === o.seller_id || user?.role === 'admin';
+                  return (
+                    <tr key={o.id}>
+                      <td>{o.offer_code}</td>
+                      <td>{o.listing_title}</td>
+                      <td>{o.requested_quantity}</td>
+                      <td>₹{o.offered_price_per_unit}</td>
+                      <td><StatusBadge status={o.status} /></td>
+                      <td className="action-row">
+                        {isSeller && ['pending', 'countered'].includes(o.status) && (
+                          <>
+                            <button type="button" className="btn btn-primary btn-sm" onClick={() => handleRespondOffer(o.id, 'accepted')}>Accept</button>
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleRespondOffer(o.id, 'rejected')}>Reject</button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {(offersData.items || []).length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="muted">No bulk price quotes recorded yet.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
