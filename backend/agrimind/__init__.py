@@ -7,6 +7,7 @@ from agrimind import models  # noqa: F401
 from agrimind.api.admin import admin_bp
 from agrimind.api.ai import ai_bp
 from agrimind.api.auth import auth_bp
+from agrimind.api.community import community_bp
 from agrimind.api.consultations import consultations_bp
 from agrimind.api.dashboard import dashboard_bp
 from agrimind.api.equipment import equipment_bp
@@ -81,5 +82,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(finance_bp, url_prefix="/api/v1/finance")
     app.register_blueprint(schemes_bp, url_prefix="/api/v1/schemes")
     app.register_blueprint(consultations_bp, url_prefix="/api/v1/consultations")
+    app.register_blueprint(community_bp, url_prefix="/api/v1/community")
 
     return app
