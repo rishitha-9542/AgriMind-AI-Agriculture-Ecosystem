@@ -14,6 +14,7 @@ import {
   ScanSearch,
   ShieldCheck,
   Sprout,
+  Stethoscope,
   Store,
   Tractor,
   UserCircle,
@@ -59,6 +60,7 @@ export default function AppLayout() {
     { to: '/marketplace', label: 'Marketplace', icon: Store, show: hasPermission('marketplace:read') },
     { to: '/finance', label: 'Farm Finance', icon: Wallet, show: hasPermission('finance:read') },
     { to: '/schemes', label: 'Govt Schemes', icon: Landmark, show: hasPermission('schemes:read') },
+    { to: '/consultations', label: 'Expert Advice', icon: Stethoscope, show: hasPermission('consultation:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

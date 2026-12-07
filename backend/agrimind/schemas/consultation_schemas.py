@@ -31,3 +31,11 @@ class ConsultationResolveSchema(Schema):
 
 class ConsultationRateSchema(Schema):
     rating = fields.Int(required=True, validate=validate.Range(min=1, max=5))
+
+
+class ExpertAvailabilitySlotCreateSchema(Schema):
+    day_of_week = fields.Int(required=True, validate=validate.Range(min=0, max=6))
+    start_time = fields.Str(required=True, validate=validate.Regexp(r"^\d{2}:\d{2}$"))
+    end_time = fields.Str(required=True, validate=validate.Regexp(r"^\d{2}:\d{2}$"))
+    consultation_mode = fields.Str(load_default="chat", validate=validate.OneOf(CONSULTATION_MODES))
+    max_sessions_per_day = fields.Int(load_default=4, validate=validate.Range(min=1, max=30))

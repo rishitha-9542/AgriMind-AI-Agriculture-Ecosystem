@@ -24,6 +24,7 @@ import EquipmentManagementPage from './pages/equipment/EquipmentManagementPage';
 import MarketplacePage from './pages/marketplace/MarketplacePage';
 import FinancePage from './pages/finance/FinancePage';
 import SchemesPage from './pages/schemes/SchemesPage';
+import ConsultationsPage from './pages/consultations/ConsultationsPage';
 
 export default function App() {
   return (
@@ -67,6 +68,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="schemes:read" />}>
                 <Route path="/schemes" element={<SchemesPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="consultation:read" />}>
+                <Route path="/consultations" element={<ConsultationsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>
