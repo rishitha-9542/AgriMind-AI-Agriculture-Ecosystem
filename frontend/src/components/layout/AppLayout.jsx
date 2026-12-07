@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  Cpu,
   Grid2x2,
   LayoutDashboard,
   LogOut,
   Menu,
+  ScanSearch,
   ShieldCheck,
   Sprout,
   Tractor,
@@ -41,12 +43,15 @@ export default function AppLayout() {
         hasPermission('plots:read_assigned'),
     },
     { to: '/profile', label: 'My Profile', icon: UserCircle, show: hasPermission('profile:manage_own') },
+    { to: '/ai/crop-advisor', label: 'Crop Advisor', icon: Sprout, show: hasPermission('ai:predict') },
+    { to: '/ai/disease-scanner', label: 'Disease Scanner', icon: ScanSearch, show: hasPermission('ai:predict') },
   ].filter((item) => item.show);
 
   const adminItems = [
     { to: '/admin/users', label: 'Users', icon: Users, show: hasPermission('users:read') },
     { to: '/admin/roles', label: 'Roles & RBAC', icon: ShieldCheck, show: hasPermission('roles:read') },
     { to: '/admin/audit-logs', label: 'Audit Logs', icon: Activity, show: hasPermission('audit:read') },
+    { to: '/admin/ai-models', label: 'AI Models', icon: Cpu, show: hasPermission('ai:models_manage') },
   ].filter((item) => item.show);
 
   const handleLogout = async () => {

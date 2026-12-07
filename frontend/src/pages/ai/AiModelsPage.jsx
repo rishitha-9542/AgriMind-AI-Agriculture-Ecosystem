@@ -1,0 +1,153 @@
+import { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import apiClient, { extractErrorMessage } from '../../api/client';
+import { ErrorAlert, LoadingState, StatusBadge, SuccessAlert } from '../../components/common/UiComponents';
+
+export default function AiModelsPage() {
+  const [statusMap, setStatusMap] = useState({});
+  const [models, setModels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const loadRegistry = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [statusRes, modelsRes] = await Promise.all([
+        apiClient.get('/ai/models/status'),
+        apiClient.get('/ai/models'),
+      ]);
+      setStatusMap(statusRes.data.data || {});
+      setModels(modelsRes.data.data || []);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load AI model registry.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRegistry();
+  }, [loadRegistry]);
+
+  const handleSync = async () => {
+    setError('');
+    setSuccess('');
+    setSyncing(true);
+    try {
+      const res = await apiClient.post('/ai/models/sync');
+      const count = res.data.data.registered?.length || 0;
+      setSuccess(`Synced ${count} local model artifact(s) from ml/models/.`);
+      loadRegistry();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleActivate = async (model) => {
+    setError('');
+    setSuccess('');
+    try {
+      await apiClient.patch(`/ai/models/${model.id}/activate`);
+      setSuccess(`Activated ${model.task_type} ${model.version}.`);
+      loadRegistry();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  if (loading) return <LoadingState message="Loading local AI model registry..." />;
+
+  return (
+    <div className="page-stack">
+      <div className="page-header">
+        <div>
+          <h1>Local AI Model Registry</h1>
+          <p className="muted">Inspect local Scikit-learn and TensorFlow model versions, metrics, and active bindings.</p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={handleSync} disabled={syncing}>
+          <RefreshCw size={16} /> {syncing ? 'Syncing...' : 'Sync Local Models'}
+        </button>
+      </div>
+
+      <ErrorAlert message={error} onDismiss={() => setError('')} />
+      <SuccessAlert message={success} onDismiss={() => setSuccess('')} />
+
+      <div className="two-col-grid">
+        {Object.entries(statusMap).map(([task, info]) => (
+          <section key={task} className="card">
+            <div className="card-header">
+              <h2 className="capitalize">{task.replace('_', ' ')}</h2>
+              <StatusBadge status={info.ready ? 'active' : 'preparing'} label={info.status} />
+            </div>
+            <p className="muted-sm">{info.message}</p>
+            {info.active_model && (
+              <div className="muted-sm" style={{ marginTop: '0.5rem' }}>
+                Active: <code>{info.active_model.version}</code> ({info.active_model.algorithm})
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+
+      <section className="card">
+        <h2>Registered Local Versions</h2>
+        {models.length === 0 ? (
+          <p className="muted">
+            No models registered yet. Train a model under <code>ml/training/</code> and click &ldquo;Sync Local
+            Models&rdquo;.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Task</th>
+                  <th>Version</th>
+                  <th>Algorithm</th>
+                  <th>Accuracy / F1</th>
+                  <th>Artifact</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {models.map((m) => (
+                  <tr key={m.id}>
+                    <td className="capitalize">{m.task_type.replace('_', ' ')}</td>
+                    <td>
+                      <code>{m.version}</code>
+                    </td>
+                    <td>{m.algorithm}</td>
+                    <td className="muted-sm">
+                      Acc: {m.metrics?.accuracy ?? '—'} | F1: {m.metrics?.f1_macro ?? '—'}
+                    </td>
+                    <td>
+                      <StatusBadge status={m.artifact_exists ? 'active' : 'failed'} label={m.artifact_exists ? 'Present' : 'Missing'} />
+                    </td>
+                    <td>
+                      <StatusBadge status={m.is_active ? 'active' : 'inactive'} label={m.is_active ? 'Active' : 'Standby'} />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={m.is_active || !m.artifact_exists}
+                        onClick={() => handleActivate(m)}
+                      >
+                        Activate
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

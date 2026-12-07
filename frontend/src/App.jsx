@@ -14,6 +14,9 @@ import ProfilePage from './pages/profile/ProfilePage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminRolesPage from './pages/admin/AdminRolesPage';
 import AdminAuditLogsPage from './pages/admin/AdminAuditLogsPage';
+import CropRecommendationPage from './pages/ai/CropRecommendationPage';
+import DiseaseDetectionPage from './pages/ai/DiseaseDetectionPage';
+import AiModelsPage from './pages/ai/AiModelsPage';
 
 export default function App() {
   return (
@@ -33,6 +36,11 @@ export default function App() {
               <Route path="/plots/:plotId" element={<PlotDetailPage />} />
               <Route path="/profile" element={<ProfilePage />} />
 
+              <Route element={<ProtectedRoute requiredPermission="ai:predict" />}>
+                <Route path="/ai/crop-advisor" element={<CropRecommendationPage />} />
+                <Route path="/ai/disease-scanner" element={<DiseaseDetectionPage />} />
+              </Route>
+
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>
                 <Route path="/admin/users" element={<AdminUsersPage />} />
               </Route>
@@ -41,6 +49,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="audit:read" />}>
                 <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="ai:models_manage" />}>
+                <Route path="/admin/ai-models" element={<AiModelsPage />} />
               </Route>
             </Route>
           </Route>

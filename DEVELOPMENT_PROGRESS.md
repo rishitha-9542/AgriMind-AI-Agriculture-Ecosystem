@@ -32,12 +32,11 @@
 ### Pending Environment Step for Live MySQL Execution
 - Create `agrimind_db` and `agrimind_test_db` using `backend/scripts/init_mysql.sql`, copy `backend/.env.example` to `backend/.env` with your MySQL credentials, and run `flask --app app.py db upgrade` + `python scripts/create_admin.py`.
 
-## Phase 2 — Local AI/ML Ecosystem (In Progress)
+## Phase 2 — Local AI/ML Ecosystem (Completed)
 ### Module 2.1 — AI Database Schema, Reversible Migrations & Model Registry (Completed)
 - **Models & Alembic Migration (`20261207_0002`):** Added `ml_models`, `crop_recommendations`, and `disease_detections` tables with foreign keys, indexes, and reversible downgrade preserving all Phase 1 tables.
 - **RBAC AI Permissions:** Added `ai:predict`, `ai:history_read`, and `ai:models_manage` to role definitions.
 - **Model Registry Service & Endpoints:** Implemented `/api/v1/ai/models/status`, `/api/v1/ai/models`, `/api/v1/ai/models/sync`, and `/api/v1/ai/models/<id>/activate` with strict on-disk artifact verification (`status: "not_trained"` when artifacts are absent).
-- **Tests:** Verified with `16 passed` pytest cases (`test_phase2_module1_registry_and_migrations.py`), `ruff` clean, and MySQL DDL generation.
 
 ### Module 2.2 — Local ML Training, Evaluation & Strict Inference (Completed)
 - **Local ML Stack:** Installed TensorFlow `2.18.1`, Scikit-learn `1.9.1`, OpenCV `5.1.0.95`, Pandas, NumPy, Pillow, and Joblib into `backend/.venv` (documented in `ml/requirements.txt`).
@@ -49,7 +48,6 @@
   - `image_preprocessor.py`: OpenCV image decoding, resolution/Laplacian blur/brightness validation, and HSV leaf lesion segmentation (`affected_area_pct` & `severity_level`).
   - `agronomy_analyzer.py`: Deterministic NPK, pH, temperature, humidity, and rainfall suitability diagnostics.
   - `crop_predictor.py` & `disease_predictor.py`: Strict local model loaders raising `ModelNotTrainedError` when artifacts are absent, paired with local `treatment_knowledge_base.json`.
-- **Tests:** `20 passed` pytest cases (`test_ml_pipelines.py` + all Phase 1 & Module 2.1 tests).
 
 ### Module 2.3 — AI Prediction & History APIs (Completed)
 - **Validation & Security (`backend/agrimind/schemas/ai_schemas.py`, `common/security.py`):** Added `CropRecommendSchema` agronomic range validation and shared magic-byte leaf image storage (`UPLOAD_FOLDER/leaf_images/`).
@@ -57,7 +55,14 @@
   - `POST /api/v1/ai/crop-recommend` & `GET /api/v1/ai/crop-recommendations`
   - `POST /api/v1/ai/disease-detect`, `GET /api/v1/ai/disease-detections`, & `GET /api/v1/ai/disease-detections/image/<filename>`
   - Enforces `ai:predict` / `ai:history_read` permissions, farm/plot access ownership, audit logging, and strict `503 MODEL_NOT_TRAINED` when local trained artifacts are absent.
-- **Tests:** Verified in `test_phase2_module3_ai_apis.py` (`2 passed`) and `ruff check` clean.
 
-### Upcoming Phase 2 Module
-- **Module 2.4:** React AI Crop Advisor, Disease Scanner & Model Registry UI + Vitest tests.
+### Module 2.4 — React AI UI & Tests (Completed)
+- **Pages (`frontend/src/pages/ai/`):**
+  - `CropRecommendationPage.jsx`: Soil & climate inputs, farm/plot linking, top-K crop candidates, deterministic soil diagnostics, recommendation history, and explicit `MODEL_NOT_TRAINED` banner.
+  - `DiseaseDetectionPage.jsx`: Leaf image upload & preview, OpenCV lesion coverage & severity badges, treatment/prevention tabs, detection history, and `MODEL_NOT_TRAINED` banner.
+  - `AiModelsPage.jsx`: Admin model registry viewer, local `ml/models/` sync, and version activation.
+- **Navigation & Routing (`AppLayout.jsx`, `App.jsx`):** Permission-gated `/ai/crop-advisor`, `/ai/disease-scanner`, and `/admin/ai-models` routes.
+- **Tests:** `13 passed` Vitest cases (`Phase2AiPages.test.jsx` + Phase 1 tests) and clean Vite production build.
+
+## Phase 3 — Upcoming
+- Soil Testing & Lab Reports, Irrigation & Water Management, and Seeds/Fertilizers Inventory Management.
