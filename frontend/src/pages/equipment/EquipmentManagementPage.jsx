@@ -50,6 +50,17 @@ export default function EquipmentManagementPage() {
   const [bookForm, setBookForm] = useState(INITIAL_BOOKING);
   const [selectedAsset, setSelectedAsset] = useState(null);
   const [quoteInfo, setQuoteInfo] = useState(null);
+  const [usageLogs, setUsageLogs] = useState([]);
+  const [utilizationRows, setUtilizationRows] = useState([]);
+  const [usageForm, setUsageForm] = useState({
+    booking_id: '',
+    work_date: new Date().toISOString().slice(0, 10),
+    operator_name: '',
+    hours_operated: '4.5',
+    acres_covered: '8.0',
+    fuel_consumed_liters: '16.0',
+    task_notes: '',
+  });
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -94,6 +105,25 @@ export default function EquipmentManagementPage() {
       );
     }
   }, [authLoading, assetsPage, bookingsPage, loadAssets, loadBookingsAndSettlements]);
+
+  const loadUtilizationAndLogs = useCallback(async () => {
+    try {
+      const [uRes, lRes] = await Promise.all([
+        apiClient.get('/equipment/utilization'),
+        apiClient.get('/equipment/usage-logs', { params: { page: 1, per_page: 25 } }),
+      ]);
+      setUtilizationRows(uRes.data.data || []);
+      setUsageLogs(lRes.data.data?.items || []);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load equipment utilization logs.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authLoading && activeTab === 'utilization') {
+      loadUtilizationAndLogs();
+    }
+  }, [authLoading, activeTab, loadUtilizationAndLogs]);
 
   const handleCreateAsset = async (e) => {
     e.preventDefault();
@@ -183,6 +213,48 @@ export default function EquipmentManagementPage() {
     }
   };
 
+  const handleRecordUsage = async (e) => {
+    e.preventDefault();
+    if (!usageForm.booking_id) return;
+    setSubmitting(true);
+    setError('');
+    setSuccess('');
+    try {
+      await apiClient.post(`/equipment/bookings/${usageForm.booking_id}/usage-logs`, {
+        work_date: usageForm.work_date,
+        operator_name: usageForm.operator_name,
+        hours_operated: Number(usageForm.hours_operated),
+        acres_covered: Number(usageForm.acres_covered),
+        fuel_consumed_liters: Number(usageForm.fuel_consumed_liters),
+        task_notes: usageForm.task_notes || null,
+      });
+      setSuccess('Daily field usage timesheet recorded.');
+      setUsageForm((prev) => ({ ...prev, operator_name: '', task_notes: '' }));
+      await loadUtilizationAndLogs();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to record usage log.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDownloadInvoiceCsv = async (settlement) => {
+    try {
+      const res = await apiClient.get(`/equipment/settlements/${settlement.id}/invoice.csv`, {
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${settlement.invoice_number}_invoice.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to export settlement invoice.'));
+    }
+  };
+
   if (authLoading || loading) {
     return <LoadingState message="Loading equipment rental marketplace..." />;
   }
@@ -221,6 +293,13 @@ export default function EquipmentManagementPage() {
             onClick={() => setActiveTab('settlements')}
           >
             Settlements
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'utilization' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('utilization')}
+          >
+            Utilization &amp; Usage
           </button>
         </div>
       </header>
@@ -459,6 +538,7 @@ export default function EquipmentManagementPage() {
                   <th>Gross / Deposit</th>
                   <th>Net Payable</th>
                   <th>Status</th>
+                  <th>Invoice</th>
                 </tr>
               </thead>
               <tbody>
@@ -470,12 +550,125 @@ export default function EquipmentManagementPage() {
                     <td>Base ₹{s.base_rental_charge} / Refund ₹{s.deposit_refunded}</td>
                     <td>₹{Number(s.net_payable_amount).toLocaleString()}</td>
                     <td><StatusBadge status={s.settlement_status} /></td>
+                    <td>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleDownloadInvoiceCsv(s)}>
+                        CSV
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </section>
+      )}
+
+      {activeTab === 'utilization' && (
+        <div className="page-stack">
+          <section className="card">
+            <h2>Fleet Utilization &amp; Net ROI</h2>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Machine</th>
+                    <th>Bookings</th>
+                    <th>Hours Logged</th>
+                    <th>Acres Covered</th>
+                    <th>Acres / Hr</th>
+                    <th>Rental Revenue</th>
+                    <th>Net ROI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {utilizationRows.map((row) => (
+                    <tr key={row.equipment_id}>
+                      <td><strong>{row.equipment_name}</strong><div className="muted-sm">{row.asset_code}</div></td>
+                      <td>{row.bookings_count}</td>
+                      <td>{row.logged_hours} h</td>
+                      <td>{row.acres_covered} ac</td>
+                      <td>{row.acres_per_hour}</td>
+                      <td>₹{Number(row.gross_rental_revenue).toLocaleString()}</td>
+                      <td>₹{Number(row.net_equipment_profit).toLocaleString()}</td>
+                    </tr>
+                  ))}
+                  {utilizationRows.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="muted">No machine utilization records yet.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="card">
+            <h2>Log Field Usage Timesheet</h2>
+            <form className="form-grid-3" onSubmit={handleRecordUsage}>
+              <label className="field">
+                <span>Active / Approved Booking</span>
+                <select value={usageForm.booking_id} onChange={(e) => setUsageForm({ ...usageForm, booking_id: e.target.value })} required>
+                  <option value="">Select booking</option>
+                  {bookings.filter((b) => ['approved', 'active'].includes(b.status)).map((b) => (
+                    <option key={b.id} value={b.id}>{b.booking_code} — {b.equipment_name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Work Date</span>
+                <input type="date" value={usageForm.work_date} onChange={(e) => setUsageForm({ ...usageForm, work_date: e.target.value })} required />
+              </label>
+              <label className="field">
+                <span>Operator Name</span>
+                <input type="text" value={usageForm.operator_name} onChange={(e) => setUsageForm({ ...usageForm, operator_name: e.target.value })} required placeholder="e.g. Mahesh" />
+              </label>
+              <label className="field">
+                <span>Hours Operated</span>
+                <input type="number" step="0.25" value={usageForm.hours_operated} onChange={(e) => setUsageForm({ ...usageForm, hours_operated: e.target.value })} required />
+              </label>
+              <label className="field">
+                <span>Acres Covered</span>
+                <input type="number" step="0.5" value={usageForm.acres_covered} onChange={(e) => setUsageForm({ ...usageForm, acres_covered: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>Fuel (Liters)</span>
+                <input type="number" step="0.5" value={usageForm.fuel_consumed_liters} onChange={(e) => setUsageForm({ ...usageForm, fuel_consumed_liters: e.target.value })} />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn-primary" disabled={submitting}>Save Timesheet</button>
+              </div>
+            </form>
+
+            {usageLogs.length > 0 && (
+              <div className="table-wrap" style={{ marginTop: '1rem' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Booking</th>
+                      <th>Operator</th>
+                      <th>Hours</th>
+                      <th>Acres</th>
+                      <th>Fuel (L/hr)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {usageLogs.map((entry) => (
+                      <tr key={entry.id}>
+                        <td>{entry.work_date}</td>
+                        <td>{entry.booking_code}</td>
+                        <td>{entry.operator_name}</td>
+                        <td>{entry.hours_operated}</td>
+                        <td>{entry.acres_covered}</td>
+                        <td>{entry.fuel_consumed_liters} L ({entry.fuel_lph})</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );

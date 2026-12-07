@@ -89,3 +89,14 @@ class EquipmentReturnSchema(Schema):
     payment_reference = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=100))
     return_condition = fields.Str(load_default="good", validate=validate.OneOf(EQUIPMENT_CONDITIONS))
     inspection_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))
+
+
+class EquipmentUsageLogCreateSchema(Schema):
+    work_date = fields.Date(required=True)
+    operator_name = fields.Str(required=True, validate=validate.Length(min=2, max=120))
+    hours_operated = fields.Float(required=True, validate=validate.Range(min=0.25, max=24.0))
+    acres_covered = fields.Float(load_default=0.0, validate=validate.Range(min=0.0, max=2000.0))
+    fuel_consumed_liters = fields.Float(load_default=0.0, validate=validate.Range(min=0.0, max=2000.0))
+    start_meter = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=500000.0))
+    end_meter = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=500000.0))
+    task_notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=2000))

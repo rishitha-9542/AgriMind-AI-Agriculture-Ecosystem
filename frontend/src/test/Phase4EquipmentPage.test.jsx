@@ -110,6 +110,28 @@ describe('Phase 4 Equipment Rental Page', () => {
           },
         });
       }
+      if (url === '/equipment/utilization') {
+        return Promise.resolve({
+          data: {
+            data: [
+              {
+                equipment_id: 3,
+                asset_code: 'EQP-123456',
+                equipment_name: 'Mahindra Arjun 605',
+                bookings_count: 1,
+                logged_hours: 6.5,
+                acres_covered: 13.0,
+                acres_per_hour: 2.0,
+                gross_rental_revenue: 8400,
+                net_equipment_profit: 8000,
+              },
+            ],
+          },
+        });
+      }
+      if (url === '/equipment/usage-logs') {
+        return Promise.resolve({ data: { data: { items: [], pagination: { page: 1, pages: 1, total: 0 } } } });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -148,6 +170,18 @@ describe('Phase 4 Equipment Rental Page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settlements' }));
     await waitFor(() => {
       expect(screen.getByText('RNT-5544')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Utilization & Usage/i }));
+    expect(await screen.findByText(/6\.5 h/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Active \/ Approved Booking/i), { target: { value: '14' } });
+    fireEvent.change(screen.getByLabelText(/Operator Name/i), { target: { value: 'Mahesh Operator' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Timesheet/i }));
+    await waitFor(() => {
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/equipment/bookings/14/usage-logs',
+        expect.objectContaining({ operator_name: 'Mahesh Operator' })
+      );
     });
   });
 });

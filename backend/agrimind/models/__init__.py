@@ -14,6 +14,7 @@ from agrimind.models.equipment import (
     EquipmentMaintenanceLog,
     EquipmentRentalSettlement,
 )
+from agrimind.models.equipment_usage import EquipmentUsageLog
 from agrimind.models.finance import FarmExpenseBudget, FinanceTransaction
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
 from agrimind.models.soil import SoilLabReport, SoilTest
@@ -74,6 +75,7 @@ __all__ = [
     "EquipmentMaintenanceLog",
     "EquipmentBooking",
     "EquipmentRentalSettlement",
+    "EquipmentUsageLog",
     "MarketplaceListing",
     "MarketplaceOrder",
     "MarketplaceOrderItem",
