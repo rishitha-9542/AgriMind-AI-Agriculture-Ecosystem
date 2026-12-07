@@ -22,6 +22,8 @@ ROLE_DEFINITIONS = {
             "soil:read",
             "soil:manage",
             "soil:verify",
+            "irrigation:read",
+            "irrigation:manage",
         ],
     },
     "farmer": {
@@ -38,6 +40,8 @@ ROLE_DEFINITIONS = {
             "ai:history_read",
             "soil:read",
             "soil:manage",
+            "irrigation:read",
+            "irrigation:manage",
         ],
     },
     "agronomist": {
@@ -54,6 +58,8 @@ ROLE_DEFINITIONS = {
             "soil:read",
             "soil:manage",
             "soil:verify",
+            "irrigation:read",
+            "irrigation:manage",
         ],
     },
     "field_officer": {
@@ -71,6 +77,8 @@ ROLE_DEFINITIONS = {
             "ai:history_read",
             "soil:read",
             "soil:manage",
+            "irrigation:read",
+            "irrigation:manage",
         ],
     },
 }
@@ -80,6 +88,9 @@ DISEASE_SEVERITIES = ("healthy", "mild", "moderate", "severe")
 SOIL_TESTING_METHODS = ("lab", "field_kit", "sensor")
 SOIL_HEALTH_RATINGS = ("optimal", "moderate", "deficient", "critical")
 LAB_REPORT_STATUSES = ("pending", "verified", "rejected")
+IRRIGATION_METHODS = ("Drip", "Sprinkler", "Flood", "Furrow", "Canal", "Manual")
+IRRIGATION_STATUSES = ("active", "paused", "completed", "cancelled")
+IRRIGATION_FREQUENCIES = ("daily", "alternate_days", "every_3_days", "weekly", "custom")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
