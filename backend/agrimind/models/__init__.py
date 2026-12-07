@@ -2,6 +2,7 @@
 
 from agrimind.extensions import db  # noqa: F401
 from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
+from agrimind.models.community import CommunityPost, CommunityReaction, CommunityReply
 from agrimind.models.consultation import (
     ConsultationMessage,
     ExpertAvailabilitySlot,
@@ -83,4 +84,7 @@ __all__ = [
     "ExpertConsultation",
     "ConsultationMessage",
     "ExpertAvailabilitySlot",
+    "CommunityPost",
+    "CommunityReply",
+    "CommunityReaction",
 ]

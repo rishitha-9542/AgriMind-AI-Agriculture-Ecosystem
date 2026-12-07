@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Package,
   ScanSearch,
   ShieldCheck,
@@ -61,6 +62,7 @@ export default function AppLayout() {
     { to: '/finance', label: 'Farm Finance', icon: Wallet, show: hasPermission('finance:read') },
     { to: '/schemes', label: 'Govt Schemes', icon: Landmark, show: hasPermission('schemes:read') },
     { to: '/consultations', label: 'Expert Advice', icon: Stethoscope, show: hasPermission('consultation:read') },
+    { to: '/community', label: 'Community', icon: MessageSquare, show: hasPermission('community:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

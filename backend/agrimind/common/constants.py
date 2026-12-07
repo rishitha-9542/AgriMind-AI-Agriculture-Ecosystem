@@ -39,6 +39,9 @@ ROLE_DEFINITIONS = {
             "consultation:read",
             "consultation:request",
             "consultation:advise",
+            "community:read",
+            "community:post",
+            "community:moderate",
         ],
     },
     "farmer": {
@@ -70,6 +73,8 @@ ROLE_DEFINITIONS = {
             "schemes:apply",
             "consultation:read",
             "consultation:request",
+            "community:read",
+            "community:post",
         ],
     },
     "agronomist": {
@@ -95,6 +100,8 @@ ROLE_DEFINITIONS = {
             "schemes:read",
             "consultation:read",
             "consultation:advise",
+            "community:read",
+            "community:post",
         ],
     },
     "field_officer": {
@@ -126,6 +133,8 @@ ROLE_DEFINITIONS = {
             "schemes:apply",
             "consultation:read",
             "consultation:request",
+            "community:read",
+            "community:post",
         ],
     },
 }
@@ -218,6 +227,16 @@ SCHEME_APPLICATION_STATUSES = ("submitted", "under_review", "approved", "disburs
 CONSULTATION_TOPICS = ("crop_disease", "soil_nutrition", "irrigation_plan", "pest_control", "seed_selection", "harvest_timing", "other")
 CONSULTATION_STATUSES = ("requested", "scheduled", "in_progress", "resolved", "cancelled")
 CONSULTATION_MODES = ("chat", "video", "phone", "field_visit")
+COMMUNITY_CATEGORIES = (
+    "crop_care",
+    "soil_water",
+    "pests_diseases",
+    "machinery_tips",
+    "market_prices",
+    "organic_practices",
+    "success_story",
+    "general",
+)
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
