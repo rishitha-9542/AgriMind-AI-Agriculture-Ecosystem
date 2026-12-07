@@ -17,6 +17,7 @@ from agrimind.api.irrigation import irrigation_bp
 from agrimind.api.marketplace import marketplace_bp
 from agrimind.api.plots import plots_bp
 from agrimind.api.profile import profile_bp
+from agrimind.api.schemes import schemes_bp
 from agrimind.api.soil import soil_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.config import CONFIG_MAP
@@ -77,5 +78,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(equipment_bp, url_prefix="/api/v1/equipment")
     app.register_blueprint(marketplace_bp, url_prefix="/api/v1/marketplace")
     app.register_blueprint(finance_bp, url_prefix="/api/v1/finance")
+    app.register_blueprint(schemes_bp, url_prefix="/api/v1/schemes")
 
     return app
