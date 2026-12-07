@@ -18,6 +18,7 @@ import CropRecommendationPage from './pages/ai/CropRecommendationPage';
 import DiseaseDetectionPage from './pages/ai/DiseaseDetectionPage';
 import AiModelsPage from './pages/ai/AiModelsPage';
 import SoilManagementPage from './pages/soil/SoilManagementPage';
+import IrrigationManagementPage from './pages/irrigation/IrrigationManagementPage';
 
 export default function App() {
   return (
@@ -43,6 +44,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="soil:read" />}>
                 <Route path="/soil" element={<SoilManagementPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="irrigation:read" />}>
+                <Route path="/irrigation" element={<IrrigationManagementPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>
