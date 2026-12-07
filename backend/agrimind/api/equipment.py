@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
 from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
@@ -14,9 +14,11 @@ from agrimind.schemas.equipment_schemas import (
     EquipmentMaintenanceSchema,
     EquipmentReturnSchema,
     EquipmentUpdateSchema,
+    EquipmentUsageLogCreateSchema,
 )
 from agrimind.services.equipment_booking_service import EquipmentBookingService
 from agrimind.services.equipment_service import EquipmentCatalogService
+from agrimind.services.equipment_usage_service import EquipmentUsageService
 
 equipment_bp = Blueprint("equipment", __name__)
 asset_create_schema = EquipmentCreateSchema()
@@ -25,6 +27,7 @@ maintenance_schema = EquipmentMaintenanceSchema()
 booking_create_schema = EquipmentBookingCreateSchema()
 booking_action_schema = EquipmentBookingActionSchema()
 return_schema = EquipmentReturnSchema()
+usage_log_schema = EquipmentUsageLogCreateSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -221,4 +224,50 @@ def list_settlements():
     user = get_current_user()
     page, per_page = get_pagination_params()
     data = EquipmentBookingService.list_settlements(user, page, per_page)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.get("/settlements/<int:settlement_id>/invoice.csv")
+@permissions_required("equipment:read")
+def export_settlement_invoice(settlement_id: int):
+    user = get_current_user()
+    inv_no, csv_body = EquipmentUsageService.export_settlement_invoice_csv(user, settlement_id)
+    return Response(
+        csv_body,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={inv_no}_invoice.csv"},
+    )
+
+
+@equipment_bp.post("/bookings/<int:booking_id>/usage-logs")
+@permissions_required("equipment:read")
+def create_booking_usage_log(booking_id: int):
+    user = get_current_user()
+    payload = usage_log_schema.load(request.get_json(silent=True) or {})
+    data = EquipmentUsageService.record_usage(user, booking_id, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@equipment_bp.get("/usage-logs")
+@permissions_required("equipment:read")
+def list_usage_logs():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    eq_raw = request.args.get("equipment_id")
+    bk_raw = request.args.get("booking_id")
+    data = EquipmentUsageService.list_usage_logs(
+        user,
+        page,
+        per_page,
+        equipment_id=int(eq_raw) if eq_raw and eq_raw.isdigit() else None,
+        booking_id=int(bk_raw) if bk_raw and bk_raw.isdigit() else None,
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.get("/utilization")
+@permissions_required("equipment:read")
+def equipment_utilization():
+    user = get_current_user()
+    data = EquipmentUsageService.get_utilization_report(user)
     return jsonify({"status": "ok", "data": data}), 200
