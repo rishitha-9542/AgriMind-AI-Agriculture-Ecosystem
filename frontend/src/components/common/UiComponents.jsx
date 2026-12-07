@@ -43,7 +43,7 @@ export function StatusBadge({ status, label }) {
   const normalized = String(status).toLowerCase();
   let variant = 'neutral';
   if (['active', 'true', 'success', 'approved', 'harvested', 'optimal', 'verified', 'completed', 'received', 'in_stock', 'available', 'settled', 'delivered', 'disbursed', 'paid', 'settled_to_farmer'].includes(normalized)) variant = 'success';
-  else if (['preparing', 'warning', 'fallow', 'moderate', 'pending', 'paused', 'ordered', 'low_stock', 'excess', 'requested', 'booked', 'rented_out', 'placed', 'confirmed', 'packed', 'dispatched', 'in_transit', 'under_review'].includes(normalized)) variant = 'warning';
+  else if (['preparing', 'warning', 'fallow', 'moderate', 'pending', 'paused', 'ordered', 'low_stock', 'excess', 'requested', 'booked', 'rented_out', 'placed', 'confirmed', 'packed', 'dispatched', 'in_transit', 'under_review', 'scheduled', 'picked_up', 'out_for_delivery', 'on_trip'].includes(normalized)) variant = 'warning';
   else if (['false', 'inactive', 'failed', 'deactivated', 'critical', 'deficient', 'rejected', 'cancelled', 'expired', 'out_of_stock', 'sold_out', 'maintenance', 'retired', 'disputed', 'out_of_service'].includes(normalized)) variant = 'danger';
   return <span className={`badge badge-${variant}`}>{text}</span>;
 }

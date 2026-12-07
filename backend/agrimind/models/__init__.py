@@ -25,6 +25,7 @@ from agrimind.models.marketplace import (
     MarketplacePayment,
 )
 from agrimind.models.schemes import GovernmentScheme, SchemeApplication
+from agrimind.models.logistics import LogisticsShipment, LogisticsVehicle, ShipmentCheckpoint
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -87,4 +88,7 @@ __all__ = [
     "CommunityPost",
     "CommunityReply",
     "CommunityReaction",
+    "LogisticsVehicle",
+    "LogisticsShipment",
+    "ShipmentCheckpoint",
 ]

@@ -18,6 +18,7 @@ import {
   Stethoscope,
   Store,
   Tractor,
+  Truck,
   UserCircle,
   Users,
   Wallet,
@@ -63,6 +64,7 @@ export default function AppLayout() {
     { to: '/schemes', label: 'Govt Schemes', icon: Landmark, show: hasPermission('schemes:read') },
     { to: '/consultations', label: 'Expert Advice', icon: Stethoscope, show: hasPermission('consultation:read') },
     { to: '/community', label: 'Community', icon: MessageSquare, show: hasPermission('community:read') },
+    { to: '/logistics', label: 'Logistics', icon: Truck, show: hasPermission('logistics:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
