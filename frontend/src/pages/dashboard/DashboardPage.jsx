@@ -106,6 +106,41 @@ export default function DashboardPage() {
             )}
           </div>
 
+          {summary.phase3_kpis && (
+            <section className="card">
+              <div className="card-header">
+                <h2>Farm Operations Snapshot</h2>
+                <div className="action-row">
+                  <Link to="/soil" className="text-link">Soil & Labs</Link>
+                  <Link to="/irrigation" className="text-link">Irrigation</Link>
+                  <Link to="/inventory" className="text-link">Inventory</Link>
+                </div>
+              </div>
+              <div className="stats-grid">
+                <StatCard
+                  title="Soil Tests"
+                  value={summary.phase3_kpis.soil_tests_total}
+                  subtitle="Recorded soil diagnostics"
+                />
+                <StatCard
+                  title="Water Logged"
+                  value={`${Number(summary.phase3_kpis.water_liters_logged).toLocaleString()} L`}
+                  subtitle={`${summary.phase3_kpis.active_irrigation_schedules} active schedules`}
+                />
+                <StatCard
+                  title="Inventory Value"
+                  value={`₹${Number(summary.phase3_kpis.inventory_total_value).toLocaleString()}`}
+                  subtitle={`${summary.phase3_kpis.inventory_alerts_count} stock/expiry alerts`}
+                />
+                <StatCard
+                  title="Open Purchase Orders"
+                  value={summary.phase3_kpis.open_purchase_orders}
+                  subtitle="Awaiting supplier delivery"
+                />
+              </div>
+            </section>
+          )}
+
           <div className="two-col-grid">
             <section className="card">
               <div className="card-header">

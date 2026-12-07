@@ -311,3 +311,48 @@ class PurchaseOrderService:
         )
         db.session.commit()
         return po.to_dict()
+
+
+class InventoryAnalyticsService:
+    """Computes inventory valuation, category breakdown, procurement spend, and stock alerts."""
+
+    @classmethod
+    def get_analytics(cls, user: User, farm_id: int | None = None) -> dict:
+        perms = set(user.permissions)
+        seeds = SeedInventoryRepository.list_accessible_query(user.id, perms, farm_id=farm_id).all()
+        ferts = FertilizerInventoryRepository.list_accessible_query(user.id, perms, farm_id=farm_id).all()
+        suppliers = SupplierRepository.list_accessible_query(user.id, perms, farm_id=farm_id).all()
+        orders = PurchaseOrderRepository.list_accessible_query(user.id, perms, farm_id=farm_id).all()
+
+        seed_val = round(sum(float(s.quantity_on_hand) * float(s.unit_cost) for s in seeds), 2)
+        fert_val = round(sum(float(f.quantity_on_hand) * float(f.unit_cost) for f in ferts), 2)
+
+        cat_breakdown: dict[str, dict] = {}
+        for f in ferts:
+            entry = cat_breakdown.setdefault(f.category, {"count": 0, "total_value": 0.0})
+            entry["count"] += 1
+            entry["total_value"] = round(entry["total_value"] + float(f.quantity_on_hand) * float(f.unit_cost), 2)
+
+        from agrimind.services.inventory_service import FertilizerInventoryService
+
+        alerts = FertilizerInventoryService.get_alerts(user, farm_id=farm_id)
+        low_count = sum(1 for item in seeds + ferts if item.stock_status in ("low_stock", "out_of_stock"))
+        expired_count = sum(1 for item in seeds + ferts if item.stock_status == "expired")
+
+        open_pos = sum(1 for po in orders if po.status in ("draft", "ordered"))
+        received_spend = round(sum(float(po.total_amount) for po in orders if po.status == "received"), 2)
+
+        return {
+            "seed_count": len(seeds),
+            "fertilizer_count": len(ferts),
+            "seed_valuation": seed_val,
+            "fertilizer_valuation": fert_val,
+            "total_inventory_value": round(seed_val + fert_val, 2),
+            "low_stock_count": low_count,
+            "expired_count": expired_count,
+            "supplier_count": len(suppliers),
+            "open_purchase_orders": open_pos,
+            "received_po_spend": received_spend,
+            "fertilizer_category_breakdown": cat_breakdown,
+            "alerts": alerts,
+        }
