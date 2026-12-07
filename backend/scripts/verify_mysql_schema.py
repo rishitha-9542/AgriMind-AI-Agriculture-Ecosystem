@@ -1,0 +1,108 @@
+"""Inspect configured database schema: tables, indexes, foreign keys, and seeded RBAC roles."""
+
+import json
+import os
+from pathlib import Path
+import sys
+
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, inspect, text
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+EXPECTED_CORE_TABLES = {
+    "roles",
+    "users",
+    "user_profiles",
+    "refresh_tokens",
+    "password_reset_tokens",
+    "audit_logs",
+    "farms",
+    "farm_plots",
+    "plot_histories",
+    "ml_models",
+    "crop_recommendations",
+    "disease_detections",
+    "soil_tests",
+    "soil_lab_reports",
+    "irrigation_schedules",
+    "water_consumption_logs",
+    "water_budgets",
+    "seed_inventory_items",
+    "seed_transactions",
+    "fertilizer_inventory_items",
+    "fertilizer_transactions",
+    "suppliers",
+    "purchase_orders",
+    "purchase_order_items",
+    "equipment_assets",
+    "equipment_maintenance_logs",
+    "equipment_bookings",
+    "equipment_settlements",
+    "marketplace_listings",
+    "marketplace_orders",
+    "marketplace_order_items",
+    "marketplace_payments",
+    "finance_transactions",
+    "farm_expense_budgets",
+    "government_schemes",
+    "scheme_applications",
+    "expert_consultations",
+    "consultation_messages",
+    "expert_availability_slots",
+    "community_posts",
+    "community_replies",
+    "community_reactions",
+    "logistics_vehicles",
+    "logistics_shipments",
+    "shipment_checkpoints",
+}
+
+
+def inspect_database(database_url: str) -> dict:
+    """Inspect schema objects, Alembic version, and core seeded roles."""
+    engine = create_engine(database_url)
+    try:
+        inspector = inspect(engine)
+        tables = set(inspector.get_table_names())
+        missing_tables = sorted(EXPECTED_CORE_TABLES - tables)
+
+        fk_count = sum(len(inspector.get_foreign_keys(t)) for t in tables)
+        index_count = sum(len(inspector.get_indexes(t)) for t in tables)
+
+        alembic_rev = None
+        roles_seeded = []
+        with engine.connect() as conn:
+            if "alembic_version" in tables:
+                row = conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1")).fetchone()
+                alembic_rev = row[0] if row else None
+            if "roles" in tables:
+                roles_seeded = [r[0] for r in conn.execute(text("SELECT name FROM roles ORDER BY name")).fetchall()]
+
+        return {
+            "dialect": engine.dialect.name,
+            "table_count": len(tables),
+            "missing_expected_tables": missing_tables,
+            "foreign_key_count": fk_count,
+            "index_count": index_count,
+            "alembic_version": alembic_rev,
+            "roles_seeded": roles_seeded,
+            "schema_complete": len(missing_tables) == 0,
+        }
+    finally:
+        engine.dispose()
+
+
+def main() -> int:
+    load_dotenv(BACKEND_DIR / ".env")
+    database_url = os.getenv("DATABASE_URL", "")
+    if not database_url:
+        print("ERROR: DATABASE_URL is not configured in backend/.env or environment.", file=sys.stderr)
+        return 1
+
+    report = inspect_database(database_url)
+    print(json.dumps(report, indent=2))
+    return 0 if report["schema_complete"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

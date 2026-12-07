@@ -25,6 +25,7 @@ from agrimind.api.profile import profile_bp
 from agrimind.api.schemes import schemes_bp
 from agrimind.api.soil import soil_bp
 from agrimind.common.errors import register_error_handlers
+from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
 from agrimind.config import CONFIG_MAP, validate_production_config
 from agrimind.extensions import cors, db, jwt, migrate
@@ -58,6 +59,8 @@ def create_app(config_name: str = "development") -> Flask:
 
     if config_name == "production":
         validate_production_config(app.config)
+
+    configure_logging(app)
 
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
     Path(app.config["EXPORT_FOLDER"]).mkdir(parents=True, exist_ok=True)
