@@ -1,9 +1,11 @@
 """Repository layer for Equipment Rental Catalog and Maintenance."""
 
+from datetime import date
+
 from sqlalchemy import or_
 
 from agrimind.extensions import db
-from agrimind.models.equipment import EquipmentAsset, EquipmentMaintenanceLog
+from agrimind.models.equipment import EquipmentAsset, EquipmentBooking, EquipmentMaintenanceLog
 
 
 class EquipmentRepository:
@@ -52,3 +54,45 @@ class EquipmentRepository:
         return EquipmentMaintenanceLog.query.filter_by(equipment_id=equipment_id).order_by(
             EquipmentMaintenanceLog.service_date.desc(), EquipmentMaintenanceLog.id.desc()
         )
+
+
+class EquipmentBookingRepository:
+    @staticmethod
+    def get_by_id(booking_id: int) -> EquipmentBooking | None:
+        return db.session.get(EquipmentBooking, booking_id)
+
+    @staticmethod
+    def find_overlapping_bookings(equipment_id: int, start_date: date, end_date: date, exclude_booking_id: int | None = None):
+        query = EquipmentBooking.query.filter(
+            EquipmentBooking.equipment_id == equipment_id,
+            EquipmentBooking.status.in_(("approved", "active")),
+            EquipmentBooking.start_date <= end_date,
+            EquipmentBooking.end_date >= start_date,
+        )
+        if exclude_booking_id is not None:
+            query = query.filter(EquipmentBooking.id != exclude_booking_id)
+        return query.order_by(EquipmentBooking.start_date.asc()).all()
+
+    @staticmethod
+    def list_user_bookings_query(
+        user_id: int,
+        is_admin: bool = False,
+        role_view: str | None = None,
+        status: str | None = None,
+        equipment_id: int | None = None,
+    ):
+        query = EquipmentBooking.query
+        if is_admin and role_view == "all":
+            pass
+        elif role_view == "owner":
+            query = query.filter(EquipmentBooking.owner_id == user_id)
+        elif role_view == "renter":
+            query = query.filter(EquipmentBooking.renter_id == user_id)
+        elif not is_admin:
+            query = query.filter(or_(EquipmentBooking.renter_id == user_id, EquipmentBooking.owner_id == user_id))
+
+        if status:
+            query = query.filter(EquipmentBooking.status == status.strip())
+        if equipment_id is not None:
+            query = query.filter(EquipmentBooking.equipment_id == equipment_id)
+        return query.order_by(EquipmentBooking.start_date.desc(), EquipmentBooking.id.desc())
