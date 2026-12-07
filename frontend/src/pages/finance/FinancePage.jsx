@@ -45,6 +45,25 @@ export default function FinancePage() {
   const [showTxForm, setShowTxForm] = useState(false);
   const [budgetForm, setBudgetForm] = useState(INITIAL_BUDGET);
 
+  const [loansData, setLoansData] = useState({ items: [], pagination: null });
+  const [loanForm, setLoanForm] = useState({
+    farm_id: '',
+    lender_name: '',
+    loan_type: 'crop_kcc',
+    principal_amount: '50000',
+    interest_rate_pct: '7',
+    tenure_months: '12',
+    disbursement_date: new Date().toISOString().slice(0, 10),
+  });
+  const [beForm, setBeForm] = useState({
+    farm_id: '',
+    crop_name: '',
+    expected_yield_units: '1000',
+    expected_price_per_unit: '45',
+    additional_projected_cost: '0',
+  });
+  const [beResult, setBeResult] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -67,11 +86,28 @@ export default function FinancePage() {
         const fId = String(farmItems[0].id);
         setTxForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
         setBudgetForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
+        setLoanForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
+        setBeForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
       }
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load farm finance data.'));
     }
   }, []);
+
+  const loadLoans = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/finance/loans', { params: { page: 1, per_page: 20 } });
+      setLoansData(res.data.data);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load farm credit loans.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authLoading && activeTab === 'loans') {
+      loadLoans();
+    }
+  }, [authLoading, activeTab, loadLoans]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -152,6 +188,59 @@ export default function FinancePage() {
     }
   };
 
+  const handleCreateLoan = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiClient.post('/finance/loans', {
+        ...loanForm,
+        farm_id: Number(loanForm.farm_id),
+        principal_amount: Number(loanForm.principal_amount),
+        interest_rate_pct: Number(loanForm.interest_rate_pct),
+        tenure_months: Number(loanForm.tenure_months),
+      });
+      setLoanForm((prev) => ({ ...prev, lender_name: '' }));
+      setSuccess('Farm loan account added cleanly.');
+      await loadLoans();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to record farm loan.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRecordRepayment = async (loan) => {
+    try {
+      await apiClient.post(`/finance/loans/${loan.id}/repayments`, {
+        payment_date: new Date().toISOString().slice(0, 10),
+        amount_paid: loan.monthly_emi,
+      });
+      setSuccess(`Recorded EMI payment for ${loan.loan_code}.`);
+      await loadLoans();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to record loan EMI payment.'));
+    }
+  };
+
+  const handleRunBreakeven = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const res = await apiClient.post('/finance/breakeven', {
+        farm_id: beForm.farm_id ? Number(beForm.farm_id) : null,
+        crop_name: beForm.crop_name || null,
+        expected_yield_units: Number(beForm.expected_yield_units),
+        expected_price_per_unit: Number(beForm.expected_price_per_unit),
+        additional_projected_cost: Number(beForm.additional_projected_cost || 0),
+      });
+      setBeResult(res.data.data);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Break-even calculation failed.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (authLoading || loading) {
     return <LoadingState message="Loading farm finance & profitability dashboard..." />;
   }
@@ -193,6 +282,13 @@ export default function FinancePage() {
             onClick={() => setActiveTab('budgets')}
           >
             Budgets
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'loans' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('loans')}
+          >
+            Loans &amp; Break-Even
           </button>
         </div>
       </header>
@@ -388,6 +484,115 @@ export default function FinancePage() {
                   <StatusBadge status={b.is_over_budget ? 'critical' : 'optimal'} label={b.is_over_budget ? 'Over Budget' : 'On Track'} />
                 </div>
               ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'loans' && (
+        <div className="page-stack">
+          <section className="card">
+            <h2>Seasonal Break-Even Yield &amp; Price Simulator</h2>
+            <form className="form-grid-3" onSubmit={handleRunBreakeven}>
+              <label className="field">
+                <span>Crop Name (Optional)</span>
+                <input type="text" value={beForm.crop_name} onChange={(e) => setBeForm({ ...beForm, crop_name: e.target.value })} placeholder="e.g. Wheat" />
+              </label>
+              <label className="field">
+                <span>Expected Yield (Units)</span>
+                <input type="number" required value={beForm.expected_yield_units} onChange={(e) => setBeForm({ ...beForm, expected_yield_units: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>Expected Price / Unit (₹)</span>
+                <input type="number" required value={beForm.expected_price_per_unit} onChange={(e) => setBeForm({ ...beForm, expected_price_per_unit: e.target.value })} />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn-primary" disabled={submitting}>Run Break-Even Model</button>
+              </div>
+            </form>
+            {beResult && (
+              <div className="stats-grid" style={{ marginTop: '1rem' }}>
+                <StatCard title="Total Seasonal Cost" value={`₹${beResult.total_cost}`} />
+                <StatCard title="Break-Even Price" value={`₹${beResult.breakeven_price_per_unit}/unit`} />
+                <StatCard title="Break-Even Yield" value={`${beResult.breakeven_yield_units} units`} />
+                <StatCard title="Projected Net Profit" value={`₹${beResult.projected_net_profit}`} />
+              </div>
+            )}
+          </section>
+
+          {canManage && (
+            <section className="card">
+              <h2>Add Agricultural Credit / KCC Loan</h2>
+              <form className="form-grid-3" onSubmit={handleCreateLoan}>
+                <label className="field">
+                  <span>Farm</span>
+                  <select value={loanForm.farm_id} onChange={(e) => setLoanForm({ ...loanForm, farm_id: e.target.value })} required>
+                    {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Lender Bank / Society</span>
+                  <input type="text" required value={loanForm.lender_name} onChange={(e) => setLoanForm({ ...loanForm, lender_name: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span>Principal (₹)</span>
+                  <input type="number" required value={loanForm.principal_amount} onChange={(e) => setLoanForm({ ...loanForm, principal_amount: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span>Annual Interest (%)</span>
+                  <input type="number" step="0.1" value={loanForm.interest_rate_pct} onChange={(e) => setLoanForm({ ...loanForm, interest_rate_pct: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span>Tenure (Months)</span>
+                  <input type="number" value={loanForm.tenure_months} onChange={(e) => setLoanForm({ ...loanForm, tenure_months: e.target.value })} />
+                </label>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn-primary" disabled={submitting}>Save Loan</button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          <section className="card">
+            <h2>Active Credit &amp; EMI Accounts</h2>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Code / Lender</th>
+                    <th>Principal</th>
+                    <th>EMI</th>
+                    <th>Outstanding</th>
+                    <th>Status</th>
+                    {canManage && <th>Payment</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(loansData.items || []).map((ln) => (
+                    <tr key={ln.id}>
+                      <td><strong>{ln.loan_code}</strong><div className="muted-sm">{ln.lender_name}</div></td>
+                      <td>₹{ln.principal_amount} ({ln.interest_rate_pct}%)</td>
+                      <td>₹{ln.monthly_emi}</td>
+                      <td>₹{ln.outstanding_principal}</td>
+                      <td><StatusBadge status={ln.status} /></td>
+                      {canManage && (
+                        <td>
+                          {ln.status === 'active' && (
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleRecordRepayment(ln)}>
+                              Pay EMI
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                  {(loansData.items || []).length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="muted">No farm credit loans registered.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </section>
         </div>

@@ -97,6 +97,9 @@ describe('Phase 4 Farm Finance & Profitability Page', () => {
           },
         });
       }
+      if (url === '/finance/loans') {
+        return Promise.resolve({ data: { data: { items: [], pagination: { page: 1, pages: 1, total: 0 } } } });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -124,5 +127,19 @@ describe('Phase 4 Farm Finance & Profitability Page', () => {
     await waitFor(() => {
       expect(screen.getByText('Over Budget')).toBeInTheDocument();
     });
+
+    apiClient.post.mockResolvedValue({
+      data: {
+        data: {
+          total_cost: 20000,
+          breakeven_price_per_unit: 20,
+          breakeven_yield_units: 444.4,
+          projected_net_profit: 25000,
+        },
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Loans & Break-Even/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Run Break-Even Model/i }));
+    expect(await screen.findByText('₹20/unit')).toBeInTheDocument();
   });
 });
