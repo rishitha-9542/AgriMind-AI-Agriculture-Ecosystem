@@ -144,3 +144,20 @@
   - `frontend_src`: `9,910`
   - `total_production_loc`: `24,643` (`+8,668` genuine production LOC over Phase 3 baseline `15,975`; kept free of filler/duplication)
 - **MySQL 8.0 Status:** `backend/.env` / `DATABASE_URL` credentials are not configured locally (blocker for live MySQL execution; never fabricated). Schema definitions and migrations `0001`–`0022` are structured for MySQL 8.0 (`InnoDB`, `utf8mb4_unicode_ci`).
+
+## Phase 5 — Production Security, E2E Workflows, Deployment Readiness & MySQL Status (In Progress — Awaiting MySQL Credentials)
+- **PR #26 (`feature/phase5-production-security`, merged):**
+  - Thread-safe `SlidingWindowRateLimiter` (`agrimind/common/rate_limiter.py`) enforcing `429 TOO_MANY_REQUESTS` + `Retry-After` / `X-RateLimit-*` headers (`20/min` auth-sensitive endpoints, `180/min` general API).
+  - HTTP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`, `Cache-Control: no-store` on `/api/v1/auth/*`, `X-Request-ID`, HSTS when `HTTPS_ENABLED=true`) and `ProductionConfig` secret/URI startup validation (`agrimind/config.py`).
+  - Image upload size (`MAX_IMAGE_UPLOAD_MB`) & empty-file guards added in `agrimind/common/security.py`, plus `test_phase5_security.py`.
+- **PR #27 (`feature/phase5-workflow-e2e-tests`, merged):**
+  - Full 13-domain end-to-end workflow test (`backend/tests/integration/test_phase5_workflows.py`) chaining Farmer registration/profile/farm/plot setup, live local ML crop & disease inference, Soil/Lab verification, Irrigation/Crop Water Engine, Inventory/POs, Equipment rentals, Marketplace orders/payouts, Finance ROI, Government Schemes, Consultations, Community verified answers, Logistics tracking, and Analytics/Dashboard reconciliation.
+- **PR #28 (`feature/phase5-deployment-readiness`):**
+  - Structured JSON logging (`agrimind/common/logging_config.py`), `/api/v1/health`, `/api/v1/health/live`, and `/api/v1/health/ready` probes (`agrimind/api/health.py`), Waitress WSGI entrypoint (`backend/wsgi.py`), Dockerfiles (`backend/Dockerfile`, `frontend/Dockerfile`), NGINX reverse proxy (`frontend/nginx.conf`), `docker-compose.yml`, MySQL backup/verification utilities (`backend/scripts/backup_mysql.py`, `backend/scripts/verify_mysql_schema.py`), `docs/deployment.md`, and `test_phase5_deployment.py`.
+- **Verification Summary (Pre-Merge Full Suite on Phase 5):**
+  - `ruff check . ..\ml`: `All checks passed!`
+  - `pytest -v`: `79 passed` (`0 failed`, `0 skipped`)
+  - Frontend `vitest run`: `26 passed` (`14` test files), `vite build` succeeded (`1694` modules).
+  - `measure_repo_metrics.py`: `24,871` total production LOC (`12,084` backend app `.py`, `4,044` DB models & migrations `.py`, `878` ML `.py`, `9,910` frontend `.js`/`.jsx`/`.css`).
+- **MySQL 8.0 Remaining Requirement (Highest Priority):**
+  - Windows service `MySQL80` is running on `127.0.0.1:3306` with `mysql.exe` and `mysqldump.exe` present, but `backend/.env` and `DATABASE_URL` credentials are not configured locally. Live MySQL backup, `flask db upgrade` (`0001`–`20261207_0022`), live schema/role verification, and MySQL CRUD integration tests remain pending until credentials are supplied.
