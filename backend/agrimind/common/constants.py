@@ -139,6 +139,8 @@ EQUIPMENT_CONDITIONS = ("excellent", "good", "fair", "maintenance_required", "ou
 EQUIPMENT_STATUSES = ("available", "booked", "rented_out", "maintenance", "retired")
 BOOKING_STATUSES = ("requested", "approved", "active", "returned", "completed", "cancelled", "rejected")
 BOOKING_RATE_TYPES = ("hourly", "daily")
+PAYMENT_METHODS = ("upi", "bank_transfer", "cash", "card", "wallet")
+SETTLEMENT_STATUSES = ("pending", "deposit_held", "settled", "refunded", "disputed")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

@@ -5,7 +5,12 @@ from datetime import date
 from sqlalchemy import or_
 
 from agrimind.extensions import db
-from agrimind.models.equipment import EquipmentAsset, EquipmentBooking, EquipmentMaintenanceLog
+from agrimind.models.equipment import (
+    EquipmentAsset,
+    EquipmentBooking,
+    EquipmentMaintenanceLog,
+    EquipmentRentalSettlement,
+)
 
 
 class EquipmentRepository:
@@ -96,3 +101,14 @@ class EquipmentBookingRepository:
         if equipment_id is not None:
             query = query.filter(EquipmentBooking.equipment_id == equipment_id)
         return query.order_by(EquipmentBooking.start_date.desc(), EquipmentBooking.id.desc())
+
+
+class EquipmentSettlementRepository:
+    @staticmethod
+    def list_user_settlements_query(user_id: int, is_admin: bool = False):
+        query = EquipmentRentalSettlement.query
+        if not is_admin:
+            query = query.filter(
+                or_(EquipmentRentalSettlement.renter_id == user_id, EquipmentRentalSettlement.owner_id == user_id)
+            )
+        return query.order_by(EquipmentRentalSettlement.return_date.desc(), EquipmentRentalSettlement.id.desc())

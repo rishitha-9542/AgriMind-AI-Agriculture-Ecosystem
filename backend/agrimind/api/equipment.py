@@ -12,6 +12,7 @@ from agrimind.schemas.equipment_schemas import (
     EquipmentBookingCreateSchema,
     EquipmentCreateSchema,
     EquipmentMaintenanceSchema,
+    EquipmentReturnSchema,
     EquipmentUpdateSchema,
 )
 from agrimind.services.equipment_booking_service import EquipmentBookingService
@@ -23,6 +24,7 @@ asset_update_schema = EquipmentUpdateSchema()
 maintenance_schema = EquipmentMaintenanceSchema()
 booking_create_schema = EquipmentBookingCreateSchema()
 booking_action_schema = EquipmentBookingActionSchema()
+return_schema = EquipmentReturnSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -201,4 +203,22 @@ def cancel_booking(booking_id: int):
     user = get_current_user()
     payload = booking_action_schema.load(request.get_json(silent=True) or {})
     data = EquipmentBookingService.cancel_booking(user, booking_id, reason=payload.get("reason"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.post("/bookings/<int:booking_id>/return")
+@permissions_required("equipment:read")
+def return_and_settle_booking(booking_id: int):
+    user = get_current_user()
+    payload = return_schema.load(request.get_json(silent=True) or {})
+    data = EquipmentBookingService.return_and_settle(user, booking_id, payload)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@equipment_bp.get("/settlements")
+@permissions_required("equipment:read")
+def list_settlements():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = EquipmentBookingService.list_settlements(user, page, per_page)
     return jsonify({"status": "ok", "data": data}), 200

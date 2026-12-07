@@ -6,9 +6,14 @@ from datetime import date
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
-from agrimind.models.equipment import EquipmentBooking
+from agrimind.models.base import utcnow
+from agrimind.models.equipment import EquipmentBooking, EquipmentRentalSettlement
 from agrimind.models.user import User
-from agrimind.repositories.equipment_repository import EquipmentBookingRepository, EquipmentRepository
+from agrimind.repositories.equipment_repository import (
+    EquipmentBookingRepository,
+    EquipmentRepository,
+    EquipmentSettlementRepository,
+)
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
 from agrimind.services.audit_service import AuditService
 
@@ -252,3 +257,84 @@ class EquipmentBookingService:
         )
         db.session.commit()
         return booking.to_dict()
+
+    @classmethod
+    def return_and_settle(cls, user: User, booking_id: int, data: dict) -> dict:
+        booking = cls._get_authorized_booking(user, booking_id, require_owner=True)
+        if booking.status != "active":
+            raise ApiError("Only active bookings can be returned and settled.", status_code=400, code="INVALID_BOOKING_STATE")
+
+        return_date = data.get("return_date") or utcnow().date()
+        end_meter = data.get("end_meter_reading")
+        start_meter = float(booking.start_meter_reading) if booking.start_meter_reading is not None else float(booking.equipment.hour_meter_reading)
+        actual_hours = 0.0
+        if end_meter is not None:
+            if end_meter < start_meter:
+                raise ApiError("end_meter_reading cannot be less than start_meter_reading.", status_code=422, code="VALIDATION_ERROR")
+            actual_hours = round(end_meter - start_meter, 1)
+            booking.equipment.hour_meter_reading = end_meter
+
+        extra_days = max(0, (return_date - booking.end_date).days)
+        overtime_charge = round(extra_days * float(booking.equipment.daily_rate), 2)
+        base_charge = float(booking.estimated_rental_amount)
+        damage_fee = round(float(data.get("damage_fee", 0.0)), 2)
+
+        deposit_collected = (
+            round(float(data["deposit_collected"]), 2)
+            if data.get("deposit_collected") is not None
+            else float(booking.security_deposit_required)
+        )
+        gross_total = round(base_charge + overtime_charge + damage_fee, 2)
+        deposit_refunded = round(max(0.0, deposit_collected - damage_fee), 2)
+        net_payable = round(max(0.0, gross_total - deposit_collected), 2)
+        amount_paid = round(float(data["amount_paid"]), 2) if data.get("amount_paid") is not None else net_payable
+        settlement_status = "settled" if amount_paid >= net_payable else "pending"
+
+        ret_cond = data.get("return_condition", "good")
+        booking.equipment.condition = ret_cond
+        booking.equipment.availability_status = (
+            "maintenance" if ret_cond in ("maintenance_required", "out_of_service") else "available"
+        )
+        booking.status = "completed"
+
+        settlement = EquipmentRentalSettlement(
+            booking_id=booking.id,
+            equipment_id=booking.equipment_id,
+            renter_id=booking.renter_id,
+            owner_id=booking.owner_id,
+            inspected_by_id=user.id,
+            invoice_number=f"RNT-{uuid.uuid4().hex[:6].upper()}",
+            return_date=return_date,
+            end_meter_reading=end_meter,
+            actual_hours_used=actual_hours,
+            base_rental_charge=base_charge,
+            overtime_charge=overtime_charge,
+            damage_fee=damage_fee,
+            deposit_collected=deposit_collected,
+            deposit_refunded=deposit_refunded,
+            net_payable_amount=net_payable,
+            amount_paid=amount_paid,
+            payment_method=data.get("payment_method", "upi"),
+            payment_reference=data.get("payment_reference"),
+            settlement_status=settlement_status,
+            return_condition=ret_cond,
+            inspection_notes=data.get("inspection_notes"),
+        )
+        db.session.add(settlement)
+        db.session.flush()
+
+        AuditService.log(
+            action="equipment_booking.return_settle",
+            entity_type="equipment_settlement",
+            entity_id=settlement.id,
+            actor=user,
+            details={"invoice_number": settlement.invoice_number, "net_payable_amount": net_payable},
+        )
+        db.session.commit()
+        return {"booking": booking.to_dict(), "settlement": settlement.to_dict()}
+
+    @classmethod
+    def list_settlements(cls, user: User, page: int, per_page: int) -> dict:
+        is_admin = "farms:manage_all" in set(user.permissions) or user.role == "admin"
+        query = EquipmentSettlementRepository.list_user_settlements_query(user.id, is_admin=is_admin)
+        return paginate_query(query, lambda s: s.to_dict(), page, per_page)

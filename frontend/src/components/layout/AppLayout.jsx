@@ -16,6 +16,7 @@ import {
   Tractor,
   UserCircle,
   Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -51,6 +52,7 @@ export default function AppLayout() {
     { to: '/soil', label: 'Soil & Labs', icon: FlaskConical, show: hasPermission('soil:read') },
     { to: '/irrigation', label: 'Irrigation & Water', icon: Droplets, show: hasPermission('irrigation:read') },
     { to: '/inventory', label: 'Inputs & Inventory', icon: Package, show: hasPermission('inventory:read') },
+    { to: '/equipment', label: 'Equipment Rental', icon: Wrench, show: hasPermission('equipment:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
