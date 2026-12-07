@@ -72,3 +72,85 @@ class MarketplaceListing(TimestampMixin, db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class MarketplaceOrder(TimestampMixin, db.Model):
+    """Buyer-seller produce order with fulfillment status lifecycle."""
+
+    __tablename__ = "marketplace_orders"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    buyer_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    seller_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    order_number = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    order_date = db.Column(db.Date, nullable=False, index=True)
+    status = db.Column(db.String(30), nullable=False, default="placed", index=True)
+
+    subtotal_amount = db.Column(db.Numeric(14, 2), nullable=False)
+    delivery_fee = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    total_amount = db.Column(db.Numeric(14, 2), nullable=False)
+
+    delivery_address = db.Column(db.Text, nullable=True)
+    buyer_notes = db.Column(db.Text, nullable=True)
+    confirmed_at = db.Column(db.DateTime, nullable=True)
+    delivered_at = db.Column(db.DateTime, nullable=True)
+
+    buyer = db.relationship("User", foreign_keys=[buyer_id])
+    seller = db.relationship("User", foreign_keys=[seller_id])
+    items = db.relationship("MarketplaceOrderItem", back_populates="order", cascade="all, delete-orphan")
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "buyer_id": self.buyer_id,
+            "buyer_name": self.buyer.full_name if self.buyer else None,
+            "seller_id": self.seller_id,
+            "seller_name": self.seller.full_name if self.seller else None,
+            "order_number": self.order_number,
+            "order_date": self.order_date.isoformat() if self.order_date else None,
+            "status": self.status,
+            "subtotal_amount": float(self.subtotal_amount),
+            "delivery_fee": float(self.delivery_fee),
+            "total_amount": float(self.total_amount),
+            "delivery_address": self.delivery_address,
+            "buyer_notes": self.buyer_notes,
+            "confirmed_at": self.confirmed_at.isoformat() if self.confirmed_at else None,
+            "delivered_at": self.delivered_at.isoformat() if self.delivered_at else None,
+            "items": [line.to_dict() for line in self.items],
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class MarketplaceOrderItem(TimestampMixin, db.Model):
+    """Line item inside a MarketplaceOrder linked to its source listing."""
+
+    __tablename__ = "marketplace_order_items"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    order_id = db.Column(BIGINT_PK, db.ForeignKey("marketplace_orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    listing_id = db.Column(
+        BIGINT_PK, db.ForeignKey("marketplace_listings.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    crop_name = db.Column(db.String(80), nullable=False)
+    title = db.Column(db.String(150), nullable=False)
+    quantity = db.Column(db.Numeric(12, 2), nullable=False)
+    unit = db.Column(db.String(20), nullable=False, default="kg")
+    unit_price = db.Column(db.Numeric(10, 2), nullable=False)
+    line_total = db.Column(db.Numeric(14, 2), nullable=False)
+
+    order = db.relationship("MarketplaceOrder", back_populates="items")
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "order_id": self.order_id,
+            "listing_id": self.listing_id,
+            "crop_name": self.crop_name,
+            "title": self.title,
+            "quantity": float(self.quantity),
+            "unit": self.unit,
+            "unit_price": float(self.unit_price),
+            "line_total": float(self.line_total),
+        }

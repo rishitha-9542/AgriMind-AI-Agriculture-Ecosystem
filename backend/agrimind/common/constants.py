@@ -163,6 +163,7 @@ MARKETPLACE_CATEGORIES = (
 )
 QUALITY_GRADES = ("Grade A", "Grade B", "Export Grade", "Fair Average Quality")
 LISTING_STATUSES = ("active", "paused", "sold_out", "expired", "archived")
+MARKETPLACE_ORDER_STATUSES = ("placed", "confirmed", "packed", "dispatched", "delivered", "cancelled")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
