@@ -47,13 +47,25 @@ def hash_reset_token(raw_token: str) -> str:
 
 
 def _validate_and_save_image(file_storage: FileStorage, subdir: str) -> tuple[str, Path]:
-    """Validate uploaded image magic bytes and save under UPLOAD_FOLDER/<subdir>/."""
+    """Validate non-empty size limit and magic bytes, storing under UPLOAD_FOLDER/<subdir>/."""
     if not file_storage or not file_storage.filename:
         raise ApiError("No image file provided.", status_code=400, code="IMAGE_REQUIRED")
 
-    header = file_storage.stream.read(16)
+    max_mb = int(current_app.config.get("MAX_IMAGE_UPLOAD_MB", 5))
+    max_bytes = max_mb * 1024 * 1024
+    raw_bytes = file_storage.stream.read(max_bytes + 1)
     file_storage.stream.seek(0)
 
+    if not raw_bytes:
+        raise ApiError("Uploaded image file is empty.", status_code=400, code="EMPTY_IMAGE")
+    if len(raw_bytes) > max_bytes:
+        raise ApiError(
+            f"Image file exceeds maximum allowed size of {max_mb} MB.",
+            status_code=400,
+            code="IMAGE_TOO_LARGE",
+        )
+
+    header = raw_bytes[:16]
     ext = None
     for sig, candidate_ext in ALLOWED_IMAGE_SIGNATURES.items():
         if header.startswith(sig):
@@ -74,7 +86,7 @@ def _validate_and_save_image(file_storage: FileStorage, subdir: str) -> tuple[st
 
     filename = f"{uuid.uuid4().hex}.{ext}"
     dest_path = target_dir / filename
-    file_storage.save(dest_path)
+    dest_path.write_bytes(raw_bytes)
     return filename, dest_path
 
 

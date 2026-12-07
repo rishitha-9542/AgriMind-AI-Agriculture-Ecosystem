@@ -1,7 +1,8 @@
 """Flask application factory for AgriMind."""
 
 from pathlib import Path
-from flask import Flask, jsonify
+import uuid
+from flask import Flask, g, jsonify, request
 
 from agrimind import models  # noqa: F401
 from agrimind.api.admin import admin_bp
@@ -24,7 +25,8 @@ from agrimind.api.profile import profile_bp
 from agrimind.api.schemes import schemes_bp
 from agrimind.api.soil import soil_bp
 from agrimind.common.errors import register_error_handlers
-from agrimind.config import CONFIG_MAP
+from agrimind.common.rate_limiter import rate_limiter
+from agrimind.config import CONFIG_MAP, validate_production_config
 from agrimind.extensions import cors, db, jwt, migrate
 
 
@@ -54,8 +56,8 @@ def create_app(config_name: str = "development") -> Flask:
     config_cls = CONFIG_MAP.get(config_name, CONFIG_MAP["development"])
     app.config.from_object(config_cls)
 
-    if config_name == "production" and not app.config.get("SQLALCHEMY_DATABASE_URI"):
-        raise RuntimeError("DATABASE_URL must be configured in production.")
+    if config_name == "production":
+        validate_production_config(app.config)
 
     Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
     Path(app.config["EXPORT_FOLDER"]).mkdir(parents=True, exist_ok=True)
@@ -64,6 +66,31 @@ def create_app(config_name: str = "development") -> Flask:
     migrate.init_app(app, db)
     jwt.init_app(app)
     cors.init_app(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}}, supports_credentials=True)
+    rate_limiter.init_app(app)
+
+    @app.before_request
+    def _attach_request_id():
+        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
+        g.request_id = req_id
+
+    @app.after_request
+    def _apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'",
+        )
+        if request.path.startswith("/api/v1/auth/"):
+            response.headers["Cache-Control"] = "no-store"
+        if app.config.get("HTTPS_ENABLED"):
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        req_id = getattr(g, "request_id", None)
+        if req_id:
+            response.headers.setdefault("X-Request-ID", req_id)
+        return response
 
     _register_jwt_handlers()
     register_error_handlers(app)
