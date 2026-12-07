@@ -27,6 +27,7 @@ import SchemesPage from './pages/schemes/SchemesPage';
 import ConsultationsPage from './pages/consultations/ConsultationsPage';
 import CommunityPage from './pages/community/CommunityPage';
 import LogisticsPage from './pages/logistics/LogisticsPage';
+import AnalyticsPage from './pages/analytics/AnalyticsPage';
 
 export default function App() {
   return (
@@ -79,6 +80,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="logistics:read" />}>
                 <Route path="/logistics" element={<LogisticsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="analytics:read" />}>
+                <Route path="/analytics" element={<AnalyticsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>

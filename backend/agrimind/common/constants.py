@@ -44,6 +44,7 @@ ROLE_DEFINITIONS = {
             "community:moderate",
             "logistics:read",
             "logistics:manage",
+            "analytics:read",
         ],
     },
     "farmer": {
@@ -79,6 +80,7 @@ ROLE_DEFINITIONS = {
             "community:post",
             "logistics:read",
             "logistics:manage",
+            "analytics:read",
         ],
     },
     "agronomist": {
@@ -107,6 +109,7 @@ ROLE_DEFINITIONS = {
             "community:read",
             "community:post",
             "logistics:read",
+            "analytics:read",
         ],
     },
     "field_officer": {
@@ -142,6 +145,7 @@ ROLE_DEFINITIONS = {
             "community:post",
             "logistics:read",
             "logistics:manage",
+            "analytics:read",
         ],
     },
 }

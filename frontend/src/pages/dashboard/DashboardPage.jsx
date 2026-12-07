@@ -188,6 +188,33 @@ export default function DashboardPage() {
             </section>
           </div>
 
+          {summary.phase4_kpis && (
+            <section className="card" style={{ marginBottom: '1.25rem' }}>
+              <div className="card-header">
+                <h2>Phase 4 Ecosystem &amp; Commerce Summary</h2>
+                <Link to="/analytics" className="text-link">
+                  Open full analytics
+                </Link>
+              </div>
+              <div className="stats-grid" style={{ marginBottom: '0.75rem' }}>
+                <StatCard title="Finance Net Profit" value={`INR ${summary.phase4_kpis.finance_net_profit}`} subtitle="Crop & farm ledger" />
+                <StatCard title="Marketplace Sales" value={`INR ${summary.phase4_kpis.marketplace_gross_sales}`} subtitle={`${summary.phase4_kpis.marketplace_orders} orders`} />
+                <StatCard title="Rentals & Subsidies" value={`INR ${summary.phase4_kpis.equipment_rental_revenue}`} subtitle={`Subsidies: INR ${summary.phase4_kpis.subsidies_disbursed}`} />
+                <StatCard title="Logistics & Advisory" value={`${summary.phase4_kpis.on_time_delivery_pct}% On-Time`} subtitle={`${summary.phase4_kpis.shipments_total} shipments • ${summary.phase4_kpis.consultations_resolved} resolved`} />
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <Link to="/equipment" className="btn btn-secondary btn-sm">Equipment</Link>
+                <Link to="/marketplace" className="btn btn-secondary btn-sm">Marketplace</Link>
+                <Link to="/finance" className="btn btn-secondary btn-sm">Finance</Link>
+                <Link to="/schemes" className="btn btn-secondary btn-sm">Schemes</Link>
+                <Link to="/consultations" className="btn btn-secondary btn-sm">Consultations</Link>
+                <Link to="/community" className="btn btn-secondary btn-sm">Community</Link>
+                <Link to="/logistics" className="btn btn-secondary btn-sm">Logistics</Link>
+                <Link to="/analytics" className="btn btn-primary btn-sm">Analytics</Link>
+              </div>
+            </section>
+          )}
+
           <section className="card">
             <div className="card-header">
               <h2>

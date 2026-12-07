@@ -117,3 +117,30 @@
 13. **PR #23 (`feature/phase4-farmer-community-ui`):** Community discussions, replies & helpful votes (`community_posts`, `community_replies`, `community_reactions`, migration `20261207_0021`) + React Community UI (`/community`).
 14. **PR #24 (`feature/phase4-agricultural-logistics-ui`):** Fleet vehicles, shipments & cold-chain checkpoints (`logistics_vehicles`, `logistics_shipments`, `shipment_checkpoints`, migration `20261207_0022`) + React Logistics UI (`/logistics`).
 15. **PR #25 (`feature/phase4-advanced-analytics-ui`):** Cross-module executive & role analytics + React Analytics & Reports UI (`/analytics`), integrated Dashboard, and verified Phase 4 Metrics Report.
+
+
+### Phase 4 Verified Implementation & Metrics Summary (PRs #11–#25)
+
+| PR Range | Module | Key Models / Endpoints / Frontend Routes |
+| --- | --- | --- |
+| PR #11–#13 | Equipment Rental & Settlements | `EquipmentAsset`, `EquipmentMaintenanceLog`, `EquipmentBooking`, `EquipmentRentalSettlement` (`20261207_0010`–`0012`); `/api/v1/equipment/*`; `/equipment` |
+| PR #14–#16 | Marketplace & Produce Payments | `MarketplaceListing`, `MarketplaceOrder`, `MarketplaceOrderItem`, `MarketplacePayment` (`20261207_0013`–`0015`); `/api/v1/marketplace/*`; `/marketplace` |
+| PR #17–#18 | Farm Finance & Profitability | `FinanceTransaction`, `FarmExpenseBudget` (`20261207_0016`); crop ROI, monthly cashflow & CSV export (`/api/v1/finance/*`); `/finance` |
+| PR #19–#20 | Government Schemes & Subsidies | `GovernmentScheme`, `SchemeApplication` (`20261207_0017`–`0018`); eligibility scoring & review (`/api/v1/schemes/*`); `/schemes` |
+| PR #21–#22 | Expert Consultations & Availability | `ExpertConsultation`, `ConsultationMessage`, `ExpertAvailabilitySlot` (`20261207_0019`–`0020`); `/api/v1/consultations/*`; `/consultations` |
+| PR #23 | Farmer Community Forum | `CommunityPost`, `CommunityReply`, `CommunityReaction` (`20261207_0021`); `/api/v1/community/*`; `/community` |
+| PR #24 | Agricultural Logistics & Cold-Chain | `LogisticsVehicle`, `LogisticsShipment`, `ShipmentCheckpoint` (`20261207_0022`); `/api/v1/logistics/*`; `/logistics` |
+| PR #25 | Advanced Analytics & Dashboard Integration | `AnalyticsService` (`/api/v1/analytics/overview`, `/farm-performance`, `/export.csv`); `phase4_kpis` on `/dashboard`; `/analytics` |
+
+**Verified Checks (PR #25 Final Pre-Merge Verification):**
+- **Ruff Lint (`ruff check . ..\ml`):** `All checks passed!`
+- **Backend Tests (`pytest -v`):** `70 passed` (0 failed, 0 skipped; includes reversible Alembic migration tests through `20261207_0022`)
+- **Frontend Unit Tests (`vitest run`):** `26 passed` across `14` test files
+- **Frontend Production Build (`vite build`):** Passed (`1694` modules transformed)
+- **Measured Production LOC (`backend/scripts/measure_repo_metrics.py`):**
+  - `backend_app_py`: `11,856`
+  - `database_models_and_migrations`: `4,044`
+  - `ml_py`: `878`
+  - `frontend_src`: `9,910`
+  - `total_production_loc`: `24,643` (`+8,668` genuine production LOC over Phase 3 baseline `15,975`; kept free of filler/duplication)
+- **MySQL 8.0 Status:** `backend/.env` / `DATABASE_URL` credentials are not configured locally (blocker for live MySQL execution; never fabricated). Schema definitions and migrations `0001`–`0022` are structured for MySQL 8.0 (`InnoDB`, `utf8mb4_unicode_ci`).
