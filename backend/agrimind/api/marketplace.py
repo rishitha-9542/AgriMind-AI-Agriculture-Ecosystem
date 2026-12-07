@@ -10,8 +10,10 @@ from agrimind.schemas.marketplace_schemas import (
     MarketplaceListingUpdateSchema,
     MarketplaceOrderCreateSchema,
     MarketplaceOrderTransitionSchema,
+    MarketplacePaymentCreateSchema,
+    MarketplacePayoutSettleSchema,
 )
-from agrimind.services.marketplace_order_service import MarketplaceOrderService
+from agrimind.services.marketplace_order_service import MarketplaceOrderService, MarketplacePaymentService
 from agrimind.services.marketplace_service import MarketplaceCatalogService
 
 marketplace_bp = Blueprint("marketplace", __name__)
@@ -19,6 +21,8 @@ listing_create_schema = MarketplaceListingCreateSchema()
 listing_update_schema = MarketplaceListingUpdateSchema()
 order_create_schema = MarketplaceOrderCreateSchema()
 order_transition_schema = MarketplaceOrderTransitionSchema()
+payment_create_schema = MarketplacePaymentCreateSchema()
+payout_settle_schema = MarketplacePayoutSettleSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -123,4 +127,33 @@ def transition_marketplace_order(order_id: int):
     user = get_current_user()
     payload = order_transition_schema.load(request.get_json(silent=True) or {})
     data = MarketplaceOrderService.transition_order(user, order_id, payload["status"])
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.post("/orders/<int:order_id>/pay")
+@permissions_required("marketplace:buy")
+def pay_marketplace_order(order_id: int):
+    user = get_current_user()
+    payload = payment_create_schema.load(request.get_json(silent=True) or {})
+    data = MarketplacePaymentService.pay_order(user, order_id, payload)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@marketplace_bp.get("/payments")
+@permissions_required("marketplace:read")
+def list_marketplace_payments():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = MarketplacePaymentService.list_payments(
+        user=user, page=page, per_page=per_page, payment_status=request.args.get("payment_status")
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.post("/payments/<int:payment_id>/settle")
+@permissions_required("marketplace:read")
+def settle_marketplace_payout(payment_id: int):
+    user = get_current_user()
+    payload = payout_settle_schema.load(request.get_json(silent=True) or {})
+    data = MarketplacePaymentService.settle_farmer_payout(user, payment_id, payload)
     return jsonify({"status": "ok", "data": data}), 200

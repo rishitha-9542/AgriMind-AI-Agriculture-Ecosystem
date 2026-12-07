@@ -7,6 +7,7 @@ from agrimind.common.constants import (
     LISTING_STATUSES,
     MARKETPLACE_CATEGORIES,
     MARKETPLACE_ORDER_STATUSES,
+    PAYMENT_METHODS,
     QUALITY_GRADES,
 )
 
@@ -62,3 +63,14 @@ class MarketplaceOrderCreateSchema(Schema):
 
 class MarketplaceOrderTransitionSchema(Schema):
     status = fields.Str(required=True, validate=validate.OneOf(MARKETPLACE_ORDER_STATUSES))
+
+
+class MarketplacePaymentCreateSchema(Schema):
+    payment_method = fields.Str(load_default="upi", validate=validate.OneOf(PAYMENT_METHODS))
+    payment_reference = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=100))
+    notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
+
+
+class MarketplacePayoutSettleSchema(Schema):
+    payout_reference = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=100))
+    notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))

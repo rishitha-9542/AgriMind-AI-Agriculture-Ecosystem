@@ -3,7 +3,7 @@
 from sqlalchemy import or_
 
 from agrimind.extensions import db
-from agrimind.models.marketplace import MarketplaceListing, MarketplaceOrder
+from agrimind.models.marketplace import MarketplaceListing, MarketplaceOrder, MarketplacePayment
 
 
 class MarketplaceListingRepository:
@@ -69,3 +69,22 @@ class MarketplaceOrderRepository:
         if status:
             query = query.filter(MarketplaceOrder.status == status.strip())
         return query.order_by(MarketplaceOrder.order_date.desc(), MarketplaceOrder.id.desc())
+
+
+class MarketplacePaymentRepository:
+    @staticmethod
+    def get_by_id(payment_id: int) -> MarketplacePayment | None:
+        return db.session.get(MarketplacePayment, payment_id)
+
+    @staticmethod
+    def get_by_order_id(order_id: int) -> MarketplacePayment | None:
+        return MarketplacePayment.query.filter_by(order_id=order_id).first()
+
+    @staticmethod
+    def list_user_payments_query(user_id: int, is_admin: bool = False, payment_status: str | None = None):
+        query = MarketplacePayment.query
+        if not is_admin:
+            query = query.filter(or_(MarketplacePayment.buyer_id == user_id, MarketplacePayment.seller_id == user_id))
+        if payment_status:
+            query = query.filter(MarketplacePayment.payment_status == payment_status.strip())
+        return query.order_by(MarketplacePayment.paid_at.desc(), MarketplacePayment.id.desc())

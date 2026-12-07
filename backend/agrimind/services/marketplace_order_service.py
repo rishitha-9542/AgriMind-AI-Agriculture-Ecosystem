@@ -6,11 +6,12 @@ from agrimind.common.errors import ApiError
 from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
-from agrimind.models.marketplace import MarketplaceOrder, MarketplaceOrderItem
+from agrimind.models.marketplace import MarketplaceOrder, MarketplaceOrderItem, MarketplacePayment
 from agrimind.models.user import User
 from agrimind.repositories.marketplace_repository import (
     MarketplaceListingRepository,
     MarketplaceOrderRepository,
+    MarketplacePaymentRepository,
 )
 from agrimind.services.audit_service import AuditService
 
@@ -196,3 +197,87 @@ class MarketplaceOrderService:
         )
         db.session.commit()
         return order.to_dict()
+
+
+class MarketplacePaymentService:
+    """Handles produce order payments, platform fee accounting, and farmer payouts."""
+
+    PLATFORM_FEE_RATE = 0.02
+
+    @classmethod
+    def list_payments(cls, user: User, page: int, per_page: int, payment_status: str | None = None) -> dict:
+        is_admin = "farms:manage_all" in set(user.permissions) or user.role == "admin"
+        query = MarketplacePaymentRepository.list_user_payments_query(
+            user_id=user.id, is_admin=is_admin, payment_status=payment_status
+        )
+        return paginate_query(query, lambda p: p.to_dict(), page, per_page)
+
+    @classmethod
+    def pay_order(cls, user: User, order_id: int, data: dict) -> dict:
+        order = MarketplaceOrderService._get_authorized_order(user, order_id)
+        is_admin = "farms:manage_all" in set(user.permissions) or user.role == "admin"
+        if not is_admin and order.buyer_id != user.id:
+            raise ApiError("Only the buyer or admin can pay for this order.", status_code=403, code="FORBIDDEN_ORDER_PAYMENT")
+        if order.status == "cancelled":
+            raise ApiError("Cannot pay for a cancelled marketplace order.", status_code=400, code="ORDER_CANCELLED")
+        if MarketplacePaymentRepository.get_by_order_id(order.id):
+            raise ApiError("Payment has already been recorded for this order.", status_code=409, code="ORDER_ALREADY_PAID")
+
+        gross = float(order.total_amount)
+        fee = round(gross * cls.PLATFORM_FEE_RATE, 2)
+        net_payout = round(gross - fee, 2)
+
+        payment = MarketplacePayment(
+            order_id=order.id,
+            buyer_id=order.buyer_id,
+            seller_id=order.seller_id,
+            recorded_by_id=user.id,
+            transaction_code=f"PAY-{uuid.uuid4().hex[:6].upper()}",
+            invoice_number=f"INV-{uuid.uuid4().hex[:6].upper()}",
+            payment_method=data.get("payment_method", "upi"),
+            payment_reference=data.get("payment_reference"),
+            gross_amount=gross,
+            platform_fee=fee,
+            net_seller_payout=net_payout,
+            payment_status="paid",
+            paid_at=utcnow(),
+            notes=data.get("notes"),
+        )
+        db.session.add(payment)
+        db.session.flush()
+        AuditService.log(
+            action="marketplace_payment.pay",
+            entity_type="marketplace_payment",
+            entity_id=payment.id,
+            actor=user,
+            details={"transaction_code": payment.transaction_code, "gross_amount": gross, "net_seller_payout": net_payout},
+        )
+        db.session.commit()
+        return payment.to_dict()
+
+    @classmethod
+    def settle_farmer_payout(cls, user: User, payment_id: int, data: dict) -> dict:
+        payment = MarketplacePaymentRepository.get_by_id(payment_id)
+        if not payment:
+            raise ApiError("Payment record not found.", status_code=404, code="PAYMENT_NOT_FOUND")
+        is_admin = "farms:manage_all" in set(user.permissions) or user.role == "admin"
+        if not is_admin and payment.seller_id != user.id:
+            raise ApiError("Only the seller or admin can settle farmer payout.", status_code=403, code="FORBIDDEN_SETTLEMENT")
+        if payment.payment_status != "paid":
+            raise ApiError("Only paid transactions can be settled to the farmer.", status_code=400, code="INVALID_PAYMENT_STATE")
+
+        payment.payment_status = "settled_to_farmer"
+        payment.settled_at = utcnow()
+        payment.payout_reference = data.get("payout_reference") or f"NEFT-{uuid.uuid4().hex[:6].upper()}"
+        if data.get("notes"):
+            payment.notes = data["notes"]
+
+        AuditService.log(
+            action="marketplace_payment.settle",
+            entity_type="marketplace_payment",
+            entity_id=payment.id,
+            actor=user,
+            details={"transaction_code": payment.transaction_code, "payout_reference": payment.payout_reference},
+        )
+        db.session.commit()
+        return payment.to_dict()
