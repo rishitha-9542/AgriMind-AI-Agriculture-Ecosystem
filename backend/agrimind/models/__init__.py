@@ -1,0 +1,25 @@
+"""SQLAlchemy model registry imported by Alembic migrations."""
+
+from agrimind.extensions import db  # noqa: F401
+from agrimind.models.farm import Farm, FarmPlot, PlotHistory
+from agrimind.models.user import (
+    AuditLog,
+    PasswordResetToken,
+    RefreshToken,
+    Role,
+    User,
+    UserProfile,
+)
+
+__all__ = [
+    "db",
+    "Role",
+    "User",
+    "UserProfile",
+    "RefreshToken",
+    "PasswordResetToken",
+    "AuditLog",
+    "Farm",
+    "FarmPlot",
+    "PlotHistory",
+]

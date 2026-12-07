@@ -1,0 +1,67 @@
+"""Domain constants for roles, permissions, soils, irrigation, and plot statuses."""
+
+ROLE_DEFINITIONS = {
+    "admin": {
+        "display_name": "Admin",
+        "description": "Full administrative control over users, roles, audit logs, and farm records.",
+        "permissions": [
+            "users:read",
+            "users:manage",
+            "roles:read",
+            "roles:manage",
+            "audit:read",
+            "farms:read_all",
+            "farms:manage_all",
+            "plots:read_all",
+            "plots:manage_all",
+            "profile:manage_own",
+            "dashboard:admin",
+        ],
+    },
+    "farmer": {
+        "display_name": "Farmer",
+        "description": "Manages owned farms, plots, crop cycles, and personal profile.",
+        "permissions": [
+            "farms:read_own",
+            "farms:manage_own",
+            "plots:read_own",
+            "plots:manage_own",
+            "profile:manage_own",
+            "dashboard:farmer",
+        ],
+    },
+    "agronomist": {
+        "display_name": "Agronomist",
+        "description": "Reviews farm and plot agronomy data and updates crop advisory fields.",
+        "permissions": [
+            "farms:read_all",
+            "plots:read_all",
+            "plots:update_crop",
+            "profile:manage_own",
+            "dashboard:agronomist",
+        ],
+    },
+    "field_officer": {
+        "display_name": "Field Officer",
+        "description": "Inspects farms and manages plots for assigned field operations.",
+        "permissions": [
+            "farms:read_all",
+            "farms:read_assigned",
+            "farms:manage_assigned",
+            "plots:read_assigned",
+            "plots:manage_assigned",
+            "profile:manage_own",
+            "dashboard:field_officer",
+        ],
+    },
+}
+
+SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
+ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
+
+ALL_PERMISSIONS = sorted({perm for cfg in ROLE_DEFINITIONS.values() for perm in cfg["permissions"]})
+
+SOIL_TYPES = ("Alluvial", "Black Cotton", "Clay", "Loamy", "Red", "Sandy", "Silty", "Peaty")
+IRRIGATION_TYPES = ("Drip", "Sprinkler", "Flood", "Rainfed", "Canal", "Borewell", "Manual")
+PLOT_STATUSES = ("active", "preparing", "fallow", "harvested")
+OWNERSHIP_TYPES = ("owned", "leased", "cooperative")
