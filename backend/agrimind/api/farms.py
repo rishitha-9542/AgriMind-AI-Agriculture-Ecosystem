@@ -2,7 +2,7 @@
 
 from flask import Blueprint, jsonify, request
 
-from agrimind.common.decorators import auth_required, get_current_user
+from agrimind.common.decorators import any_permission_required, get_current_user, permissions_required
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.farm_schemas import FarmCreateSchema, FarmStatusSchema, FarmUpdateSchema, PlotCreateSchema
 from agrimind.services.farm_service import FarmService
@@ -22,8 +22,15 @@ def _parse_bool_arg(name: str):
     return raw.lower() in ("1", "true", "yes")
 
 
+@farms_bp.get("/field-officers")
+@permissions_required("farms:manage_all")
+def list_field_officers():
+    officers = FarmService.list_field_officers()
+    return jsonify({"status": "ok", "data": officers}), 200
+
+
 @farms_bp.get("")
-@auth_required
+@any_permission_required("farms:read_all", "farms:read_own", "farms:read_assigned")
 def list_farms():
     user = get_current_user()
     page, per_page = get_pagination_params()
@@ -42,7 +49,7 @@ def list_farms():
 
 
 @farms_bp.post("")
-@auth_required
+@any_permission_required("farms:manage_all", "farms:manage_own")
 def create_farm():
     user = get_current_user()
     payload = farm_create_schema.load(request.get_json(silent=True) or {})
@@ -51,7 +58,7 @@ def create_farm():
 
 
 @farms_bp.get("/<int:farm_id>")
-@auth_required
+@any_permission_required("farms:read_all", "farms:read_own", "farms:read_assigned")
 def get_farm(farm_id: int):
     user = get_current_user()
     farm = FarmService.get_farm(user, farm_id, include_plots=True)
@@ -59,7 +66,7 @@ def get_farm(farm_id: int):
 
 
 @farms_bp.put("/<int:farm_id>")
-@auth_required
+@any_permission_required("farms:manage_all", "farms:manage_own", "farms:manage_assigned")
 def update_farm(farm_id: int):
     user = get_current_user()
     payload = farm_update_schema.load(request.get_json(silent=True) or {})
@@ -68,7 +75,7 @@ def update_farm(farm_id: int):
 
 
 @farms_bp.patch("/<int:farm_id>/status")
-@auth_required
+@any_permission_required("farms:manage_all", "farms:manage_own", "farms:manage_assigned")
 def toggle_farm_status(farm_id: int):
     user = get_current_user()
     payload = farm_status_schema.load(request.get_json(silent=True) or {})
@@ -77,7 +84,7 @@ def toggle_farm_status(farm_id: int):
 
 
 @farms_bp.get("/<int:farm_id>/plots")
-@auth_required
+@any_permission_required("plots:read_all", "plots:read_own", "plots:read_assigned")
 def list_farm_plots(farm_id: int):
     user = get_current_user()
     page, per_page = get_pagination_params()
@@ -95,7 +102,7 @@ def list_farm_plots(farm_id: int):
 
 
 @farms_bp.post("/<int:farm_id>/plots")
-@auth_required
+@any_permission_required("plots:manage_all", "plots:manage_own", "plots:manage_assigned")
 def create_farm_plot(farm_id: int):
     user = get_current_user()
     payload = plot_create_schema.load(request.get_json(silent=True) or {})

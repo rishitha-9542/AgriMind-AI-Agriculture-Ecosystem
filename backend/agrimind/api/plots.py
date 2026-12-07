@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request
 
 from agrimind.common.constants import IRRIGATION_TYPES, OWNERSHIP_TYPES, PLOT_STATUSES, SOIL_TYPES
-from agrimind.common.decorators import auth_required, get_current_user
+from agrimind.common.decorators import any_permission_required, auth_required, get_current_user
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.farm_schemas import PlotUpdateSchema
 from agrimind.services.farm_service import FarmService
@@ -32,7 +32,7 @@ def get_plot_metadata():
 
 
 @plots_bp.get("")
-@auth_required
+@any_permission_required("plots:read_all", "plots:read_own", "plots:read_assigned")
 def list_all_plots():
     user = get_current_user()
     page, per_page = get_pagination_params()
@@ -52,7 +52,7 @@ def list_all_plots():
 
 
 @plots_bp.get("/<int:plot_id>")
-@auth_required
+@any_permission_required("plots:read_all", "plots:read_own", "plots:read_assigned")
 def get_plot(plot_id: int):
     user = get_current_user()
     plot = FarmService.get_plot(user, plot_id)
@@ -60,7 +60,7 @@ def get_plot(plot_id: int):
 
 
 @plots_bp.put("/<int:plot_id>")
-@auth_required
+@any_permission_required("plots:manage_all", "plots:manage_own", "plots:manage_assigned", "plots:update_crop")
 def update_plot(plot_id: int):
     user = get_current_user()
     payload = plot_update_schema.load(request.get_json(silent=True) or {})
@@ -69,7 +69,7 @@ def update_plot(plot_id: int):
 
 
 @plots_bp.delete("/<int:plot_id>")
-@auth_required
+@any_permission_required("plots:manage_all", "plots:manage_own")
 def delete_plot(plot_id: int):
     user = get_current_user()
     FarmService.delete_plot(user, plot_id)

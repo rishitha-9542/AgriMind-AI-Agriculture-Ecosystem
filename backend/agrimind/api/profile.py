@@ -4,7 +4,7 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify, request, send_from_directory
 from werkzeug.utils import secure_filename
 
-from agrimind.common.decorators import auth_required, get_current_user
+from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.auth_schemas import ProfileUpdateSchema
@@ -15,7 +15,7 @@ profile_update_schema = ProfileUpdateSchema()
 
 
 @profile_bp.get("")
-@auth_required
+@permissions_required("profile:manage_own")
 def get_my_profile():
     user = get_current_user()
     data = ProfileService.get_profile(user)
@@ -23,7 +23,7 @@ def get_my_profile():
 
 
 @profile_bp.put("")
-@auth_required
+@permissions_required("profile:manage_own")
 def update_my_profile():
     user = get_current_user()
     payload = profile_update_schema.load(request.get_json(silent=True) or {})
@@ -32,7 +32,7 @@ def update_my_profile():
 
 
 @profile_bp.post("/image")
-@auth_required
+@permissions_required("profile:manage_own")
 def upload_profile_image():
     user = get_current_user()
     file_storage = request.files.get("image")
@@ -52,7 +52,7 @@ def get_profile_image(filename: str):
 
 
 @profile_bp.get("/activity")
-@auth_required
+@permissions_required("profile:manage_own")
 def get_my_activity():
     user = get_current_user()
     page, per_page = get_pagination_params()

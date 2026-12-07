@@ -16,30 +16,47 @@ from agrimind.services.audit_service import AuditService
 class FarmService:
     @staticmethod
     def _ensure_farm_read_access(user: User, farm: Farm) -> None:
-        if user.role in ("admin", "agronomist", "field_officer"):
+        perms = set(user.permissions)
+        if "farms:read_all" in perms:
             return
-        if farm.owner_id != user.id:
-            raise ApiError("You do not have permission to view this farm.", status_code=403, code="FORBIDDEN_FARM_ACCESS")
+        if "farms:read_own" in perms and farm.owner_id == user.id:
+            return
+        if "farms:read_assigned" in perms and farm.assigned_officer_id == user.id:
+            return
+        raise ApiError("You do not have permission to view this farm.", status_code=403, code="FORBIDDEN_FARM_ACCESS")
 
     @staticmethod
     def _ensure_farm_write_access(user: User, farm: Farm) -> None:
-        if user.role == "admin":
+        perms = set(user.permissions)
+        if "farms:manage_all" in perms:
             return
-        if user.role == "farmer" and farm.owner_id == user.id:
+        if "farms:manage_own" in perms and farm.owner_id == user.id:
             return
-        if user.role == "field_officer" and farm.assigned_officer_id == user.id:
+        if "farms:manage_assigned" in perms and farm.assigned_officer_id == user.id:
             return
         raise ApiError("You do not have permission to modify this farm.", status_code=403, code="FORBIDDEN_FARM_ACCESS")
 
     @staticmethod
+    def _ensure_plot_read_access(user: User, farm: Farm) -> None:
+        perms = set(user.permissions)
+        if "plots:read_all" in perms:
+            return
+        if "plots:read_own" in perms and farm.owner_id == user.id:
+            return
+        if "plots:read_assigned" in perms and farm.assigned_officer_id == user.id:
+            return
+        raise ApiError("You do not have permission to view plots on this farm.", status_code=403, code="FORBIDDEN_PLOT_ACCESS")
+
+    @staticmethod
     def _ensure_plot_write_access(user: User, farm: Farm, payload_keys: set[str] | None = None) -> None:
-        if user.role == "admin":
+        perms = set(user.permissions)
+        if "plots:manage_all" in perms:
             return
-        if user.role == "farmer" and farm.owner_id == user.id:
+        if "plots:manage_own" in perms and farm.owner_id == user.id:
             return
-        if user.role == "field_officer" and farm.assigned_officer_id == user.id:
+        if "plots:manage_assigned" in perms and farm.assigned_officer_id == user.id:
             return
-        if user.role == "agronomist" and payload_keys is not None:
+        if "plots:update_crop" in perms and payload_keys is not None:
             agronomist_allowed = {
                 "current_crop",
                 "crop_variety",
@@ -52,6 +69,16 @@ class FarmService:
             if payload_keys.issubset(agronomist_allowed):
                 return
         raise ApiError("You do not have permission to modify plots on this farm.", status_code=403, code="FORBIDDEN_PLOT_ACCESS")
+
+    @staticmethod
+    def list_field_officers() -> list[dict]:
+        officers = (
+            User.query.join(Role, User.role_id == Role.id)
+            .filter(Role.name == "field_officer", User.is_active.is_(True))
+            .order_by(User.full_name.asc())
+            .all()
+        )
+        return [{"id": u.id, "full_name": u.full_name, "email": u.email} for u in officers]
 
     @staticmethod
     def _generate_farm_code() -> str:
@@ -81,7 +108,7 @@ class FarmService:
     ) -> dict:
         query = FarmRepository.list_accessible_query(
             user_id=user.id,
-            role=user.role,
+            permissions=set(user.permissions),
             search=search,
             state=state,
             district=district,
@@ -94,11 +121,14 @@ class FarmService:
 
     @classmethod
     def create_farm(cls, user: User, data: dict) -> dict:
-        if user.role not in ("farmer", "admin"):
-            raise ApiError("Only farmers and administrators can register farms.", status_code=403, code="FORBIDDEN_ROLE")
+        perms = set(user.permissions)
+        if "farms:manage_all" not in perms and "farms:manage_own" not in perms:
+            raise ApiError("Missing required permissions to register farms.", status_code=403, code="FORBIDDEN_PERMISSION")
 
         owner_id = user.id
-        if user.role == "admin" and data.get("owner_id"):
+        if data.get("owner_id") and data["owner_id"] != user.id:
+            if "farms:manage_all" not in perms:
+                raise ApiError("Only users with farms:manage_all can register farms for another owner.", status_code=403, code="FORBIDDEN_PERMISSION")
             owner = UserRepository.get_by_id(data["owner_id"])
             if not owner:
                 raise ApiError("Specified farm owner not found.", status_code=404, code="OWNER_NOT_FOUND")
@@ -112,7 +142,9 @@ class FarmService:
             raise ApiError("Farm code already exists.", status_code=409, code="FARM_CODE_EXISTS")
 
         assigned_officer_id = None
-        if user.role == "admin" and data.get("assigned_officer_id"):
+        if data.get("assigned_officer_id") is not None:
+            if "farms:manage_all" not in perms:
+                raise ApiError("Missing permission to assign field officers.", status_code=403, code="FORBIDDEN_ASSIGNMENT")
             officer = UserRepository.get_by_id(data["assigned_officer_id"])
             if not officer or officer.role != "field_officer":
                 raise ApiError("Assigned officer must be a valid Field Officer user.", status_code=400, code="INVALID_OFFICER")
@@ -179,14 +211,23 @@ class FarmService:
             farm.total_area_acres = data["total_area_acres"]
 
         if "assigned_officer_id" in data:
-            if user.role != "admin":
-                raise ApiError("Only administrators can assign field officers.", status_code=403, code="FORBIDDEN_ASSIGNMENT")
+            if "farms:manage_all" not in set(user.permissions):
+                raise ApiError("Only users with farms:manage_all can assign field officers.", status_code=403, code="FORBIDDEN_ASSIGNMENT")
             officer_id = data["assigned_officer_id"]
             if officer_id is not None:
                 officer = UserRepository.get_by_id(officer_id)
                 if not officer or officer.role != "field_officer":
                     raise ApiError("Assigned officer must be a valid Field Officer user.", status_code=400, code="INVALID_OFFICER")
+            previous_officer_id = farm.assigned_officer_id
             farm.assigned_officer_id = officer_id
+            if previous_officer_id != officer_id:
+                AuditService.log(
+                    action="farm.assign_officer",
+                    entity_type="farm",
+                    entity_id=farm.id,
+                    actor=user,
+                    details={"previous_officer_id": previous_officer_id, "new_officer_id": officer_id},
+                )
 
         for field in (
             "description",
@@ -230,11 +271,11 @@ class FarmService:
             farm = FarmRepository.get_by_id(farm_id)
             if not farm:
                 raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
-            cls._ensure_farm_read_access(user, farm)
+            cls._ensure_plot_read_access(user, farm)
 
         query = PlotRepository.list_filtered_query(
             user_id=user.id,
-            role=user.role,
+            permissions=set(user.permissions),
             farm_id=farm_id,
             status=status,
             soil_type=soil_type,
@@ -304,7 +345,7 @@ class FarmService:
         plot = PlotRepository.get_by_id(plot_id)
         if not plot:
             raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
-        cls._ensure_farm_read_access(user, plot.farm)
+        cls._ensure_plot_read_access(user, plot.farm)
         return plot.to_dict(include_history=True)
 
     @classmethod
@@ -374,8 +415,10 @@ class FarmService:
         plot = PlotRepository.get_by_id(plot_id)
         if not plot:
             raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
-        if user.role != "admin" and not (user.role == "farmer" and plot.farm.owner_id == user.id):
-            raise ApiError("Only the farm owner or an administrator can delete a plot.", status_code=403, code="FORBIDDEN_PLOT_DELETE")
+        perms = set(user.permissions)
+        can_delete = "plots:manage_all" in perms or ("plots:manage_own" in perms and plot.farm.owner_id == user.id)
+        if not can_delete:
+            raise ApiError("You do not have permission to delete this plot.", status_code=403, code="FORBIDDEN_PLOT_DELETE")
 
         farm_id = plot.farm_id
         plot_code = plot.plot_code
@@ -391,8 +434,9 @@ class FarmService:
 
     @staticmethod
     def get_dashboard_summary(user: User) -> dict:
-        farm_query = FarmRepository.list_accessible_query(user_id=user.id, role=user.role)
-        plot_query = PlotRepository.list_filtered_query(user_id=user.id, role=user.role)
+        perms = set(user.permissions)
+        farm_query = FarmRepository.list_accessible_query(user_id=user.id, permissions=perms)
+        plot_query = PlotRepository.list_filtered_query(user_id=user.id, permissions=perms)
 
         total_farms = farm_query.count()
         active_farms = farm_query.filter(Farm.is_active.is_(True)).count()
@@ -430,7 +474,7 @@ class FarmService:
             "recent_activity": recent_activity,
         }
 
-        if user.role == "admin":
+        if "users:read" in perms or user.role == "admin":
             role_counts = {
                 role_name: User.query.join(Role, User.role_id == Role.id).filter(Role.name == role_name).count()
                 for role_name in ("admin", "farmer", "agronomist", "field_officer")
@@ -441,7 +485,7 @@ class FarmService:
                 "audit_events_total": AuditLog.query.count(),
                 "users_by_role": role_counts,
             }
-        elif user.role == "field_officer":
+        elif "farms:read_assigned" in perms or user.role == "field_officer":
             summary["stats"]["assigned_farms"] = Farm.query.filter(Farm.assigned_officer_id == user.id).count()
 
         return summary

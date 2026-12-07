@@ -15,18 +15,19 @@
   - Registration (self-registration restricted to `farmer`, `agronomist`, `field_officer`), bcrypt password hashing (`rounds=12`), login, JWT access + refresh rotation, logout with token revocation, forgot/reset password with hashed single-use tokens, change password.
 - **RBAC:**
   - Seeded roles: `admin`, `farmer`, `agronomist`, `field_officer` with editable `permissions_json`.
-  - `@auth_required`, `@roles_required`, and `@permissions_required` decorators.
+  - Dynamic `@permissions_required` / `@any_permission_required` enforcement across endpoints and `FarmService` so `AdminRolesPage` permission changes take immediate effect.
 - **Profiles & Audit Logs:**
-  - Profile CRUD, magic-byte-validated local image upload & serving, notification preferences, personal activity history, and Admin audit log viewer.
+  - Profile CRUD, magic-byte-validated local image upload & serving, notification preferences, personal activity history, and Admin audit log viewer (`farm.assign_officer` events included).
 - **Farms & Plots:**
-  - Farm CRUD, farm ownership & field officer assignment, farm capacity validation, Plot CRUD, and automatic `PlotHistory` tracking on crop/status updates.
+  - Farm CRUD, farm ownership & Admin Field Officer assignment (`GET /api/v1/farms/field-officers`, `FarmDetailPage` & `FarmsPage` assignment controls, `"Assigned to me"` filter), farm capacity validation, Plot CRUD, and automatic `PlotHistory` tracking on crop/status updates.
   - Role-specific `/api/v1/dashboard/summary` aggregation.
 - **CLI Admin Seeder:** `backend/scripts/create_admin.py`.
 
 ### Frontend (`frontend/src/`)
 - JWT refresh interceptor (`src/api/client.js`) and `AuthContext` (`src/context/AuthContext.jsx`).
-- Role-protected routing (`ProtectedRoute.jsx`) and responsive collapsible sidebar/topbar layout (`AppLayout.jsx`).
-- Pages: Login, Register, Forgot/Reset Password, Role-specific Dashboard, Farms Directory, Farm Detail + Plot Creation, Plots Directory, Plot Detail + History Timeline, Profile + Avatar + Activity History, Admin Users, Admin Roles & Permissions, and Admin Audit Logs.
+- Permission-aware routing (`ProtectedRoute.jsx`) and responsive collapsible sidebar/topbar layout (`AppLayout.jsx`).
+- Pages: Login, Register, Forgot/Reset Password, Role-specific Dashboard, Farms Directory (with Field Officer `"Assigned to me"` filter & Admin assignment), Farm Detail (with inline Field Officer assignment/reassignment/removal + Plot Creation), Plots Directory, Plot Detail + History Timeline, Profile + Avatar + Activity History, Admin Users, Admin Roles & Permissions, and Admin Audit Logs.
+- **Automated Tests (Vitest + React Testing Library):** `src/test/AppAndAuth.test.jsx` and `src/test/FarmsPlotsDashboard.test.jsx` (`npm run test`).
 
 ### Pending Environment Step for Live MySQL Execution
 - Create `agrimind_db` and `agrimind_test_db` using `backend/scripts/init_mysql.sql`, copy `backend/.env.example` to `backend/.env` with your MySQL credentials, and run `flask --app app.py db upgrade` + `python scripts/create_admin.py`.

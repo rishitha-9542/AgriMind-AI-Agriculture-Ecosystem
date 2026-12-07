@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request
 
 from agrimind.common.constants import ALL_PERMISSIONS
-from agrimind.common.decorators import get_current_user, roles_required
+from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.auth_schemas import (
     AdminCreateUserSchema,
@@ -31,7 +31,7 @@ def _parse_bool_arg(name: str):
 
 
 @admin_bp.get("/users")
-@roles_required("admin")
+@permissions_required("users:read")
 def list_users():
     page, per_page = get_pagination_params()
     data = AdminService.list_users(
@@ -45,7 +45,7 @@ def list_users():
 
 
 @admin_bp.post("/users")
-@roles_required("admin")
+@permissions_required("users:manage")
 def create_user():
     actor = get_current_user()
     payload = admin_create_user_schema.load(request.get_json(silent=True) or {})
@@ -54,7 +54,7 @@ def create_user():
 
 
 @admin_bp.patch("/users/<int:user_id>/status")
-@roles_required("admin")
+@permissions_required("users:manage")
 def update_user_status(user_id: int):
     actor = get_current_user()
     payload = user_status_schema.load(request.get_json(silent=True) or {})
@@ -63,7 +63,7 @@ def update_user_status(user_id: int):
 
 
 @admin_bp.patch("/users/<int:user_id>/role")
-@roles_required("admin")
+@permissions_required("users:manage")
 def update_user_role(user_id: int):
     actor = get_current_user()
     payload = user_role_schema.load(request.get_json(silent=True) or {})
@@ -72,14 +72,14 @@ def update_user_role(user_id: int):
 
 
 @admin_bp.get("/roles")
-@roles_required("admin")
+@permissions_required("roles:read")
 def list_roles():
     roles = RbacService.list_roles()
     return jsonify({"status": "ok", "data": {"roles": roles, "all_permissions": ALL_PERMISSIONS}}), 200
 
 
 @admin_bp.put("/roles/<int:role_id>/permissions")
-@roles_required("admin")
+@permissions_required("roles:manage")
 def update_role_permissions(role_id: int):
     actor = get_current_user()
     payload = role_permissions_schema.load(request.get_json(silent=True) or {})
@@ -88,7 +88,7 @@ def update_role_permissions(role_id: int):
 
 
 @admin_bp.get("/audit-logs")
-@roles_required("admin")
+@permissions_required("audit:read")
 def list_audit_logs():
     page, per_page = get_pagination_params(default_per_page=25)
     actor_id_raw = request.args.get("actor_user_id")

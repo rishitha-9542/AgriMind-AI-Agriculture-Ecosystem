@@ -25,7 +25,7 @@ class FarmRepository:
     @staticmethod
     def list_accessible_query(
         user_id: int,
-        role: str,
+        permissions: set[str],
         search: str | None = None,
         state: str | None = None,
         district: str | None = None,
@@ -33,15 +33,18 @@ class FarmRepository:
         is_active: bool | None = None,
     ):
         query = Farm.query
-        if role == "farmer":
-            query = query.filter(Farm.owner_id == user_id)
-        elif role == "field_officer":
-            # Field officers see assigned farms or filter explicitly; all farms visible for inspection.
-            pass
-        elif role in ("admin", "agronomist"):
+        if "farms:read_all" in permissions:
             pass
         else:
-            query = query.filter(Farm.owner_id == user_id)
+            clauses = []
+            if "farms:read_own" in permissions:
+                clauses.append(Farm.owner_id == user_id)
+            if "farms:read_assigned" in permissions:
+                clauses.append(Farm.assigned_officer_id == user_id)
+            if clauses:
+                query = query.filter(or_(*clauses))
+            else:
+                query = query.filter(Farm.id == -1)
 
         if search:
             term = f"%{search.strip()}%"
@@ -85,7 +88,7 @@ class PlotRepository:
     @staticmethod
     def list_filtered_query(
         user_id: int,
-        role: str,
+        permissions: set[str],
         farm_id: int | None = None,
         status: str | None = None,
         soil_type: str | None = None,
@@ -93,8 +96,18 @@ class PlotRepository:
         search: str | None = None,
     ):
         query = FarmPlot.query.join(Farm, FarmPlot.farm_id == Farm.id)
-        if role == "farmer":
-            query = query.filter(Farm.owner_id == user_id)
+        if "plots:read_all" in permissions:
+            pass
+        else:
+            clauses = []
+            if "plots:read_own" in permissions:
+                clauses.append(Farm.owner_id == user_id)
+            if "plots:read_assigned" in permissions:
+                clauses.append(Farm.assigned_officer_id == user_id)
+            if clauses:
+                query = query.filter(or_(*clauses))
+            else:
+                query = query.filter(FarmPlot.id == -1)
         if farm_id is not None:
             query = query.filter(FarmPlot.farm_id == farm_id)
         if status:

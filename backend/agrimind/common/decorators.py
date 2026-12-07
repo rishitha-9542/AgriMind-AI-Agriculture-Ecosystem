@@ -87,3 +87,26 @@ def permissions_required(*required_perms: str):
         return wrapper
 
     return decorator
+
+
+def any_permission_required(*allowed_perms: str):
+    """Require an active user whose role holds at least one of allowed_perms."""
+
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            verify_jwt_in_request()
+            user = get_current_user()
+            user_perms = set(user.permissions)
+            if not any(perm in user_perms for perm in allowed_perms):
+                raise ApiError(
+                    "Missing required permissions.",
+                    status_code=403,
+                    code="FORBIDDEN_PERMISSION",
+                    details={"required_any_of": list(allowed_perms)},
+                )
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
