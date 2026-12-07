@@ -17,6 +17,7 @@ import AdminAuditLogsPage from './pages/admin/AdminAuditLogsPage';
 import CropRecommendationPage from './pages/ai/CropRecommendationPage';
 import DiseaseDetectionPage from './pages/ai/DiseaseDetectionPage';
 import AiModelsPage from './pages/ai/AiModelsPage';
+import SoilManagementPage from './pages/soil/SoilManagementPage';
 
 export default function App() {
   return (
@@ -39,6 +40,9 @@ export default function App() {
               <Route element={<ProtectedRoute requiredPermission="ai:predict" />}>
                 <Route path="/ai/crop-advisor" element={<CropRecommendationPage />} />
                 <Route path="/ai/disease-scanner" element={<DiseaseDetectionPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="soil:read" />}>
+                <Route path="/soil" element={<SoilManagementPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>

@@ -11,6 +11,7 @@ from agrimind.schemas.soil_schemas import (
     SoilTestCreateSchema,
     SoilTestUpdateSchema,
 )
+from agrimind.services.soil_analysis_service import SoilAnalysisService
 from agrimind.services.soil_service import LabReportService, SoilTestService
 
 soil_bp = Blueprint("soil", __name__)
@@ -145,3 +146,20 @@ def delete_lab_report(report_id: int):
     user = get_current_user()
     LabReportService.delete_report(user, report_id)
     return jsonify({"status": "ok", "message": "Lab report deleted successfully."}), 200
+
+
+@soil_bp.get("/overview")
+@permissions_required("soil:read")
+def get_soil_overview():
+    user = get_current_user()
+    data = SoilAnalysisService.get_overview(user)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@soil_bp.get("/plots/<int:plot_id>/analysis")
+@permissions_required("soil:read")
+def analyze_plot_soil(plot_id: int):
+    user = get_current_user()
+    target_crop = request.args.get("target_crop")
+    data = SoilAnalysisService.analyze_plot(user, plot_id, target_crop=target_crop)
+    return jsonify({"status": "ok", "data": data}), 200
