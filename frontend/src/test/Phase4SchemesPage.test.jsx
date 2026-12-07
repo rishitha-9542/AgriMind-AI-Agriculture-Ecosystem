@@ -82,6 +82,15 @@ describe('Phase 4 Government Schemes & Eligibility Page', () => {
           },
         });
       }
+      if (url === '/schemes/deadlines') {
+        return Promise.resolve({ data: { data: [{ scheme_id: 3, scheme_code: 'PMKSY-PDMC', title: 'PMKSY Per Drop More Crop', application_deadline: '2026-12-25', days_remaining: 18 }] } });
+      }
+      if (url === '/schemes/bookmarks') {
+        return Promise.resolve({ data: { data: [{ id: 1, scheme_id: 3 }] } });
+      }
+      if (url === '/schemes/eligibility-matrix') {
+        return Promise.resolve({ data: { data: [{ scheme_id: 3, scheme_code: 'PMKSY-PDMC', title: 'PMKSY Per Drop More Crop', max_benefit_amount: 75000, eligibility_score: 100, eligible: true }] } });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -113,5 +122,8 @@ describe('Phase 4 Government Schemes & Eligibility Page', () => {
         farm_id: 1,
       });
     });
+
+    fireEvent.click(screen.getByRole('button', { name: /Deadlines & Matrix/i }));
+    expect(await screen.findByText(/18d left/i)).toBeInTheDocument();
   });
 });

@@ -28,6 +28,7 @@ from agrimind.models.marketplace import (
 )
 from agrimind.models.marketplace_extras import MarketplacePriceOffer, MarketplaceReview
 from agrimind.models.schemes import GovernmentScheme, SchemeApplication
+from agrimind.models.schemes_extras import SchemeBookmark, SchemeDocumentCheck
 from agrimind.models.logistics import LogisticsShipment, LogisticsVehicle, ShipmentCheckpoint
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
@@ -90,6 +91,8 @@ __all__ = [
     "FarmLoanRepayment",
     "GovernmentScheme",
     "SchemeApplication",
+    "SchemeBookmark",
+    "SchemeDocumentCheck",
     "ExpertConsultation",
     "ConsultationMessage",
     "ExpertAvailabilitySlot",
