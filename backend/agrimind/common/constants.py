@@ -26,6 +26,8 @@ ROLE_DEFINITIONS = {
             "irrigation:manage",
             "inventory:read",
             "inventory:manage",
+            "equipment:read",
+            "equipment:manage",
         ],
     },
     "farmer": {
@@ -46,6 +48,8 @@ ROLE_DEFINITIONS = {
             "irrigation:manage",
             "inventory:read",
             "inventory:manage",
+            "equipment:read",
+            "equipment:manage",
         ],
     },
     "agronomist": {
@@ -65,6 +69,7 @@ ROLE_DEFINITIONS = {
             "irrigation:read",
             "irrigation:manage",
             "inventory:read",
+            "equipment:read",
         ],
     },
     "field_officer": {
@@ -86,6 +91,8 @@ ROLE_DEFINITIONS = {
             "irrigation:manage",
             "inventory:read",
             "inventory:manage",
+            "equipment:read",
+            "equipment:manage",
         ],
     },
 }
@@ -116,6 +123,20 @@ FERTILIZER_CATEGORIES = (
 HAZARD_LEVELS = ("non_hazardous", "caution", "corrosive", "flammable", "toxic")
 PO_STATUSES = ("draft", "ordered", "received", "cancelled")
 PO_ITEM_TYPES = ("seed", "fertilizer", "other")
+EQUIPMENT_CATEGORIES = (
+    "tractor",
+    "harvester",
+    "rotavator",
+    "sprayer",
+    "seeder",
+    "irrigation_pump",
+    "drone",
+    "trailer",
+    "thresher",
+    "other",
+)
+EQUIPMENT_CONDITIONS = ("excellent", "good", "fair", "maintenance_required", "out_of_service")
+EQUIPMENT_STATUSES = ("available", "booked", "rented_out", "maintenance", "retired")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
