@@ -1,5 +1,7 @@
 """Business logic service for Farm Finance Ledger and Expense Budgets."""
 
+import csv
+import io
 import uuid
 from datetime import date
 
@@ -198,3 +200,118 @@ class FinanceService:
         )
         db.session.commit()
         return cls._serialize_budget(b)
+
+    @classmethod
+    def get_profitability_report(cls, user: User, farm_id: int | None = None, season: str | None = None) -> dict:
+        perms = set(user.permissions)
+        txs = FinanceRepository.list_accessible_query(
+            user_id=user.id, permissions=perms, farm_id=farm_id, season=season
+        ).all()
+
+        farms_query = FarmRepository.list_accessible_query(user_id=user.id, permissions=perms)
+        if farm_id is not None:
+            farms_query = farms_query.filter_by(id=farm_id)
+        total_acres = round(sum(float(f.total_area_acres) for f in farms_query.all()), 2)
+
+        total_income = round(sum(float(t.amount) for t in txs if t.entry_type == "income"), 2)
+        total_expense = round(sum(float(t.amount) for t in txs if t.entry_type == "expense"), 2)
+        net_profit = round(total_income - total_expense, 2)
+        roi_pct = round((net_profit / total_expense) * 100.0, 2) if total_expense > 0 else 0.0
+        margin_pct = round((net_profit / total_income) * 100.0, 2) if total_income > 0 else 0.0
+
+        crop_map: dict[str, dict] = {}
+        cat_map: dict[str, float] = {}
+        month_map: dict[str, dict] = {}
+
+        for t in txs:
+            amt = float(t.amount)
+            crop_key = (t.crop_name or "General Farm").strip()
+            c_entry = crop_map.setdefault(
+                crop_key, {"crop_name": crop_key, "income": 0.0, "expense": 0.0, "transaction_count": 0}
+            )
+            c_entry["transaction_count"] += 1
+            if t.entry_type == "income":
+                c_entry["income"] = round(c_entry["income"] + amt, 2)
+            else:
+                c_entry["expense"] = round(c_entry["expense"] + amt, 2)
+                cat_map[t.category] = round(cat_map.get(t.category, 0.0) + amt, 2)
+
+            m_key = t.transaction_date.strftime("%Y-%m")
+            m_entry = month_map.setdefault(m_key, {"month": m_key, "income": 0.0, "expense": 0.0})
+            m_entry[t.entry_type] = round(m_entry[t.entry_type] + amt, 2)
+
+        by_crop = []
+        for entry in crop_map.values():
+            np = round(entry["income"] - entry["expense"], 2)
+            roi = round((np / entry["expense"]) * 100.0, 2) if entry["expense"] > 0 else 0.0
+            by_crop.append({**entry, "net_profit": np, "roi_pct": roi})
+        by_crop.sort(key=lambda r: r["net_profit"], reverse=True)
+
+        by_expense_category = [
+            {
+                "category": cat,
+                "total_amount": val,
+                "share_pct": round((val / total_expense) * 100.0, 2) if total_expense > 0 else 0.0,
+            }
+            for cat, val in sorted(cat_map.items(), key=lambda kv: kv[1], reverse=True)
+        ]
+
+        monthly_cashflow = [
+            {**entry, "net_cashflow": round(entry["income"] - entry["expense"], 2)}
+            for entry in sorted(month_map.values(), key=lambda r: r["month"])
+        ]
+
+        return {
+            "summary": {
+                "total_income": total_income,
+                "total_expense": total_expense,
+                "net_profit": net_profit,
+                "roi_pct": roi_pct,
+                "profit_margin_pct": margin_pct,
+                "total_acres": total_acres,
+                "revenue_per_acre": round(total_income / total_acres, 2) if total_acres > 0 else 0.0,
+                "cost_per_acre": round(total_expense / total_acres, 2) if total_acres > 0 else 0.0,
+                "profit_per_acre": round(net_profit / total_acres, 2) if total_acres > 0 else 0.0,
+            },
+            "by_crop": by_crop,
+            "by_expense_category": by_expense_category,
+            "monthly_cashflow": monthly_cashflow,
+        }
+
+    @classmethod
+    def export_transactions_csv(cls, user: User, farm_id: int | None = None, season: str | None = None) -> str:
+        txs = FinanceRepository.list_accessible_query(
+            user_id=user.id, permissions=set(user.permissions), farm_id=farm_id, season=season
+        ).all()
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "ledger_code",
+                "transaction_date",
+                "entry_type",
+                "category",
+                "crop_name",
+                "season",
+                "amount",
+                "payment_method",
+                "counterparty",
+                "description",
+            ]
+        )
+        for t in txs:
+            writer.writerow(
+                [
+                    t.ledger_code,
+                    t.transaction_date.isoformat(),
+                    t.entry_type,
+                    t.category,
+                    t.crop_name or "",
+                    t.season or "",
+                    f"{float(t.amount):.2f}",
+                    t.payment_method,
+                    t.counterparty or "",
+                    t.description or "",
+                ]
+            )
+        return buf.getvalue()
