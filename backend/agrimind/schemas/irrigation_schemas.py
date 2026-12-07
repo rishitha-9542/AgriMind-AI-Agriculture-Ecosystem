@@ -63,3 +63,21 @@ class WaterBudgetCreateSchema(Schema):
     allocated_liters = fields.Float(required=True, validate=validate.Range(min=1.0, max=100000000.0))
     alert_threshold_pct = fields.Int(load_default=80, validate=validate.Range(min=10, max=100))
     notes = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=1000))
+
+
+class CropWaterRequirementSchema(Schema):
+    plot_id = fields.Int(load_default=None, allow_none=True)
+    crop_name = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=80))
+    growth_stage = fields.Str(
+        load_default="mid_season",
+        validate=validate.OneOf(("initial", "development", "mid_season", "late_season")),
+    )
+    area_acres = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.05, max=10000.0))
+    soil_type = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=60))
+    irrigation_method = fields.Str(load_default=None, allow_none=True, validate=validate.OneOf(IRRIGATION_METHODS))
+    temp_min_c = fields.Float(load_default=18.0, validate=validate.Range(min=-10.0, max=45.0))
+    temp_max_c = fields.Float(load_default=32.0, validate=validate.Range(min=-5.0, max=55.0))
+    humidity_pct = fields.Float(load_default=55.0, validate=validate.Range(min=5.0, max=100.0))
+    wind_speed_kmh = fields.Float(load_default=8.0, validate=validate.Range(min=0.0, max=100.0))
+    rainfall_mm_day = fields.Float(load_default=0.0, validate=validate.Range(min=0.0, max=300.0))
+    soil_moisture_pct = fields.Float(load_default=None, allow_none=True, validate=validate.Range(min=0.0, max=100.0))

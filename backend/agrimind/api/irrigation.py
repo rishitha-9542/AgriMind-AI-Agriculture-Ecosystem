@@ -8,11 +8,13 @@ from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.irrigation_schemas import (
+    CropWaterRequirementSchema,
     IrrigationScheduleCreateSchema,
     IrrigationScheduleUpdateSchema,
     WaterBudgetCreateSchema,
     WaterLogCreateSchema,
 )
+from agrimind.services.crop_water_service import CropWaterEngine
 from agrimind.services.irrigation_service import IrrigationScheduleService, WaterConsumptionService
 
 irrigation_bp = Blueprint("irrigation", __name__)
@@ -20,6 +22,7 @@ schedule_create_schema = IrrigationScheduleCreateSchema()
 schedule_update_schema = IrrigationScheduleUpdateSchema()
 water_log_create_schema = WaterLogCreateSchema()
 water_budget_create_schema = WaterBudgetCreateSchema()
+crop_water_schema = CropWaterRequirementSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -183,4 +186,13 @@ def create_water_budget():
 def get_irrigation_summary():
     user = get_current_user()
     data = WaterConsumptionService.get_summary(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@irrigation_bp.post("/water-requirement")
+@permissions_required("irrigation:read")
+def calculate_crop_water_requirement():
+    user = get_current_user()
+    payload = crop_water_schema.load(request.get_json(silent=True) or {})
+    data = CropWaterEngine.calculate(user, payload)
     return jsonify({"status": "ok", "data": data}), 200

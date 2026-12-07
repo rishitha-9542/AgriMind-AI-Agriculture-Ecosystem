@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Cpu,
+  Droplets,
   FlaskConical,
   Grid2x2,
   LayoutDashboard,
@@ -47,6 +48,7 @@ export default function AppLayout() {
     { to: '/ai/crop-advisor', label: 'Crop Advisor', icon: Sprout, show: hasPermission('ai:predict') },
     { to: '/ai/disease-scanner', label: 'Disease Scanner', icon: ScanSearch, show: hasPermission('ai:predict') },
     { to: '/soil', label: 'Soil & Labs', icon: FlaskConical, show: hasPermission('soil:read') },
+    { to: '/irrigation', label: 'Irrigation & Water', icon: Droplets, show: hasPermission('irrigation:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
