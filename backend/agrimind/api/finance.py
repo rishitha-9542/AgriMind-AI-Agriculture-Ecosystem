@@ -1,0 +1,107 @@
+"""Farm Finance & Profitability API Blueprint."""
+
+from datetime import date
+
+from flask import Blueprint, jsonify, request
+
+from agrimind.common.decorators import get_current_user, permissions_required
+from agrimind.common.errors import ApiError
+from agrimind.common.pagination import get_pagination_params
+from agrimind.schemas.finance_schemas import (
+    FarmExpenseBudgetCreateSchema,
+    FinanceTransactionCreateSchema,
+    FinanceTransactionUpdateSchema,
+)
+from agrimind.services.finance_service import FinanceService
+
+finance_bp = Blueprint("finance", __name__)
+tx_create_schema = FinanceTransactionCreateSchema()
+tx_update_schema = FinanceTransactionUpdateSchema()
+budget_create_schema = FarmExpenseBudgetCreateSchema()
+
+
+def _parse_int_arg(name: str) -> int | None:
+    raw = request.args.get(name)
+    if raw is None or raw == "":
+        return None
+    if not raw.isdigit():
+        raise ApiError(f"Invalid integer value for '{name}'.", status_code=400, code="INVALID_PARAMETER")
+    return int(raw)
+
+
+def _parse_date_arg(name: str) -> date | None:
+    raw = request.args.get(name)
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise ApiError(f"Invalid ISO date for '{name}'.", status_code=400, code="INVALID_PARAMETER") from exc
+
+
+@finance_bp.get("/transactions")
+@permissions_required("finance:read")
+def list_finance_transactions():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = FinanceService.list_transactions(
+        user=user,
+        page=page,
+        per_page=per_page,
+        farm_id=_parse_int_arg("farm_id"),
+        plot_id=_parse_int_arg("plot_id"),
+        entry_type=request.args.get("entry_type"),
+        category=request.args.get("category"),
+        crop_name=request.args.get("crop_name"),
+        season=request.args.get("season"),
+        date_from=_parse_date_arg("date_from"),
+        date_to=_parse_date_arg("date_to"),
+        search=request.args.get("search"),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@finance_bp.post("/transactions")
+@permissions_required("finance:manage")
+def create_finance_transaction():
+    user = get_current_user()
+    payload = tx_create_schema.load(request.get_json(silent=True) or {})
+    record = FinanceService.create_transaction(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@finance_bp.put("/transactions/<int:tx_id>")
+@permissions_required("finance:manage")
+def update_finance_transaction(tx_id: int):
+    user = get_current_user()
+    payload = tx_update_schema.load(request.get_json(silent=True) or {})
+    record = FinanceService.update_transaction(user, tx_id, payload)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@finance_bp.delete("/transactions/<int:tx_id>")
+@permissions_required("finance:manage")
+def delete_finance_transaction(tx_id: int):
+    user = get_current_user()
+    FinanceService.delete_transaction(user, tx_id)
+    return jsonify({"status": "ok", "message": "Financial transaction deleted successfully."}), 200
+
+
+@finance_bp.get("/budgets")
+@permissions_required("finance:read")
+def list_expense_budgets():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = FinanceService.list_budgets(
+        user, page, per_page, farm_id=_parse_int_arg("farm_id"), season=request.args.get("season")
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@finance_bp.post("/budgets")
+@permissions_required("finance:manage")
+def create_expense_budget():
+    user = get_current_user()
+    payload = budget_create_schema.load(request.get_json(silent=True) or {})
+    data = FinanceService.create_budget(user, payload)
+    return jsonify({"status": "ok", "data": data}), 201
