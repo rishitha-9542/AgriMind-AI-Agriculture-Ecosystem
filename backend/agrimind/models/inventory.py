@@ -1,0 +1,119 @@
+"""ORM models for Seed Inventory and Stock Transactions."""
+
+from agrimind.extensions import db
+from agrimind.models.base import BIGINT_PK, TimestampMixin, utcnow
+
+
+def compute_stock_status(quantity_on_hand: float, reorder_level: float, expiry_date) -> str:
+    """Determine item availability classification."""
+    if expiry_date is not None and expiry_date < utcnow().date():
+        return "expired"
+    if quantity_on_hand <= 0:
+        return "out_of_stock"
+    if quantity_on_hand <= reorder_level:
+        return "low_stock"
+    return "in_stock"
+
+
+class SeedInventoryItem(TimestampMixin, db.Model):
+    """Farm seed stock lot tracking germination rate, treatment, batch, and expiry."""
+
+    __tablename__ = "seed_inventory_items"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    sku_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    crop_name = db.Column(db.String(80), nullable=False, index=True)
+    variety_name = db.Column(db.String(100), nullable=False)
+    batch_number = db.Column(db.String(60), nullable=False)
+    quantity_on_hand = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    unit = db.Column(db.String(20), nullable=False, default="kg")
+    reorder_level = db.Column(db.Numeric(12, 2), nullable=False, default=10)
+    unit_cost = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    germination_rate_pct = db.Column(db.Numeric(5, 2), nullable=True)
+    is_treated = db.Column(db.Boolean, nullable=False, default=False)
+    treatment_chemical = db.Column(db.String(120), nullable=True)
+    expiry_date = db.Column(db.Date, nullable=True, index=True)
+    storage_location = db.Column(db.String(120), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+    @property
+    def stock_status(self) -> str:
+        return compute_stock_status(
+            float(self.quantity_on_hand),
+            float(self.reorder_level),
+            self.expiry_date,
+        )
+
+    def to_dict(self) -> dict:
+        qty = float(self.quantity_on_hand)
+        cost = float(self.unit_cost)
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "created_by_id": self.created_by_id,
+            "sku_code": self.sku_code,
+            "crop_name": self.crop_name,
+            "variety_name": self.variety_name,
+            "batch_number": self.batch_number,
+            "quantity_on_hand": qty,
+            "unit": self.unit,
+            "reorder_level": float(self.reorder_level),
+            "unit_cost": cost,
+            "total_value": round(qty * cost, 2),
+            "germination_rate_pct": float(self.germination_rate_pct) if self.germination_rate_pct is not None else None,
+            "is_treated": self.is_treated,
+            "treatment_chemical": self.treatment_chemical,
+            "expiry_date": self.expiry_date.isoformat() if self.expiry_date else None,
+            "storage_location": self.storage_location,
+            "stock_status": self.stock_status,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class SeedStockTransaction(TimestampMixin, db.Model):
+    """Audit ledger of seed additions, sowing issues to plots, and adjustments."""
+
+    __tablename__ = "seed_transactions"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    seed_item_id = db.Column(BIGINT_PK, db.ForeignKey("seed_inventory_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="SET NULL"), nullable=True, index=True)
+    performed_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    transaction_type = db.Column(db.String(30), nullable=False, index=True)
+    quantity_delta = db.Column(db.Numeric(12, 2), nullable=False)
+    balance_after = db.Column(db.Numeric(12, 2), nullable=False)
+    transaction_date = db.Column(db.Date, nullable=False, index=True)
+    notes = db.Column(db.Text, nullable=True)
+
+    seed_item = db.relationship("SeedInventoryItem", foreign_keys=[seed_item_id])
+    plot = db.relationship("FarmPlot", foreign_keys=[plot_id])
+    performed_by = db.relationship("User", foreign_keys=[performed_by_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "seed_item_id": self.seed_item_id,
+            "sku_code": self.seed_item.sku_code if self.seed_item else None,
+            "farm_id": self.farm_id,
+            "plot_id": self.plot_id,
+            "plot_name": self.plot.name if self.plot else None,
+            "performed_by_id": self.performed_by_id,
+            "performed_by_name": self.performed_by.full_name if self.performed_by else None,
+            "transaction_type": self.transaction_type,
+            "quantity_delta": float(self.quantity_delta),
+            "balance_after": float(self.balance_after),
+            "transaction_date": self.transaction_date.isoformat() if self.transaction_date else None,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

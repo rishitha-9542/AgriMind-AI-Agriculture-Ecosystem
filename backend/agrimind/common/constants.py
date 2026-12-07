@@ -24,6 +24,8 @@ ROLE_DEFINITIONS = {
             "soil:verify",
             "irrigation:read",
             "irrigation:manage",
+            "inventory:read",
+            "inventory:manage",
         ],
     },
     "farmer": {
@@ -42,6 +44,8 @@ ROLE_DEFINITIONS = {
             "soil:manage",
             "irrigation:read",
             "irrigation:manage",
+            "inventory:read",
+            "inventory:manage",
         ],
     },
     "agronomist": {
@@ -60,6 +64,7 @@ ROLE_DEFINITIONS = {
             "soil:verify",
             "irrigation:read",
             "irrigation:manage",
+            "inventory:read",
         ],
     },
     "field_officer": {
@@ -79,6 +84,8 @@ ROLE_DEFINITIONS = {
             "soil:manage",
             "irrigation:read",
             "irrigation:manage",
+            "inventory:read",
+            "inventory:manage",
         ],
     },
 }
@@ -93,6 +100,9 @@ IRRIGATION_STATUSES = ("active", "paused", "completed", "cancelled")
 IRRIGATION_FREQUENCIES = ("daily", "alternate_days", "every_3_days", "weekly", "custom")
 WATER_SOURCES = ("borewell", "canal", "rain_harvest", "drip_tank", "river", "municipal", "other")
 BUDGET_PERIODS = ("weekly", "monthly", "seasonal")
+INVENTORY_UNITS = ("kg", "grams", "packets", "bags", "liters", "ml", "tonnes")
+STOCK_TX_TYPES = ("stock_in", "sowing_issue", "field_use", "adjustment", "spoilage", "return")
+INVENTORY_STOCK_STATUSES = ("in_stock", "low_stock", "out_of_stock", "expired")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
