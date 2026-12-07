@@ -11,7 +11,12 @@ from agrimind.models.equipment import (
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
 from agrimind.models.soil import SoilLabReport, SoilTest
 from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog, WaterSourceBudget
-from agrimind.models.marketplace import MarketplaceListing, MarketplaceOrder, MarketplaceOrderItem
+from agrimind.models.marketplace import (
+    MarketplaceListing,
+    MarketplaceOrder,
+    MarketplaceOrderItem,
+    MarketplacePayment,
+)
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -63,4 +68,5 @@ __all__ = [
     "MarketplaceListing",
     "MarketplaceOrder",
     "MarketplaceOrderItem",
+    "MarketplacePayment",
 ]

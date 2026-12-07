@@ -154,3 +154,60 @@ class MarketplaceOrderItem(TimestampMixin, db.Model):
             "unit_price": float(self.unit_price),
             "line_total": float(self.line_total),
         }
+
+
+class MarketplacePayment(TimestampMixin, db.Model):
+    """Buyer payment and farmer net settlement ledger record for a marketplace order."""
+
+    __tablename__ = "marketplace_payments"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    order_id = db.Column(
+        BIGINT_PK, db.ForeignKey("marketplace_orders.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    buyer_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    seller_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recorded_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    transaction_code = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    invoice_number = db.Column(db.String(50), unique=True, nullable=False, index=True)
+    payment_method = db.Column(db.String(30), nullable=False, default="upi")
+    payment_reference = db.Column(db.String(100), nullable=True)
+
+    gross_amount = db.Column(db.Numeric(14, 2), nullable=False)
+    platform_fee = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    net_seller_payout = db.Column(db.Numeric(14, 2), nullable=False)
+    payment_status = db.Column(db.String(30), nullable=False, default="paid", index=True)
+
+    paid_at = db.Column(db.DateTime, nullable=False)
+    settled_at = db.Column(db.DateTime, nullable=True)
+    payout_reference = db.Column(db.String(100), nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+
+    order = db.relationship("MarketplaceOrder", foreign_keys=[order_id])
+    buyer = db.relationship("User", foreign_keys=[buyer_id])
+    seller = db.relationship("User", foreign_keys=[seller_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "order_id": self.order_id,
+            "order_number": self.order.order_number if self.order else None,
+            "buyer_id": self.buyer_id,
+            "buyer_name": self.buyer.full_name if self.buyer else None,
+            "seller_id": self.seller_id,
+            "seller_name": self.seller.full_name if self.seller else None,
+            "transaction_code": self.transaction_code,
+            "invoice_number": self.invoice_number,
+            "payment_method": self.payment_method,
+            "payment_reference": self.payment_reference,
+            "gross_amount": float(self.gross_amount),
+            "platform_fee": float(self.platform_fee),
+            "net_seller_payout": float(self.net_seller_payout),
+            "payment_status": self.payment_status,
+            "paid_at": self.paid_at.isoformat() if self.paid_at else None,
+            "settled_at": self.settled_at.isoformat() if self.settled_at else None,
+            "payout_reference": self.payout_reference,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

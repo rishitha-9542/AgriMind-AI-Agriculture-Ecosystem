@@ -13,6 +13,7 @@ import {
   ScanSearch,
   ShieldCheck,
   Sprout,
+  Store,
   Tractor,
   UserCircle,
   Users,
@@ -53,6 +54,7 @@ export default function AppLayout() {
     { to: '/irrigation', label: 'Irrigation & Water', icon: Droplets, show: hasPermission('irrigation:read') },
     { to: '/inventory', label: 'Inputs & Inventory', icon: Package, show: hasPermission('inventory:read') },
     { to: '/equipment', label: 'Equipment Rental', icon: Wrench, show: hasPermission('equipment:read') },
+    { to: '/marketplace', label: 'Marketplace', icon: Store, show: hasPermission('marketplace:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

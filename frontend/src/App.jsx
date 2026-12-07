@@ -21,6 +21,7 @@ import SoilManagementPage from './pages/soil/SoilManagementPage';
 import IrrigationManagementPage from './pages/irrigation/IrrigationManagementPage';
 import InventoryManagementPage from './pages/inventory/InventoryManagementPage';
 import EquipmentManagementPage from './pages/equipment/EquipmentManagementPage';
+import MarketplacePage from './pages/marketplace/MarketplacePage';
 
 export default function App() {
   return (
@@ -55,6 +56,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="equipment:read" />}>
                 <Route path="/equipment" element={<EquipmentManagementPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="marketplace:read" />}>
+                <Route path="/marketplace" element={<MarketplacePage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>
