@@ -1,0 +1,202 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Activity, Grid2x2, LandPlot, ShieldCheck, Sprout, Tractor, Users } from 'lucide-react';
+import apiClient, { extractErrorMessage } from '../../api/client';
+import { ErrorAlert, LoadingState, StatCard, StatusBadge } from '../../components/common/UiComponents';
+import { useAuth } from '../../context/AuthContext';
+
+const ROLE_GUIDANCE = {
+  admin: 'Monitor platform users, manage RBAC role permissions, review audit trails, and oversee all registered farms.',
+  farmer: 'Register your farms, manage cultivable plots, track crop cycles, and keep your agricultural profile up to date.',
+  agronomist: 'Review farm and plot agronomy records across the ecosystem and recommend crop updates on active plots.',
+  field_officer: 'Inspect registered farms, manage plots on farms assigned to you, and log field status transitions.',
+};
+
+export default function DashboardPage() {
+  const { user } = useAuth();
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiClient
+      .get('/dashboard/summary')
+      .then((res) => {
+        if (active) setSummary(res.data.data);
+      })
+      .catch((err) => {
+        if (active) setError(extractErrorMessage(err, 'Failed to load dashboard summary.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) return <LoadingState message="Loading dashboard..." />;
+
+  return (
+    <div className="page-stack">
+      <div className="page-header">
+        <div>
+          <h1>Welcome back, {user?.full_name}</h1>
+          <p className="muted">{ROLE_GUIDANCE[user?.role] || 'Manage your AgriMind workspace.'}</p>
+        </div>
+        <div className="header-actions">
+          {(user?.role === 'farmer' || user?.role === 'admin') && (
+            <Link to="/farms" className="btn btn-primary">
+              Manage Farms
+            </Link>
+          )}
+          {user?.role === 'admin' && (
+            <Link to="/admin/users" className="btn btn-secondary">
+              Admin Console
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <ErrorAlert message={error} onDismiss={() => setError('')} />
+
+      {summary && (
+        <>
+          <div className="stats-grid">
+            <StatCard
+              title="Accessible Farms"
+              value={summary.stats.total_farms}
+              subtitle={`${summary.stats.active_farms} active`}
+              icon={Tractor}
+            />
+            <StatCard
+              title="Total Acreage"
+              value={`${summary.stats.total_acreage} ac`}
+              subtitle="Combined registered area"
+              icon={LandPlot}
+            />
+            <StatCard
+              title="Total Plots"
+              value={summary.stats.total_plots}
+              subtitle={`${summary.stats.active_plots} active cultivation`}
+              icon={Grid2x2}
+            />
+            {summary.admin_stats ? (
+              <StatCard
+                title="Platform Users"
+                value={summary.admin_stats.total_users}
+                subtitle={`${summary.admin_stats.active_users} active | ${summary.admin_stats.audit_events_total} audit logs`}
+                icon={Users}
+              />
+            ) : summary.stats.assigned_farms !== undefined ? (
+              <StatCard
+                title="Assigned Farms"
+                value={summary.stats.assigned_farms}
+                subtitle="Under your field supervision"
+                icon={ShieldCheck}
+              />
+            ) : (
+              <StatCard
+                title="Active Role"
+                value={user?.role_display_name || user?.role}
+                subtitle={`${user?.permissions?.length || 0} granted permissions`}
+                icon={Sprout}
+              />
+            )}
+          </div>
+
+          <div className="two-col-grid">
+            <section className="card">
+              <div className="card-header">
+                <h2>Plot Status Breakdown</h2>
+                <Link to="/plots" className="text-link">
+                  View all plots
+                </Link>
+              </div>
+              <div className="status-breakdown">
+                {Object.entries(summary.plots_by_status || {}).map(([statusKey, count]) => (
+                  <div key={statusKey} className="breakdown-row">
+                    <StatusBadge status={statusKey} />
+                    <strong>{count} plots</strong>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="card">
+              <div className="card-header">
+                <h2>Recent Farms</h2>
+                <Link to="/farms" className="text-link">
+                  View all farms
+                </Link>
+              </div>
+              {summary.recent_farms.length === 0 ? (
+                <p className="muted">No farms registered yet.</p>
+              ) : (
+                <ul className="compact-list">
+                  {summary.recent_farms.map((farm) => (
+                    <li key={farm.id}>
+                      <div>
+                        <Link to={`/farms/${farm.id}`} className="list-title-link">
+                          {farm.name}
+                        </Link>
+                        <div className="muted-sm">
+                          {farm.district}, {farm.state} • {farm.total_area_acres} acres ({farm.plots_count} plots)
+                        </div>
+                      </div>
+                      <StatusBadge status={farm.is_active ? 'active' : 'inactive'} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          <section className="card">
+            <div className="card-header">
+              <h2>
+                <Activity size={18} /> Recent Personal Activity
+              </h2>
+              <Link to="/profile" className="text-link">
+                Full activity log
+              </Link>
+            </div>
+            {summary.recent_activity.length === 0 ? (
+              <p className="muted">No recent activity recorded.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Action</th>
+                      <th>Entity</th>
+                      <th>Status</th>
+                      <th>Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.recent_activity.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <code>{item.action}</code>
+                        </td>
+                        <td>
+                          {item.entity_type} {item.entity_id ? `#${item.entity_id}` : ''}
+                        </td>
+                        <td>
+                          <StatusBadge status={item.status} />
+                        </td>
+                        <td className="muted-sm">{new Date(item.created_at).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

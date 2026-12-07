@@ -1,0 +1,50 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import AppLayout from './components/layout/AppLayout';
+import { ProtectedRoute } from './components/layout/ProtectedRoute';
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import ForgotResetPasswordPage from './pages/auth/ForgotResetPasswordPage';
+import DashboardPage from './pages/dashboard/DashboardPage';
+import FarmsPage from './pages/farms/FarmsPage';
+import FarmDetailPage from './pages/farms/FarmDetailPage';
+import PlotsPage from './pages/farms/PlotsPage';
+import PlotDetailPage from './pages/farms/PlotDetailPage';
+import ProfilePage from './pages/profile/ProfilePage';
+import AdminUsersPage from './pages/admin/AdminUsersPage';
+import AdminRolesPage from './pages/admin/AdminRolesPage';
+import AdminAuditLogsPage from './pages/admin/AdminAuditLogsPage';
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotResetPasswordPage />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/farms" element={<FarmsPage />} />
+              <Route path="/farms/:farmId" element={<FarmDetailPage />} />
+              <Route path="/plots" element={<PlotsPage />} />
+              <Route path="/plots/:plotId" element={<PlotDetailPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+
+              <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                <Route path="/admin/users" element={<AdminUsersPage />} />
+                <Route path="/admin/roles" element={<AdminRolesPage />} />
+                <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+              </Route>
+            </Route>
+          </Route>
+
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
