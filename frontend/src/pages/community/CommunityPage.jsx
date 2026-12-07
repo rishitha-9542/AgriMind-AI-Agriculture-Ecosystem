@@ -30,6 +30,8 @@ export default function CommunityPage() {
   const [postForm, setPostForm] = useState(INITIAL_POST);
   const [showPostForm, setShowPostForm] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [contributors, setContributors] = useState([]);
+  const [communityStats, setCommunityStats] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -38,15 +40,21 @@ export default function CommunityPage() {
 
   const loadPosts = useCallback(async (targetPage) => {
     try {
-      const res = await apiClient.get('/community/posts', {
-        params: {
-          page: targetPage,
-          per_page: 10,
-          category: categoryFilter || undefined,
-          search: searchQuery || undefined,
-        },
-      });
+      const [res, contribRes, statsRes] = await Promise.all([
+        apiClient.get('/community/posts', {
+          params: {
+            page: targetPage,
+            per_page: 10,
+            category: categoryFilter || undefined,
+            search: searchQuery || undefined,
+          },
+        }),
+        apiClient.get('/community/contributors').catch(() => ({ data: { data: [] } })),
+        apiClient.get('/community/stats').catch(() => ({ data: { data: null } })),
+      ]);
       setPostsData(res.data.data);
+      setContributors(contribRes.data.data || []);
+      setCommunityStats(statsRes.data.data || null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load community discussions.'));
     }
@@ -149,6 +157,30 @@ export default function CommunityPage() {
 
       <ErrorAlert message={error} onDismiss={() => setError('')} />
       <SuccessAlert message={success} onDismiss={() => setSuccess('')} />
+
+      {communityStats && (
+        <section className="card">
+          <div className="action-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <span><strong>{communityStats.total_posts}</strong> Topics ({communityStats.resolved_posts} solved)</span>
+            <span><strong>{communityStats.verified_answers}</strong> Verified Agronomist Answers</span>
+            <span><strong>{communityStats.total_upvotes}</strong> Helpful Votes</span>
+          </div>
+        </section>
+      )}
+
+      {contributors.length > 0 && (
+        <section className="card">
+          <h3>Top Community Contributors</h3>
+          <div className="list-stack">
+            {contributors.slice(0, 5).map((c) => (
+              <div key={c.user_id} className="list-row">
+                <span><strong>{c.full_name}</strong> ({c.role})</span>
+                <span className="muted-sm">{c.verified_answers_count} verified • Score {c.reputation_score}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {showPostForm && canPost && (
         <section className="card">

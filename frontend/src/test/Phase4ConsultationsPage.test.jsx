@@ -85,6 +85,9 @@ describe('Phase 4 Expert Consultations Page', () => {
           },
         });
       }
+      if (url === '/consultations/12/followups') {
+        return Promise.resolve({ data: { data: [{ id: 1, task_title: 'Spray Propiconazole repeat', dosage_instruction: '1 ml/L', due_date: '2026-12-15', status: 'pending' }] } });
+      }
       return Promise.reject(new Error(`Unexpected GET ${url}`));
     });
   });
@@ -121,5 +124,8 @@ describe('Phase 4 Expert Consultations Page', () => {
     await waitFor(() => {
       expect(screen.getByText(/Monday: 09:00 - 12:00/i)).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Consultations' }));
+    expect(await screen.findByText('Spray Propiconazole repeat')).toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 """SQLAlchemy model registry imported by Alembic migrations."""
 
 from agrimind.extensions import db  # noqa: F401
+from agrimind.models.advisory_extras import ConsultationFollowupTask
 from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
 from agrimind.models.community import CommunityPost, CommunityReaction, CommunityReply
 from agrimind.models.consultation import (
@@ -96,6 +97,7 @@ __all__ = [
     "ExpertConsultation",
     "ConsultationMessage",
     "ExpertAvailabilitySlot",
+    "ConsultationFollowupTask",
     "CommunityPost",
     "CommunityReply",
     "CommunityReaction",
