@@ -17,6 +17,7 @@ import {
   Tractor,
   UserCircle,
   Users,
+  Wallet,
   Wrench,
   X,
 } from 'lucide-react';
@@ -55,6 +56,7 @@ export default function AppLayout() {
     { to: '/inventory', label: 'Inputs & Inventory', icon: Package, show: hasPermission('inventory:read') },
     { to: '/equipment', label: 'Equipment Rental', icon: Wrench, show: hasPermission('equipment:read') },
     { to: '/marketplace', label: 'Marketplace', icon: Store, show: hasPermission('marketplace:read') },
+    { to: '/finance', label: 'Farm Finance', icon: Wallet, show: hasPermission('finance:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

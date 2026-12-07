@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
 from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
@@ -105,3 +105,27 @@ def create_expense_budget():
     payload = budget_create_schema.load(request.get_json(silent=True) or {})
     data = FinanceService.create_budget(user, payload)
     return jsonify({"status": "ok", "data": data}), 201
+
+
+@finance_bp.get("/profitability")
+@permissions_required("finance:read")
+def get_profitability_report():
+    user = get_current_user()
+    data = FinanceService.get_profitability_report(
+        user, farm_id=_parse_int_arg("farm_id"), season=request.args.get("season")
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@finance_bp.get("/export.csv")
+@permissions_required("finance:read")
+def export_finance_csv():
+    user = get_current_user()
+    csv_body = FinanceService.export_transactions_csv(
+        user, farm_id=_parse_int_arg("farm_id"), season=request.args.get("season")
+    )
+    return Response(
+        csv_body,
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=agrimind_finance_ledger.csv"},
+    )
