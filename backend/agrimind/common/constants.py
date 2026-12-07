@@ -21,6 +21,7 @@ ROLE_DEFINITIONS = {
             "ai:models_manage",
             "soil:read",
             "soil:manage",
+            "soil:verify",
         ],
     },
     "farmer": {
@@ -52,6 +53,7 @@ ROLE_DEFINITIONS = {
             "ai:history_read",
             "soil:read",
             "soil:manage",
+            "soil:verify",
         ],
     },
     "field_officer": {
@@ -77,6 +79,7 @@ AI_TASK_TYPES = ("crop_recommendation", "disease_detection")
 DISEASE_SEVERITIES = ("healthy", "mild", "moderate", "severe")
 SOIL_TESTING_METHODS = ("lab", "field_kit", "sensor")
 SOIL_HEALTH_RATINGS = ("optimal", "moderate", "deficient", "critical")
+LAB_REPORT_STATUSES = ("pending", "verified", "rejected")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
