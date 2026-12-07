@@ -3,6 +3,7 @@
 from agrimind.extensions import db  # noqa: F401
 from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
+from agrimind.models.soil import SoilTest
 from agrimind.models.user import (
     AuditLog,
     PasswordResetToken,
@@ -26,4 +27,5 @@ __all__ = [
     "MLModel",
     "CropRecommendation",
     "DiseaseDetection",
+    "SoilTest",
 ]
