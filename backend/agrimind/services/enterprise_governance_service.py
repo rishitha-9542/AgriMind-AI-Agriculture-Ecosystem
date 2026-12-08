@@ -291,3 +291,95 @@ class EnterpriseGovernanceService:
             "quota_status": quota_status,
             "recent_audit_events": [a.to_dict() for a in recent_audits],
         }
+
+    @staticmethod
+    def _sanitize_csv_cell(value: object) -> str:
+        text = "" if value is None else str(value)
+        if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return f"'{text}"
+        return text
+
+    @staticmethod
+    def unified_compliance_export(user) -> dict:
+        from agrimind.models.carbon_ledger import CarbonCreditBatch, CarbonPracticeLog
+        from agrimind.models.marketplace_invoice import MarketplaceTaxInvoice
+        from agrimind.models.quality_grading import GrainQualityAssay
+        from agrimind.models.supply_contracts_settlement import CooperativePoolSettlement
+
+        base = EnterpriseGovernanceService.compliance_bundle()
+        batches = CarbonCreditBatch.query.all()
+        minted_tco2e = round(sum(float(b.net_credits_tco2e) for b in batches), 4)
+        retired_tco2e = round(sum(float(b.net_credits_tco2e) for b in batches if b.status == "retired"), 4)
+        verified_practices = CarbonPracticeLog.query.filter_by(verification_status="verified").count()
+
+        assays = GrainQualityAssay.query.all()
+        avg_assay_score = round(sum(float(a.overall_score or 0) for a in assays) / len(assays), 2) if assays else 0.0
+        active_policies = CropInsurancePolicy.query.filter_by(status="active").all()
+        total_sum_insured = round(sum(float(p.sum_insured) for p in active_policies), 2)
+        tax_invoices = MarketplaceTaxInvoice.query.all()
+        total_gst = round(sum(float(inv.total_tax_amount) for inv in tax_invoices), 2)
+        pool_settlements = CooperativePoolSettlement.query.count()
+
+        payload = {
+            **base,
+            "esg_carbon": {
+                "verified_practices_count": verified_practices,
+                "total_minted_tco2e": minted_tco2e,
+                "retired_tco2e": retired_tco2e,
+            },
+            "quality_assurance": {
+                "grain_assays_count": len(assays),
+                "avg_quality_score": avg_assay_score,
+            },
+            "risk_and_finance": {
+                "active_insurance_policies": len(active_policies),
+                "total_sum_insured_inr": total_sum_insured,
+                "gst_invoices_issued": len(tax_invoices),
+                "total_gst_collected_inr": total_gst,
+                "coop_pool_settlements_count": pool_settlements,
+            },
+        }
+        AuditService.log(
+            "enterprise.unified_compliance_exported",
+            "compliance_bundle",
+            entity_id="platform",
+            actor=user,
+            details={"minted_tco2e": minted_tco2e, "gst_invoices": len(tax_invoices)},
+        )
+        db.session.commit()
+        return payload
+
+    @staticmethod
+    def export_compliance_bundle_csv(user) -> tuple[str, str]:
+        import csv
+        import io
+
+        bundle = EnterpriseGovernanceService.unified_compliance_export(user)
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["domain", "metric", "value"])
+
+        rows: list[tuple[str, str, object]] = [
+            ("governance", "unresolved_sla_incidents", bundle["unresolved_sla_incidents"]),
+            ("governance", "tier_name", bundle["quota_status"]["quota"]["tier_name"]),
+            ("governance", "latest_quality_score_pct", (bundle.get("latest_quality_run") or {}).get("overall_score_pct", "N/A")),
+            ("esg_carbon", "verified_practices_count", bundle["esg_carbon"]["verified_practices_count"]),
+            ("esg_carbon", "total_minted_tco2e", bundle["esg_carbon"]["total_minted_tco2e"]),
+            ("esg_carbon", "retired_tco2e", bundle["esg_carbon"]["retired_tco2e"]),
+            ("quality_assurance", "grain_assays_count", bundle["quality_assurance"]["grain_assays_count"]),
+            ("quality_assurance", "avg_quality_score", bundle["quality_assurance"]["avg_quality_score"]),
+            ("risk_and_finance", "active_insurance_policies", bundle["risk_and_finance"]["active_insurance_policies"]),
+            ("risk_and_finance", "total_sum_insured_inr", bundle["risk_and_finance"]["total_sum_insured_inr"]),
+            ("risk_and_finance", "gst_invoices_issued", bundle["risk_and_finance"]["gst_invoices_issued"]),
+            ("risk_and_finance", "total_gst_collected_inr", bundle["risk_and_finance"]["total_gst_collected_inr"]),
+            ("risk_and_finance", "coop_pool_settlements_count", bundle["risk_and_finance"]["coop_pool_settlements_count"]),
+        ]
+        for dom, key, val in rows:
+            writer.writerow(
+                [
+                    EnterpriseGovernanceService._sanitize_csv_cell(dom),
+                    EnterpriseGovernanceService._sanitize_csv_cell(key),
+                    EnterpriseGovernanceService._sanitize_csv_cell(val),
+                ]
+            )
+        return "agrimind_unified_compliance_bundle.csv", buf.getvalue()

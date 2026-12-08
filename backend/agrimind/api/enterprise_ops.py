@@ -147,3 +147,23 @@ def update_sla_incident(incident_id: int):
 @permissions_required("reports:read")
 def get_compliance_bundle():
     return jsonify({"status": "ok", "data": EnterpriseGovernanceService.compliance_bundle()}), 200
+
+
+@enterprise_ops_bp.get("/governance/unified-bundle")
+@permissions_required("reports:read")
+def get_unified_compliance_bundle():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": EnterpriseGovernanceService.unified_compliance_export(user)}), 200
+
+
+@enterprise_ops_bp.get("/governance/unified-bundle.csv")
+@permissions_required("reports:read")
+def export_unified_compliance_csv():
+    user = get_current_user()
+    filename, csv_content = EnterpriseGovernanceService.export_compliance_bundle_csv(user)
+    return Response(
+        csv_content,
+        status=200,
+        mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

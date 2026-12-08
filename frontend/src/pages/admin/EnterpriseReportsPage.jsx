@@ -207,10 +207,29 @@ export default function EnterpriseReportsPage() {
   const handleFetchComplianceBundle = async () => {
     setError('');
     try {
-      const res = await apiClient.get('/reports/governance/compliance-bundle');
+      const res = await apiClient.get('/reports/governance/unified-bundle');
       setComplianceBundle(res.data?.data || null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to fetch compliance bundle.'));
+    }
+  };
+
+  const handleDownloadComplianceCsv = async () => {
+    setError('');
+    try {
+      const res = await apiClient.get('/reports/governance/unified-bundle.csv', { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'agrimind_unified_compliance_bundle.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setStatusMessage('Unified ESG & Governance compliance CSV exported.');
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to export compliance CSV.'));
     }
   };
 
@@ -537,6 +556,9 @@ export default function EnterpriseReportsPage() {
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleFetchComplianceBundle}>
                   Load Compliance Bundle
                 </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadComplianceCsv}>
+                  <Download size={14} /> Export ESG Compliance CSV
+                </button>
               </div>
             </div>
 
@@ -579,6 +601,8 @@ export default function EnterpriseReportsPage() {
                       unresolved_sla_incidents: complianceBundle.unresolved_sla_incidents,
                       tier_name: complianceBundle.quota_status?.quota?.tier_name,
                       latest_score: complianceBundle.latest_quality_run?.overall_score_pct,
+                      minted_tco2e: complianceBundle.esg_carbon?.total_minted_tco2e ?? 0,
+                      gst_invoices: complianceBundle.risk_and_finance?.gst_invoices_issued ?? 0,
                     },
                     null,
                     2
