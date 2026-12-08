@@ -10,4 +10,19 @@ export const precisionApi = {
   transitionPrescription: (id, status) =>
     apiClient.post(`/precision/prescriptions/${id}/transition`, { status }).then((r) => r.data.data),
   getPlotGeojson: (plotId) => apiClient.get(`/precision/plots/${plotId}/geojson`).then((r) => r.data.data),
+  listMissions: (params = {}) =>
+    apiClient.get('/precision/scouting/missions', { params }).then((r) => r.data.data.items),
+  createMission: (payload) => apiClient.post('/precision/scouting/missions', payload).then((r) => r.data.data),
+  addObservation: (missionId, payload) =>
+    apiClient.post(`/precision/scouting/missions/${missionId}/observations`, payload).then((r) => r.data.data),
+  submitMission: (missionId, findingsSummary = '') =>
+    apiClient
+      .post(`/precision/scouting/missions/${missionId}/submit`, { findings_summary: findingsSummary })
+      .then((r) => r.data.data),
+  signoffMission: (missionId, findingsSummary = '') =>
+    apiClient
+      .post(`/precision/scouting/missions/${missionId}/signoff`, { findings_summary: findingsSummary })
+      .then((r) => r.data.data),
+  getScoutingAnalytics: (params = {}) =>
+    apiClient.get('/precision/scouting/analytics', { params }).then((r) => r.data.data),
 };

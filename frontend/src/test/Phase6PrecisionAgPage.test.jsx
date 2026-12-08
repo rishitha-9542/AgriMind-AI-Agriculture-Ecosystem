@@ -53,6 +53,12 @@ describe('Phase 6 Precision Agriculture Spatial Hub', () => {
       if (url === '/precision/prescriptions') {
         return Promise.resolve({ data: { data: { items: [] } } });
       }
+      if (url === '/precision/scouting/missions') {
+        return Promise.resolve({ data: { data: { items: [] } } });
+      }
+      if (url === '/precision/scouting/analytics') {
+        return Promise.resolve({ data: { data: { total_missions: 0, signed_off_missions: 0, mean_severity_score: 0 } } });
+      }
       return Promise.resolve({ data: { data: {} } });
     });
 
