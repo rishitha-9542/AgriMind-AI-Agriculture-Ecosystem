@@ -10,14 +10,21 @@ from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.ai_schemas import CropRecommendSchema
 from agrimind.schemas.crop_rotation_schemas import RotationPlanCreateSchema, YieldSimulationSchema
+from agrimind.schemas.disease_intelligence_schemas import (
+    OutbreakAlertCreateSchema,
+    SprayProtocolGenerateSchema,
+)
 from agrimind.services.ai_prediction_service import AIPredictionService
 from agrimind.services.ai_registry_service import AIModelRegistryService
 from agrimind.services.crop_rotation_service import CropRotationService
+from agrimind.services.disease_intelligence_service import DiseaseIntelligenceService
 
 ai_bp = Blueprint("ai", __name__)
 crop_recommend_schema = CropRecommendSchema()
 rotation_plan_schema = RotationPlanCreateSchema()
 yield_sim_schema = YieldSimulationSchema()
+outbreak_create_schema = OutbreakAlertCreateSchema()
+spray_proto_schema = SprayProtocolGenerateSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -172,3 +179,73 @@ def simulate_crop_yield():
     payload = yield_sim_schema.load(request.get_json(silent=True) or {})
     data = CropRotationService.simulate_yield(payload)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@ai_bp.get("/disease-intel/outbreaks")
+@permissions_required("ai:history_read")
+def list_disease_outbreaks():
+    user = get_current_user()
+    items = DiseaseIntelligenceService.list_outbreaks(
+        user,
+        district=request.args.get("district"),
+        status=request.args.get("status"),
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@ai_bp.post("/disease-intel/outbreaks")
+@permissions_required("ai:predict")
+def create_disease_outbreak():
+    user = get_current_user()
+    payload = outbreak_create_schema.load(request.get_json(silent=True) or {})
+    record = DiseaseIntelligenceService.create_outbreak_alert(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@ai_bp.post("/disease-intel/outbreaks/scan")
+@permissions_required("ai:predict")
+def scan_district_outbreaks():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    farm_id = body.get("farm_id")
+    if not isinstance(farm_id, int) or farm_id < 1:
+        raise ApiError("Valid farm_id is required.", status_code=400, code="INVALID_FARM")
+    data = DiseaseIntelligenceService.scan_farm_district_outbreaks(user, farm_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@ai_bp.post("/disease-intel/outbreaks/<int:alert_id>/status")
+@permissions_required("ai:predict")
+def update_outbreak_status(alert_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    status = body.get("status")
+    if status not in {"monitoring", "active", "contained", "resolved"}:
+        raise ApiError("Invalid outbreak status.", status_code=400, code="INVALID_STATUS")
+    record = DiseaseIntelligenceService.update_outbreak_status(user, alert_id, status)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@ai_bp.get("/disease-intel/protocols")
+@permissions_required("ai:history_read")
+def list_spray_protocols():
+    user = get_current_user()
+    items = DiseaseIntelligenceService.list_protocols(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@ai_bp.post("/disease-intel/protocols/generate")
+@permissions_required("ai:predict")
+def generate_spray_protocol():
+    user = get_current_user()
+    payload = spray_proto_schema.load(request.get_json(silent=True) or {})
+    record = DiseaseIntelligenceService.generate_protocol(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@ai_bp.post("/disease-intel/protocols/<int:protocol_id>/advance-step")
+@permissions_required("ai:predict")
+def advance_spray_protocol_step(protocol_id: int):
+    user = get_current_user()
+    record = DiseaseIntelligenceService.advance_protocol_step(user, protocol_id)
+    return jsonify({"status": "ok", "data": record}), 200
