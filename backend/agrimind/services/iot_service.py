@@ -15,6 +15,7 @@ from agrimind.models.iot import (
     IotAlertRule,
     IotDevice,
     IotDeviceCalibrationLog,
+    IotEdgeGatewaySync,
     IotRuleAlertEvent,
     IotSensorReading,
 )
@@ -837,6 +838,92 @@ class IotService:
         )
         db.session.commit()
         return alert.to_dict()
+
+    @staticmethod
+    def sync_edge_gateway_batch(user: User, payload: dict) -> dict:
+        farm_id = payload.get("farm_id")
+        if not isinstance(farm_id, int) or farm_id < 1:
+            raise ApiError("Valid farm_id is required.", status_code=400, code="INVALID_FARM")
+        farm = FarmRepository.get_by_id(farm_id)
+        if not farm:
+            _raise_farm_missing()
+        FarmService._ensure_farm_write_access(user, farm)
+
+        gateway_uid = str(payload.get("gateway_uid") or "").strip()[:64]
+        batch_uid = str(payload.get("sync_batch_uid") or "").strip()[:80]
+        packets = payload.get("packets") or []
+        if not gateway_uid or not batch_uid or not isinstance(packets, list) or not packets:
+            raise ApiError("gateway_uid, sync_batch_uid, and non-empty packets list are required.", status_code=400, code="INVALID_GATEWAY_SYNC")
+
+        existing = IotEdgeGatewaySync.query.filter_by(sync_batch_uid=batch_uid).first()
+        if existing:
+            if existing.farm_id != farm.id:
+                raise ApiError("sync_batch_uid belongs to another farm.", status_code=409, code="DUPLICATE_BATCH_UID")
+            res = existing.to_dict()
+            res["duplicate_replayed"] = True
+            return res
+
+        ingested = 0
+        anomalies = 0
+        rssi_vals: list[int] = []
+        for pkt in packets[:100]:
+            dev_uid = str(pkt.get("device_uid") or "").strip()
+            dev = IotDevice.query.filter_by(device_uid=dev_uid, farm_id=farm.id).first()
+            if not dev:
+                continue
+            saved = IotService._persist_reading(dev, pkt)
+            ingested += 1
+            if saved.get("is_anomaly"):
+                anomalies += 1
+            if saved.get("rssi_dbm") is not None:
+                rssi_vals.append(int(saved["rssi_dbm"]))
+
+        sync_rec = IotEdgeGatewaySync(
+            farm_id=farm.id,
+            synced_by_id=user.id,
+            gateway_uid=gateway_uid,
+            sync_batch_uid=batch_uid,
+            packets_received=len(packets),
+            packets_ingested=ingested,
+            anomalies_detected=anomalies,
+            avg_rssi_dbm=round(sum(rssi_vals) / len(rssi_vals)) if rssi_vals else None,
+            latency_ms=payload.get("latency_ms"),
+            status="completed",
+            synced_at=utcnow(),
+        )
+        db.session.add(sync_rec)
+        db.session.flush()
+        AuditService.log(
+            action="iot.edge_gateway_synced",
+            entity_type="iot_edge_gateway_sync",
+            entity_id=sync_rec.id,
+            actor=user,
+            details={"gateway_uid": gateway_uid, "batch_uid": batch_uid, "ingested": ingested},
+        )
+        db.session.commit()
+        res = sync_rec.to_dict()
+        res["duplicate_replayed"] = False
+        return res
+
+    @staticmethod
+    def list_edge_gateway_syncs(user: User, farm_id: int | None = None) -> list[dict]:
+        query = IotEdgeGatewaySync.query
+        if farm_id is not None:
+            farm = FarmRepository.get_by_id(farm_id)
+            if not farm:
+                _raise_farm_missing()
+            FarmService._ensure_farm_read_access(user, farm)
+            query = query.filter(IotEdgeGatewaySync.farm_id == farm_id)
+        else:
+            accessible = IotService._accessible_farm_ids(user)
+            if accessible is not None:
+                if not accessible:
+                    return []
+                query = query.filter(IotEdgeGatewaySync.farm_id.in_(accessible))
+        return [
+            r.to_dict()
+            for r in query.order_by(IotEdgeGatewaySync.synced_at.desc(), IotEdgeGatewaySync.id.desc()).limit(30).all()
+        ]
 
 
 def _raise_farm_missing():

@@ -119,6 +119,7 @@ export default function IotTelemetryPage() {
   const [readingsData, setReadingsData] = useState({ items: [], pagination: null });
   const [rules, setRules] = useState([]);
   const [ruleAlerts, setRuleAlerts] = useState([]);
+  const [gatewaySyncs, setGatewaySyncs] = useState([]);
   const [automations, setAutomations] = useState([]);
   const [automationExecutions, setAutomationExecutions] = useState([]);
   const [automationSummary, setAutomationSummary] = useState(null);
@@ -166,7 +167,7 @@ export default function IotTelemetryPage() {
         const params = { page, per_page: 12 };
         if (selectedFarmId) params.farm_id = selectedFarmId;
 
-        const [farmsRes, devicesRes, readingsRes, rulesRes, autosRes, autoExecRes, autoSummaryRes, healthRes, ruleAlertsRes] = await Promise.all([
+        const [farmsRes, devicesRes, readingsRes, rulesRes, autosRes, autoExecRes, autoSummaryRes, healthRes, ruleAlertsRes, gwSyncsRes] = await Promise.all([
           apiClient.get('/farms', { params: { per_page: 50 } }).then((r) => r.data.data.items || []),
           iotApi.listDevices(params),
           iotApi.listReadings({ ...params, anomalies_only: anomaliesOnly ? 'true' : undefined }),
@@ -176,6 +177,7 @@ export default function IotTelemetryPage() {
           iotApi.getAutomationSummary(selectedFarmId ? { farm_id: selectedFarmId } : {}),
           Promise.resolve(iotApi.getFleetHealth?.(selectedFarmId ? { farm_id: selectedFarmId } : {})).catch(() => null),
           Promise.resolve(iotApi.listRuleAlerts?.(selectedFarmId ? { farm_id: selectedFarmId } : {})).catch(() => []),
+          Promise.resolve(iotApi.listGatewaySyncs?.(selectedFarmId ? { farm_id: selectedFarmId } : {})).catch(() => []),
         ]);
 
         setFarms(farmsRes);
@@ -183,6 +185,7 @@ export default function IotTelemetryPage() {
         setReadingsData(readingsRes);
         setRules(rulesRes || []);
         setRuleAlerts(ruleAlertsRes || []);
+        setGatewaySyncs(gwSyncsRes || []);
         setAutomations(autosRes || []);
         setAutomationExecutions(autoExecRes?.items || []);
         setAutomationSummary(autoSummaryRes || null);
@@ -900,6 +903,30 @@ export default function IotTelemetryPage() {
             </table>
           </div>
           <PaginationBar pagination={readingsData.pagination} onPageChange={(p) => loadWorkspace(p)} />
+
+          <div style={{ marginTop: '1rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem' }}>
+            <h4>Edge LoRaWAN / MQTT Gateway Store-and-Forward Syncs</h4>
+            {gatewaySyncs.length === 0 ? (
+              <p className="muted-sm">No field edge gateway sync batches logged yet.</p>
+            ) : (
+              <div className="list-stack" style={{ marginTop: '0.5rem' }}>
+                {gatewaySyncs.slice(0, 6).map((gw) => (
+                  <div key={gw.id} className="list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <strong>
+                        <code>{gw.gateway_uid}</code> · Batch <code>{gw.sync_batch_uid}</code>
+                      </strong>
+                      <div className="muted-sm">
+                        Ingested {gw.packets_ingested}/{gw.packets_received} packets · Anomalies: {gw.anomalies_detected} · Avg RSSI:{' '}
+                        {gw.avg_rssi_dbm ?? '—'} dBm
+                      </div>
+                    </div>
+                    <StatusBadge status={gw.status === 'completed' ? 'active' : 'warning'} label={gw.status} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -258,3 +258,43 @@ class IotRuleAlertEvent(TimestampMixin, db.Model):
             "message": self.message,
             "triggered_at": self.triggered_at.isoformat() if self.triggered_at else None,
         }
+
+
+class IotEdgeGatewaySync(TimestampMixin, db.Model):
+    """Idempotent store-and-forward edge LoRaWAN/MQTT gateway synchronization ledger."""
+
+    __tablename__ = "iot_edge_gateway_syncs"
+    __table_args__ = (
+        db.UniqueConstraint("sync_batch_uid", name="uq_iot_gateway_sync_batch_uid"),
+    )
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    synced_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    gateway_uid = db.Column(db.String(64), nullable=False, index=True)
+    sync_batch_uid = db.Column(db.String(80), nullable=False, index=True)
+    packets_received = db.Column(db.Integer, nullable=False, default=0)
+    packets_ingested = db.Column(db.Integer, nullable=False, default=0)
+    anomalies_detected = db.Column(db.Integer, nullable=False, default=0)
+    avg_rssi_dbm = db.Column(db.Integer, nullable=True)
+    latency_ms = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(30), nullable=False, default="completed", index=True)
+    synced_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "gateway_uid": self.gateway_uid,
+            "sync_batch_uid": self.sync_batch_uid,
+            "packets_received": self.packets_received,
+            "packets_ingested": self.packets_ingested,
+            "anomalies_detected": self.anomalies_detected,
+            "avg_rssi_dbm": self.avg_rssi_dbm,
+            "latency_ms": self.latency_ms,
+            "status": self.status,
+            "synced_at": self.synced_at.isoformat() if self.synced_at else None,
+        }

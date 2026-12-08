@@ -253,6 +253,23 @@ def update_rule_alert_status(alert_id: int):
     return jsonify({"status": "ok", "data": record}), 200
 
 
+@iot_bp.get("/gateways/sync")
+@permissions_required("iot:read")
+def list_edge_gateway_syncs():
+    user = get_current_user()
+    items = IotService.list_edge_gateway_syncs(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@iot_bp.post("/gateways/sync")
+@permissions_required("iot:manage")
+def sync_edge_gateway_batch():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    rec = IotService.sync_edge_gateway_batch(user, body)
+    return jsonify({"status": "ok", "data": rec}), 201
+
+
 @iot_bp.get("/automations")
 @permissions_required("iot:read")
 def list_automations():
