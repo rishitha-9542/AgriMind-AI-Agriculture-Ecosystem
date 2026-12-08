@@ -1,5 +1,9 @@
 """Deterministic soil health diagnostics, nutrient sufficiency scoring, amendment planning, and trend analysis."""
 
+from pathlib import Path
+import sys
+
+from agrimind.common.errors import ApiError
 from agrimind.extensions import db
 from agrimind.models.farm import Farm
 from agrimind.models.soil import SoilLabReport, SoilTest
@@ -7,6 +11,12 @@ from agrimind.models.user import User
 from agrimind.repositories.farm_repository import PlotRepository
 from agrimind.repositories.soil_repository import _apply_farm_scope
 from agrimind.services.farm_service import FarmService
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from ml.inference.soil_trend_intelligence import analyze_soil_health_trends  # noqa: E402
 
 # Crop baseline target NPK ranges (kg/ha) and optimal pH window
 CROP_TARGET_PROFILES = {
@@ -400,6 +410,24 @@ class SoilAnalysisService:
                 }
             )
         return recs
+
+    @classmethod
+    def get_plot_trend_intelligence(cls, user: User, plot_id: int) -> dict:
+        plot = PlotRepository.get_by_id(plot_id)
+        if not plot:
+            raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, plot.farm)
+        rows = (
+            SoilTest.query.filter_by(plot_id=plot.id)
+            .order_by(SoilTest.sample_date.asc(), SoilTest.id.asc())
+            .all()
+        )
+        serialized = [r.to_dict() for r in rows]
+        intel = analyze_soil_health_trends(serialized)
+        intel["plot_id"] = plot.id
+        intel["plot_name"] = plot.name
+        intel["farm_id"] = plot.farm_id
+        return intel
 
 
 def count_soil_tables_for_healthcheck() -> int:

@@ -50,6 +50,7 @@ export default function SoilManagementPage() {
 
   const [overview, setOverview] = useState(null);
   const [analysis, setAnalysis] = useState(null);
+  const [trendIntel, setTrendIntel] = useState(null);
   const [testsData, setTestsData] = useState({ items: [], pagination: null });
   const [testsPage, setTestsPage] = useState(1);
   const [reportsData, setReportsData] = useState({ items: [], pagination: null });
@@ -98,13 +99,18 @@ export default function SoilManagementPage() {
   const loadAnalysis = useCallback(async (plotId, crop) => {
     if (!plotId) {
       setAnalysis(null);
+      setTrendIntel(null);
       return;
     }
     try {
-      const res = await apiClient.get(`/soil/plots/${plotId}/analysis`, {
-        params: crop ? { target_crop: crop } : undefined,
-      });
-      setAnalysis(res.data.data);
+      const [anRes, trendRes] = await Promise.all([
+        apiClient.get(`/soil/plots/${plotId}/analysis`, {
+          params: crop ? { target_crop: crop } : undefined,
+        }),
+        apiClient.get(`/soil/plots/${plotId}/trend-intelligence`).catch(() => ({ data: { data: null } })),
+      ]);
+      setAnalysis(anRes.data.data);
+      setTrendIntel(trendRes.data?.data || null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to analyze soil health for plot.'));
     }
@@ -459,6 +465,60 @@ export default function SoilManagementPage() {
                   </table>
                 </div>
               </div>
+
+              {trendIntel && (
+                <div className="card-inset">
+                  <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+                    <strong>Nutrient Velocity & Soil Degradation Radar</strong>
+                    <StatusBadge
+                      status={trendIntel.trajectory_score >= 80 ? 'optimal' : trendIntel.trajectory_score >= 60 ? 'warning' : 'critical'}
+                      label={`Score ${trendIntel.trajectory_score} (${trendIntel.trajectory_status})`}
+                    />
+                  </div>
+                  {(trendIntel.early_warnings || []).length > 0 && (
+                    <ul className="advice-list" style={{ marginTop: 8 }}>
+                      {trendIntel.early_warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {(trendIntel.metric_trends || []).length > 0 && (
+                    <div className="table-wrap" style={{ marginTop: 8 }}>
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Metric</th>
+                            <th>Baseline -&gt; Latest</th>
+                            <th>30-Day Slope</th>
+                            <th>Direction</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {trendIntel.metric_trends.map((m) => (
+                            <tr key={m.metric}>
+                              <td>{m.label}</td>
+                              <td>
+                                {m.first_value} -&gt; {m.latest_value} ({m.total_delta >= 0 ? '+' : ''}
+                                {m.total_delta})
+                              </td>
+                              <td>
+                                {m.slope_per_30d >= 0 ? '+' : ''}
+                                {m.slope_per_30d} / 30d
+                              </td>
+                              <td>
+                                <StatusBadge
+                                  status={m.direction === 'improving' ? 'optimal' : m.direction === 'declining' ? 'critical' : 'info'}
+                                  label={m.direction}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </section>

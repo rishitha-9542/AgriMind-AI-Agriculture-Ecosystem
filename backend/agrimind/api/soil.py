@@ -163,3 +163,11 @@ def analyze_plot_soil(plot_id: int):
     target_crop = request.args.get("target_crop")
     data = SoilAnalysisService.analyze_plot(user, plot_id, target_crop=target_crop)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@soil_bp.get("/plots/<int:plot_id>/trend-intelligence")
+@permissions_required("soil:read")
+def get_plot_trend_intelligence(plot_id: int):
+    user = get_current_user()
+    data = SoilAnalysisService.get_plot_trend_intelligence(user, plot_id)
+    return jsonify({"status": "ok", "data": data}), 200
