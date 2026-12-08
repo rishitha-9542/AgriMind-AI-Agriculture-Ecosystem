@@ -15,6 +15,8 @@ from agrimind.schemas.finance_schemas import (
     FinanceTransactionCreateSchema,
     FinanceTransactionUpdateSchema,
 )
+from agrimind.schemas.finance_forecast_schemas import ForecastGenerateSchema, ForecastScenarioCreateSchema
+from agrimind.services.cashflow_forecast_service import CashflowForecastService
 from agrimind.services.finance_credit_service import FinanceCreditService
 from agrimind.services.finance_service import FinanceService
 
@@ -25,6 +27,8 @@ budget_create_schema = FarmExpenseBudgetCreateSchema()
 loan_create_schema = FarmLoanCreateSchema()
 repayment_schema = FarmLoanRepaymentSchema()
 breakeven_schema = BreakEvenAnalysisSchema()
+forecast_gen_schema = ForecastGenerateSchema()
+scenario_create_schema = ForecastScenarioCreateSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -172,3 +176,45 @@ def calculate_breakeven():
     payload = breakeven_schema.load(request.get_json(silent=True) or {})
     data = FinanceCreditService.calculate_breakeven(user, payload)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@finance_bp.get("/forecasts")
+@permissions_required("finance:read")
+def list_cashflow_forecasts():
+    user = get_current_user()
+    items = CashflowForecastService.list_forecasts(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@finance_bp.post("/forecasts/generate")
+@permissions_required("finance:manage")
+def generate_cashflow_forecast():
+    user = get_current_user()
+    payload = forecast_gen_schema.load(request.get_json(silent=True) or {})
+    record = CashflowForecastService.generate_forecast(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@finance_bp.get("/forecasts/<int:forecast_id>")
+@permissions_required("finance:read")
+def get_cashflow_forecast(forecast_id: int):
+    user = get_current_user()
+    record = CashflowForecastService.get_forecast(user, forecast_id)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@finance_bp.post("/forecasts/<int:forecast_id>/scenarios")
+@permissions_required("finance:manage")
+def create_forecast_scenario(forecast_id: int):
+    user = get_current_user()
+    payload = scenario_create_schema.load(request.get_json(silent=True) or {})
+    record = CashflowForecastService.run_stress_scenario(user, forecast_id, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@finance_bp.delete("/forecasts/<int:forecast_id>")
+@permissions_required("finance:manage")
+def delete_cashflow_forecast(forecast_id: int):
+    user = get_current_user()
+    CashflowForecastService.delete_forecast(user, forecast_id)
+    return jsonify({"status": "ok", "data": {"deleted": True, "id": forecast_id}}), 200
