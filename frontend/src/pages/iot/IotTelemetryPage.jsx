@@ -121,6 +121,7 @@ export default function IotTelemetryPage() {
   const [automations, setAutomations] = useState([]);
   const [automationExecutions, setAutomationExecutions] = useState([]);
   const [automationSummary, setAutomationSummary] = useState(null);
+  const [fleetHealth, setFleetHealth] = useState(null);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [anomaliesOnly, setAnomaliesOnly] = useState(false);
@@ -158,7 +159,7 @@ export default function IotTelemetryPage() {
         const params = { page, per_page: 12 };
         if (selectedFarmId) params.farm_id = selectedFarmId;
 
-        const [farmsRes, devicesRes, readingsRes, rulesRes, autosRes, autoExecRes, autoSummaryRes] = await Promise.all([
+        const [farmsRes, devicesRes, readingsRes, rulesRes, autosRes, autoExecRes, autoSummaryRes, healthRes] = await Promise.all([
           apiClient.get('/farms', { params: { per_page: 50 } }).then((r) => r.data.data.items || []),
           iotApi.listDevices(params),
           iotApi.listReadings({ ...params, anomalies_only: anomaliesOnly ? 'true' : undefined }),
@@ -166,6 +167,7 @@ export default function IotTelemetryPage() {
           iotApi.listAutomations(selectedFarmId ? { farm_id: selectedFarmId } : {}),
           iotApi.listAutomationExecutions({ page: 1, per_page: 12, farm_id: selectedFarmId || undefined }),
           iotApi.getAutomationSummary(selectedFarmId ? { farm_id: selectedFarmId } : {}),
+          Promise.resolve(iotApi.getFleetHealth?.(selectedFarmId ? { farm_id: selectedFarmId } : {})).catch(() => null),
         ]);
 
         setFarms(farmsRes);
@@ -175,6 +177,7 @@ export default function IotTelemetryPage() {
         setAutomations(autosRes || []);
         setAutomationExecutions(autoExecRes?.items || []);
         setAutomationSummary(autoSummaryRes || null);
+        setFleetHealth(healthRes || null);
 
         if (farmsRes.length > 0) {
           const defaultFarm = selectedFarmId || String(farmsRes[0].id);
@@ -335,6 +338,22 @@ export default function IotTelemetryPage() {
     }
   };
 
+  const handleHeartbeatSweep = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await iotApi.runHeartbeatSweep(selectedFarmId ? { farm_id: Number(selectedFarmId) } : {});
+      setSuccess(
+        `Heartbeat sweep checked ${res.checked_count} node(s); marked ${res.marked_offline_count} stale node(s) offline.`
+      );
+      await loadWorkspace(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to run device heartbeat sweep.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCreateAutomation = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -469,6 +488,22 @@ export default function IotTelemetryPage() {
         <StatCard title="Low Battery (<20%)" value={lowBatteryCount} icon={Activity} />
         <StatCard title="Anomalies (Recent)" value={anomalyCount} icon={AlertTriangle} />
       </div>
+
+      {fleetHealth && (
+        <div className="card" style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <div className="muted-sm">
+            <strong>Fleet Health Diagnostic:</strong> Avg Battery:{' '}
+            {fleetHealth.avg_battery_pct != null ? `${fleetHealth.avg_battery_pct}%` : '—'} • Weak RSSI (&lt;-85 dBm):{' '}
+            {fleetHealth.weak_signal_count} • Offline: {fleetHealth.offline_count} • Stale Online:{' '}
+            <strong>{fleetHealth.stale_online_count}</strong>
+          </div>
+          {canManage && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleHeartbeatSweep} disabled={busy}>
+              Run Heartbeat Sweep
+            </button>
+          )}
+        </div>
+      )}
 
       {showRegisterForm && canManage && (
         <form className="card form-card" onSubmit={handleRegisterDevice}>

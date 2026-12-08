@@ -23,4 +23,10 @@ export const iotApi = {
     apiClient.get('/iot/automations/executions', { params }).then((r) => r.data.data),
   getAutomationSummary: (params = {}) =>
     apiClient.get('/iot/automations/summary', { params }).then((r) => r.data.data),
+  getFleetHealth: (params = {}) =>
+    apiClient.get('/iot/devices/fleet-health', { params }).then((r) => r.data.data),
+  runHeartbeatSweep: (payload = {}) =>
+    apiClient.post('/iot/devices/heartbeat-sweep', payload).then((r) => r.data.data),
+  ingestBatch: (payload) =>
+    apiClient.post('/iot/telemetry/batch', payload).then((r) => r.data.data),
 };
