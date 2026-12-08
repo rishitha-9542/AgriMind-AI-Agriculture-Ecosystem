@@ -43,6 +43,11 @@ from agrimind.models.field_scouting import ScoutingMission, ScoutingObservation
 from agrimind.models.finance_forecast import FinancialForecast, ForecastScenario
 from agrimind.models.crop_insurance import CropInsurancePolicy, InsuranceClaim
 from agrimind.models.warehouse_traceability import TraceabilityEvent, WarehouseStorageLot
+from agrimind.models.supply_contracts import (
+    CooperativePoolOffer,
+    ForwardContract,
+    MandiPriceBenchmark,
+)
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -140,4 +145,7 @@ __all__ = [
     "InsuranceClaim",
     "WarehouseStorageLot",
     "TraceabilityEvent",
+    "ForwardContract",
+    "CooperativePoolOffer",
+    "MandiPriceBenchmark",
 ]

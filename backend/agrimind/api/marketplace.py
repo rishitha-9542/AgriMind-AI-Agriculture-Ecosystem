@@ -17,9 +17,15 @@ from agrimind.schemas.marketplace_schemas import (
     MarketplaceReviewCreateSchema,
 )
 from agrimind.schemas.traceability_schemas import TraceabilityEventCreateSchema, WarehouseLotCreateSchema
+from agrimind.schemas.supply_contracts_schemas import (
+    CooperativePoolCreateSchema,
+    ForwardContractCreateSchema,
+    MandiBenchmarkCreateSchema,
+)
 from agrimind.services.marketplace_engagement_service import MarketplaceEngagementService
 from agrimind.services.marketplace_order_service import MarketplaceOrderService, MarketplacePaymentService
 from agrimind.services.marketplace_service import MarketplaceCatalogService
+from agrimind.services.supply_contracts_service import SupplyContractsService
 from agrimind.services.traceability_service import TraceabilityService
 
 marketplace_bp = Blueprint("marketplace", __name__)
@@ -34,6 +40,9 @@ offer_create_schema = MarketplaceOfferCreateSchema()
 offer_respond_schema = MarketplaceOfferRespondSchema()
 lot_create_schema = WarehouseLotCreateSchema()
 trace_event_schema = TraceabilityEventCreateSchema()
+contract_create_schema = ForwardContractCreateSchema()
+pool_create_schema = CooperativePoolCreateSchema()
+mandi_create_schema = MandiBenchmarkCreateSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -245,4 +254,100 @@ def add_traceability_event(lot_id: int):
 @permissions_required("marketplace:read")
 def verify_traceability_passport(batch_code: str):
     data = TraceabilityService.verify_passport(batch_code)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.get("/contracts")
+@permissions_required("marketplace:read")
+def list_forward_contracts():
+    items = SupplyContractsService.list_contracts(
+        crop_name=request.args.get("crop_name"), status=request.args.get("status")
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@marketplace_bp.post("/contracts")
+@permissions_required("marketplace:buy")
+def create_forward_contract():
+    user = get_current_user()
+    payload = contract_create_schema.load(request.get_json(silent=True) or {})
+    record = SupplyContractsService.create_contract(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@marketplace_bp.post("/contracts/<int:contract_id>/accept")
+@permissions_required("marketplace:sell")
+def accept_forward_contract(contract_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    farm_id = body.get("farm_id")
+    if not isinstance(farm_id, int) or farm_id < 1:
+        raise ApiError("Valid farm_id is required.", status_code=400, code="INVALID_FARM")
+    record = SupplyContractsService.accept_contract(user, contract_id, farm_id)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@marketplace_bp.post("/contracts/<int:contract_id>/fulfill")
+@permissions_required("marketplace:sell")
+def fulfill_forward_contract(contract_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    qty = float(body.get("delivered_quantity_kg", 0))
+    record = SupplyContractsService.fulfill_contract(user, contract_id, qty)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@marketplace_bp.get("/pools")
+@permissions_required("marketplace:read")
+def list_coop_pools():
+    items = SupplyContractsService.list_pools(district=request.args.get("district"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@marketplace_bp.post("/pools")
+@permissions_required("marketplace:sell")
+def create_coop_pool():
+    user = get_current_user()
+    payload = pool_create_schema.load(request.get_json(silent=True) or {})
+    record = SupplyContractsService.create_pool(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@marketplace_bp.post("/pools/<int:pool_id>/pledge")
+@permissions_required("marketplace:sell")
+def pledge_coop_pool(pool_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    farm_id = body.get("farm_id")
+    qty = float(body.get("quantity_kg", 0))
+    if not isinstance(farm_id, int) or farm_id < 1:
+        raise ApiError("Valid farm_id is required.", status_code=400, code="INVALID_FARM")
+    record = SupplyContractsService.pledge_to_pool(user, pool_id, farm_id, qty)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@marketplace_bp.get("/mandi-benchmarks")
+@permissions_required("marketplace:read")
+def list_mandi_benchmarks():
+    items = SupplyContractsService.list_benchmarks(crop_name=request.args.get("crop_name"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@marketplace_bp.post("/mandi-benchmarks")
+@permissions_required("marketplace:sell")
+def create_mandi_benchmark():
+    user = get_current_user()
+    payload = mandi_create_schema.load(request.get_json(silent=True) or {})
+    record = SupplyContractsService.add_benchmark(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@marketplace_bp.get("/mandi-benchmarks/parity")
+@permissions_required("marketplace:read")
+def get_mandi_parity():
+    crop = request.args.get("crop_name", "")
+    price = _parse_float_arg("offered_price_per_kg")
+    if not crop or price is None:
+        raise ApiError("crop_name and offered_price_per_kg are required.", status_code=400, code="INVALID_PARAMS")
+    data = SupplyContractsService.get_contract_parity(crop, price)
     return jsonify({"status": "ok", "data": data}), 200
