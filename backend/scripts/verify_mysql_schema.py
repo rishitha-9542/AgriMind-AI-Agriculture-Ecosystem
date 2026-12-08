@@ -129,6 +129,8 @@ EXPECTED_CORE_TABLES = {
     "cashflow_hedge_plans",
     "tenant_usage_snapshots",
     "carbon_credit_transfers",
+    # Phase 7D Security & Automation Resilience tables (migration 20261208_0067)
+    "automation_webhook_deliveries",
 }
 
 
