@@ -18,4 +18,8 @@ export const financeForecastApi = {
     apiClient.post(`/finance/insurance/claims/${claimId}/transition`, payload).then((r) => r.data.data),
   runFarmParametricAudit: (farmId, payload = {}) =>
     apiClient.post(`/finance/insurance/farms/${farmId}/parametric-audit`, payload).then((r) => r.data.data),
+  listHedgePlans: (forecastId) =>
+    apiClient.get(`/finance/forecasts/${forecastId}/hedge-plans`).then((r) => r.data.data.items),
+  createHedgePlan: (forecastId, payload) =>
+    apiClient.post(`/finance/forecasts/${forecastId}/hedge-plans`, payload).then((r) => r.data.data),
 };

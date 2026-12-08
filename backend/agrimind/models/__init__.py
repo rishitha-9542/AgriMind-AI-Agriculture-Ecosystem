@@ -56,6 +56,7 @@ from agrimind.models.disease_intelligence import DiseaseOutbreakAlert, Preventiv
 from agrimind.models.precision_ag import PlotGeoZone, PrecisionApplicationLog, VariableRatePrescription
 from agrimind.models.field_scouting import ScoutingMission, ScoutingObservation
 from agrimind.models.finance_forecast import FinancialForecast, ForecastScenario
+from agrimind.models.finance_hedging import CashflowHedgePlan
 from agrimind.models.crop_insurance import CropInsurancePolicy, InsuranceClaim
 from agrimind.models.warehouse_traceability import TraceabilityEvent, WarehouseStorageLot
 from agrimind.models.supply_contracts import (
@@ -181,6 +182,7 @@ __all__ = [
     "ScoutingObservation",
     "FinancialForecast",
     "ForecastScenario",
+    "CashflowHedgePlan",
     "CropInsurancePolicy",
     "InsuranceClaim",
     "WarehouseStorageLot",
