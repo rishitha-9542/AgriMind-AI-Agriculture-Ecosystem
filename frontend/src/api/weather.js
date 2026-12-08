@@ -19,4 +19,10 @@ export const weatherApi = {
   createPlan: (payload) => apiClient.post('/weather/resilience/plans', payload).then((r) => r.data.data),
   transitionPlan: (id, payload) =>
     apiClient.post(`/weather/resilience/plans/${id}/transition`, payload).then((r) => r.data.data),
+  scanExtremes: (farmId) =>
+    apiClient.post(`/weather/farms/${farmId}/extremes-scan`, {}).then((r) => r.data.data),
+  listExtremes: (farmId) =>
+    apiClient.get(`/weather/farms/${farmId}/extremes`).then((r) => r.data.data.items),
+  resolveExtreme: (eventId) =>
+    apiClient.post(`/weather/extremes/${eventId}/resolve`, {}).then((r) => r.data.data),
 };

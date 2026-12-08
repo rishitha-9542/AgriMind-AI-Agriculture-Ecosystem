@@ -94,6 +94,7 @@ export default function WeatherClimatePage() {
   const [assessments, setAssessments] = useState([]);
   const [plans, setPlans] = useState([]);
   const [playbooks, setPlaybooks] = useState([]);
+  const [extremes, setExtremes] = useState([]);
   const [obsForm, setObsForm] = useState(INITIAL_OBS);
   const [assessForm, setAssessForm] = useState({ season: 'kharif', assessment_year: 2026, drainage_readiness_score: 70 });
 
@@ -121,13 +122,14 @@ export default function WeatherClimatePage() {
         const params = { page, per_page: 12 };
         if (activeFarmId) params.farm_id = activeFarmId;
 
-        const [obsRes, advRes, sumRes, assessRes, plansRes, playRes] = await Promise.all([
+        const [obsRes, advRes, sumRes, assessRes, plansRes, playRes, extRes] = await Promise.all([
           weatherApi.listObservations(params),
           weatherApi.listAdvisories(activeFarmId ? { farm_id: activeFarmId } : {}),
           activeFarmId ? weatherApi.getFarmSummary(activeFarmId, 14) : Promise.resolve(null),
           weatherApi.listAssessments(activeFarmId ? { farm_id: activeFarmId } : {}),
           weatherApi.listPlans(activeFarmId ? { farm_id: activeFarmId } : {}),
           weatherApi.listPlaybooks(),
+          activeFarmId ? Promise.resolve(weatherApi.listExtremes?.(activeFarmId)).catch(() => []) : Promise.resolve([]),
         ]);
 
         setObservationsData(obsRes);
@@ -136,6 +138,7 @@ export default function WeatherClimatePage() {
         setAssessments(assessRes || []);
         setPlans(plansRes || []);
         setPlaybooks(playRes || []);
+        setExtremes(extRes || []);
       } catch (err) {
         setError(extractErrorMessage(err, 'Failed to load Weather & Climate Risk module.'));
       } finally {
@@ -195,6 +198,35 @@ export default function WeatherClimatePage() {
       await loadWeather(1);
     } catch (err) {
       setError(extractErrorMessage(err, 'No IoT weather telemetry found to sync for this farm.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleScanExtremes = async () => {
+    if (!selectedFarmId) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await weatherApi.scanExtremes(selectedFarmId);
+      setSuccess(`Microclimate scan complete: ${res.new_events_count} new extreme hazard(s) detected.`);
+      await loadWeather(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to scan frost/heatwave thresholds.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResolveExtreme = async (eventId) => {
+    setBusy(true);
+    setError('');
+    try {
+      await weatherApi.resolveExtreme(eventId);
+      setSuccess('Extreme weather alert marked resolved.');
+      await loadWeather(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to resolve extreme weather alert.'));
     } finally {
       setBusy(false);
     }
@@ -307,9 +339,14 @@ export default function WeatherClimatePage() {
             ))}
           </select>
           {canManage && selectedFarmId && (
-            <button type="button" className="btn btn-secondary" onClick={handleSyncIot} disabled={busy}>
-              <RefreshCw size={15} /> Sync IoT Weather Node
-            </button>
+            <>
+              <button type="button" className="btn btn-secondary" onClick={handleSyncIot} disabled={busy}>
+                <RefreshCw size={15} /> Sync IoT Weather Node
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={handleScanExtremes} disabled={busy}>
+                Scan Frost &amp; Heatwave
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -547,6 +584,30 @@ export default function WeatherClimatePage() {
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {extremes.length > 0 && (
+            <div style={{ marginTop: '1rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.75rem' }}>
+              <h4>Micro-Climate Extreme Events (Frost / Heatwave / Gale)</h4>
+              <div className="list-stack" style={{ marginTop: '0.5rem' }}>
+                {extremes.map((ev) => (
+                  <div key={ev.id} className="list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <strong className="capitalize">{ev.hazard_kind.replaceAll('_', ' ')}</strong> — {ev.observed_value} (threshold {ev.threshold_value})
+                      <div className="muted-sm">{ev.mitigation_advice}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                      <StatusBadge status={ev.status === 'resolved' ? 'active' : ev.severity} label={ev.status} />
+                      {canManage && ev.status === 'active' && (
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleResolveExtreme(ev.id)}>
+                          Resolve Extreme
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

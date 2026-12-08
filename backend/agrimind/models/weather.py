@@ -1,7 +1,7 @@
 """Phase 6 Micro-Climate Weather Observations & Agronomic Advisory ORM models."""
 
 from agrimind.extensions import db
-from agrimind.models.base import BIGINT_PK, TimestampMixin
+from agrimind.models.base import BIGINT_PK, TimestampMixin, utcnow
 
 
 class WeatherObservation(TimestampMixin, db.Model):
@@ -110,4 +110,39 @@ class WeatherAdvisory(TimestampMixin, db.Model):
             "status": self.status,
             "acknowledged_at": self.acknowledged_at.isoformat() if self.acknowledged_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class MicroclimateThresholdEvent(TimestampMixin, db.Model):
+    """Frost, heatwave, high-humidity blight, or gale wind event flagged across IoT & Weather."""
+
+    __tablename__ = "microclimate_threshold_events"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    detected_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    hazard_kind = db.Column(db.String(40), nullable=False, index=True)
+    severity = db.Column(db.String(20), nullable=False, default="warning", index=True)
+    observed_value = db.Column(db.Numeric(8, 2), nullable=False)
+    threshold_value = db.Column(db.Numeric(8, 2), nullable=False)
+    source = db.Column(db.String(40), nullable=False, default="weather_observation")
+    mitigation_advice = db.Column(db.String(300), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="active", index=True)
+    detected_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "hazard_kind": self.hazard_kind,
+            "severity": self.severity,
+            "observed_value": float(self.observed_value),
+            "threshold_value": float(self.threshold_value),
+            "source": self.source,
+            "mitigation_advice": self.mitigation_advice,
+            "status": self.status,
+            "detected_at": self.detected_at.isoformat() if self.detected_at else None,
         }

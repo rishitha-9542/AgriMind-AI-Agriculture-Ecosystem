@@ -162,3 +162,27 @@ def transition_contingency_plan(plan_id: int):
         user, plan_id, payload["status"], outcome_notes=payload.get("outcome_notes")
     )
     return jsonify({"status": "ok", "data": record}), 200
+
+
+@weather_bp.post("/farms/<int:farm_id>/extremes-scan")
+@permissions_required("weather:manage")
+def scan_farm_microclimate_extremes(farm_id: int):
+    user = get_current_user()
+    data = WeatherService.scan_farm_extremes(user, farm_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@weather_bp.get("/farms/<int:farm_id>/extremes")
+@permissions_required("weather:read")
+def list_farm_microclimate_extremes(farm_id: int):
+    user = get_current_user()
+    items = WeatherService.list_farm_extremes(user, farm_id)
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@weather_bp.post("/extremes/<int:event_id>/resolve")
+@permissions_required("weather:manage")
+def resolve_farm_microclimate_extreme(event_id: int):
+    user = get_current_user()
+    record = WeatherService.resolve_extreme_event(user, event_id)
+    return jsonify({"status": "ok", "data": record}), 200
