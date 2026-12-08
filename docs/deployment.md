@@ -17,15 +17,21 @@ mysql -u root -p < backend/scripts/init_mysql.sql
 # Backup existing MySQL database BEFORE running migrations
 python backend/scripts/backup_mysql.py
 
-# Apply Alembic migrations (0001 - 20261207_0022)
+# Apply Alembic migrations (0001 - 20261208_0067)
 cd backend
 flask --app app.py db upgrade
+
+# Verify backup archive SHA-256 integrity
+python scripts/verify_backup_integrity.py storage/backups/<archive>.sql
 
 # Seed roles and initial Admin user (prompted securely)
 python scripts/create_admin.py
 
-# Verify tables, foreign keys, indexes, and Alembic head
+# Verify 116 core tables, foreign keys, indexes, and Alembic head
 python scripts/verify_mysql_schema.py
+
+# Run secret-safe deployment preflight check
+python scripts/preflight_check.py
 ```
 
 ## 3. Running with Docker Compose (Local Production Stack)
@@ -39,5 +45,5 @@ docker compose up -d --build
 ## 4. Health & Monitoring Endpoints
 - `GET /api/v1/health`: Service status, DB connectivity, dialect, uptime, UTC timestamp.
 - `GET /api/v1/health/live`: Fast liveness probe (`200 OK`).
-- `GET /api/v1/health/ready`: Verifies database reachability and core schema tables (`users`, `roles`, `farms`).
-- Production sets `LOG_FORMAT=json` emitting structured JSON logs with `request_id` correlation.
+- `GET /api/v1/health/ready`: Verifies database reachability, core schema tables, active `alembic_revision`, ML directory presence, and blueprint registration count.
+- Production sets `LOG_FORMAT=json` emitting structured JSON logs with `request_id` correlation and enforces HSTS (`HTTPS_ENABLED=true`), CSP, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and `no-store` auth headers.
