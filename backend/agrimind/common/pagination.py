@@ -17,9 +17,11 @@ def get_pagination_params(default_per_page: int = 20, max_per_page: int = 100) -
     return page, per_page
 
 
-def paginate_query(query, serializer, page: int, per_page: int) -> dict:
-    """Execute SQLAlchemy pagination and return items + meta block."""
-    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+def paginate_query(query, serializer, page: int, per_page: int, max_per_page: int = 100) -> dict:
+    """Execute SQLAlchemy pagination with enforced upper bound and return items + meta block."""
+    safe_page = max(1, int(page))
+    safe_per_page = max(1, min(int(per_page), max_per_page))
+    pagination = query.paginate(page=safe_page, per_page=safe_per_page, error_out=False)
     return {
         "items": [serializer(item) for item in pagination.items],
         "pagination": {

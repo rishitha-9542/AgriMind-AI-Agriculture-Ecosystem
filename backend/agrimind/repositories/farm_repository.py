@@ -1,6 +1,7 @@
 """Repository layer for Farm, FarmPlot, and PlotHistory data access."""
 
 from sqlalchemy import func, or_
+from sqlalchemy.orm import joinedload
 
 from agrimind.extensions import db
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
@@ -32,7 +33,7 @@ class FarmRepository:
         ownership_type: str | None = None,
         is_active: bool | None = None,
     ):
-        query = Farm.query
+        query = Farm.query.options(joinedload(Farm.owner), joinedload(Farm.assigned_officer))
         if "farms:read_all" in permissions:
             pass
         else:
