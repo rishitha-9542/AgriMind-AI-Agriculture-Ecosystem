@@ -65,3 +65,22 @@ def retire_carbon_batch(batch_id: int):
 def farm_carbon_scorecard(farm_id: int):
     user = get_current_user()
     return jsonify({"status": "ok", "data": CarbonLedgerService.get_farm_scorecard(user, farm_id)}), 200
+
+
+@sustainability_bp.post("/carbon/batches/<int:batch_id>/allocate")
+@permissions_required("carbon:manage")
+def allocate_carbon_batch_tranche(batch_id: int):
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    return jsonify({"status": "ok", "data": CarbonLedgerService.allocate_credit_tranche(user, batch_id, payload)}), 201
+
+
+@sustainability_bp.get("/carbon/transfers")
+@permissions_required("carbon:read")
+def list_carbon_transfers():
+    user = get_current_user()
+    farm_raw = request.args.get("farm_id")
+    batch_raw = request.args.get("batch_id")
+    farm_id = int(farm_raw) if farm_raw and farm_raw.isdigit() else None
+    batch_id = int(batch_raw) if batch_raw and batch_raw.isdigit() else None
+    return jsonify({"status": "ok", "data": {"items": CarbonLedgerService.list_transfers(user, farm_id, batch_id)}}), 200
