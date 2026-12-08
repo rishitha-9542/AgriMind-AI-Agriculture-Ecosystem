@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   Bell,
+  CalendarCheck2,
   CloudSun,
   Compass,
   Cpu,
@@ -117,6 +118,7 @@ export default function AppLayout() {
     { to: '/weather', label: 'Weather & Climate', icon: CloudSun, show: hasPermission('weather:read') },
     { to: '/precision-ag', label: 'Precision Ag', icon: Compass, show: hasPermission('precision:read') },
     { to: '/sustainability/carbon', label: 'Carbon & Regen', icon: Leaf, show: hasPermission('carbon:read') },
+    { to: '/operations/tasks', label: 'Field Ops Calendar', icon: CalendarCheck2, show: hasPermission('operations:read') },
     { to: '/notifications', label: 'Notifications', icon: Bell, show: hasPermission('notifications:read') },
   ].filter((item) => item.show);
 

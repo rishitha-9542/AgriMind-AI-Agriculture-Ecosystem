@@ -41,6 +41,7 @@ import WeatherClimatePage from './pages/weather/WeatherClimatePage';
 import PrecisionAgPage from './pages/precision/PrecisionAgPage';
 import NotificationsPage from './pages/notifications/NotificationsPage';
 import CarbonLedgerPage from './pages/sustainability/CarbonLedgerPage';
+import FieldOperationsPage from './pages/operations/FieldOperationsPage';
 
 export default function App() {
   return (
@@ -118,6 +119,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="carbon:read" />}>
                 <Route path="/sustainability/carbon" element={<CarbonLedgerPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="operations:read" />}>
+                <Route path="/operations/tasks" element={<FieldOperationsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>

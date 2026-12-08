@@ -57,6 +57,8 @@ ROLE_DEFINITIONS = {
             "reports:manage",
             "carbon:read",
             "carbon:manage",
+            "operations:read",
+            "operations:manage",
         ],
     },
     "farmer": {
@@ -103,6 +105,8 @@ ROLE_DEFINITIONS = {
             "notifications:manage",
             "carbon:read",
             "carbon:manage",
+            "operations:read",
+            "operations:manage",
         ],
     },
     "agronomist": {
@@ -141,6 +145,8 @@ ROLE_DEFINITIONS = {
             "notifications:manage",
             "carbon:read",
             "carbon:manage",
+            "operations:read",
+            "operations:manage",
         ],
     },
     "field_officer": {
@@ -187,6 +193,8 @@ ROLE_DEFINITIONS = {
             "notifications:manage",
             "carbon:read",
             "carbon:manage",
+            "operations:read",
+            "operations:manage",
         ],
     },
 }
@@ -383,6 +391,18 @@ CARBON_PRACTICE_TYPES = (
     "drip_fertigation",
 )
 CARBON_BATCH_STATUSES = ("minted", "verified", "retired")
+FIELD_TASK_TYPES = (
+    "land_prep",
+    "sowing",
+    "irrigation",
+    "fertilization",
+    "spraying",
+    "scouting",
+    "weeding",
+    "harvest",
+)
+FIELD_TASK_STATUSES = ("scheduled", "in_progress", "completed", "overdue", "cancelled")
+FIELD_TASK_PRIORITIES = ("low", "normal", "high", "urgent")
 IRRIGATION_TYPES = ("Drip", "Sprinkler", "Flood", "Rainfed", "Canal", "Borewell", "Manual")
 PLOT_STATUSES = ("active", "preparing", "fallow", "harvested")
 OWNERSHIP_TYPES = ("owned", "leased", "cooperative")
