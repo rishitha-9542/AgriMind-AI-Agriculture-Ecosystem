@@ -49,6 +49,7 @@ from agrimind.models.supply_contracts import (
     MandiPriceBenchmark,
 )
 from agrimind.models.notifications import Notification, NotificationPreference
+from agrimind.models.workflow_automation import AutomationExecutionLog, AutomationRule
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -151,4 +152,6 @@ __all__ = [
     "MandiPriceBenchmark",
     "Notification",
     "NotificationPreference",
+    "AutomationRule",
+    "AutomationExecutionLog",
 ]

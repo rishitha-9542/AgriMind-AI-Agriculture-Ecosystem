@@ -4,8 +4,10 @@ import {
   AlertTriangle,
   Archive,
   Bell,
+  Bot,
   CheckCheck,
   Clock,
+  Play,
   RefreshCw,
   Send,
   SlidersHorizontal,
@@ -35,6 +37,16 @@ export default function NotificationsPage() {
   const [summary, setSummary] = useState({ unread_count: 0, critical_unread: 0, warning_unread: 0, by_category: {} });
   const [digest, setDigest] = useState(null);
   const [farms, setFarms] = useState([]);
+  const [rules, setRules] = useState([]);
+  const [executions, setExecutions] = useState([]);
+  const [newRule, setNewRule] = useState({
+    name: '',
+    farm_id: '',
+    trigger_type: 'weather_advisory',
+    action_type: 'create_notification',
+    cooldown_minutes: 60,
+    min_severity: 'warning',
+  });
 
   const [categoryFilter, setCategoryFilter] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
@@ -71,11 +83,13 @@ export default function NotificationsPage() {
       if (unreadOnly) params.set('unread_only', 'true');
       const qs = params.toString() ? `?${params.toString()}` : '';
 
-      const [inboxRes, digestRes, prefRes, farmRes] = await Promise.all([
+      const [inboxRes, digestRes, prefRes, farmRes, rulesRes, execRes] = await Promise.all([
         apiClient.get(`/notifications${qs}`),
         apiClient.get('/notifications/digest'),
         apiClient.get('/notifications/preferences'),
         apiClient.get('/farms'),
+        apiClient.get('/notifications/automation-rules'),
+        apiClient.get('/notifications/automation-rules/executions'),
       ]);
 
       const inboxData = inboxRes.data?.data || {};
@@ -94,6 +108,8 @@ export default function NotificationsPage() {
         });
       }
       setFarms(farmRes.data?.data?.items || []);
+      setRules(rulesRes.data?.data?.items || []);
+      setExecutions(execRes.data?.data?.items || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load notification center.'));
     } finally {
@@ -209,6 +225,73 @@ export default function NotificationsPage() {
     }
   };
 
+  const handleCreateRule = async (event) => {
+    event.preventDefault();
+    setError('');
+    setStatusMessage('');
+    try {
+      await apiClient.post('/notifications/automation-rules', {
+        name: newRule.name,
+        farm_id: newRule.farm_id ? Number(newRule.farm_id) : null,
+        trigger_type: newRule.trigger_type,
+        action_type: newRule.action_type,
+        cooldown_minutes: Number(newRule.cooldown_minutes),
+        condition: { min_severity: newRule.min_severity },
+        action_params: { severity: newRule.min_severity },
+      });
+      setNewRule({
+        name: '',
+        farm_id: '',
+        trigger_type: 'weather_advisory',
+        action_type: 'create_notification',
+        cooldown_minutes: 60,
+        min_severity: 'warning',
+      });
+      setStatusMessage('Automation workflow rule created.');
+      await loadInbox();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to create automation rule.'));
+    }
+  };
+
+  const handleEvaluateRule = async (ruleId, dryRun = false) => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post(`/notifications/automation-rules/${ruleId}/evaluate`, { dry_run: dryRun });
+      const log = res.data?.data;
+      setStatusMessage(log?.result_summary || 'Rule evaluation completed.');
+      await loadInbox();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to evaluate automation rule.'));
+    }
+  };
+
+  const handleEvaluateAllRules = async () => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post('/notifications/automation-rules/evaluate-all', { dry_run: false });
+      const summaryData = res.data?.data || {};
+      setStatusMessage(
+        `Evaluated ${summaryData.evaluated_rules || 0} active rule(s); ${summaryData.executed_count || 0} executed.`
+      );
+      await loadInbox();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to run active rules.'));
+    }
+  };
+
+  const handleToggleRule = async (rule) => {
+    setError('');
+    try {
+      await apiClient.patch(`/notifications/automation-rules/${rule.id}`, { is_active: !rule.is_active });
+      await loadInbox();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to update rule state.'));
+    }
+  };
+
   return (
     <div className="page-stack">
       <div className="page-header">
@@ -268,6 +351,13 @@ export default function NotificationsPage() {
           onClick={() => setTab('preferences')}
         >
           Delivery Preferences
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${tab === 'automation' ? 'active' : ''}`}
+          onClick={() => setTab('automation')}
+        >
+          Automation Studio ({rules.length})
         </button>
       </div>
 
@@ -456,7 +546,7 @@ export default function NotificationsPage() {
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === 'preferences' ? (
         <div className="card">
           <h3>Delivery Preferences & Quiet Hours</h3>
           <form className="form-stack" onSubmit={handleSavePreferences}>
@@ -548,6 +638,160 @@ export default function NotificationsPage() {
               Save Preferences
             </button>
           </form>
+        </div>
+      ) : (
+        <div className="two-col-grid">
+          <div className="card">
+            <div className="card-header">
+              <h3>Cross-Domain Automation Rules ({rules.length})</h3>
+              {canManage && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={handleEvaluateAllRules}>
+                  <Play size={14} /> Run All Active Rules
+                </button>
+              )}
+            </div>
+            {rules.length === 0 ? (
+              <div className="empty-state">
+                <strong>No Automation Rules Yet</strong>
+                <p className="muted">Define trigger-to-action rules linking Weather, Disease, Inventory, and Loans.</p>
+              </div>
+            ) : (
+              <div className="list-stack">
+                {rules.map((r) => (
+                  <div key={r.id} className="list-row-card">
+                    <div className="list-row-main">
+                      <div className="btn-row">
+                        <StatusBadge status={r.is_active ? 'active' : 'paused'} label={r.is_active ? 'active' : 'paused'} />
+                        <StatusBadge status="info" label={`${r.trigger_type} -> ${r.action_type}`} />
+                      </div>
+                      <strong>{r.name}</strong>
+                      <p className="muted">
+                        Cooldown: {r.cooldown_minutes}m | Runs: {r.trigger_count}
+                        {r.farm_name ? ` | Farm: ${r.farm_name}` : ''}
+                      </p>
+                    </div>
+                    {canManage && (
+                      <div className="btn-row">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleEvaluateRule(r.id, true)}
+                        >
+                          Dry-Run
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleEvaluateRule(r.id, false)}
+                        >
+                          Execute
+                        </button>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleToggleRule(r)}>
+                          {r.is_active ? 'Pause' : 'Enable'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h4 style={{ marginTop: 20 }}>Recent Rule Executions ({executions.length})</h4>
+            <div className="list-stack">
+              {executions.slice(0, 8).map((ex) => (
+                <div key={ex.id} className="list-row-card">
+                  <div>
+                    <StatusBadge
+                      status={ex.status === 'executed' ? 'completed' : ex.status === 'dry_run' ? 'info' : 'pending'}
+                      label={ex.status}
+                    />{' '}
+                    <strong>{ex.rule_name || `Rule #${ex.rule_id}`}</strong>
+                    <p className="muted">{ex.result_summary}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {canManage && (
+            <div className="card">
+              <h3>
+                <Bot size={18} /> Create Workflow Rule
+              </h3>
+              <form className="form-stack" onSubmit={handleCreateRule}>
+                <label>
+                  Rule Name
+                  <input
+                    required
+                    value={newRule.name}
+                    onChange={(e) => setNewRule({ ...newRule, name: e.target.value })}
+                    placeholder="e.g. Auto-Scout Severe Disease Outbreak"
+                  />
+                </label>
+                <label>
+                  Target Farm (Optional)
+                  <select value={newRule.farm_id} onChange={(e) => setNewRule({ ...newRule, farm_id: e.target.value })}>
+                    <option value="">All Accessible Farms</option>
+                    {farms.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Trigger Condition Source
+                  <select
+                    value={newRule.trigger_type}
+                    onChange={(e) => setNewRule({ ...newRule, trigger_type: e.target.value })}
+                  >
+                    <option value="weather_advisory">Active Weather Advisory</option>
+                    <option value="disease_outbreak">Disease Outbreak Radar</option>
+                    <option value="low_inventory">Low Seed / Fertilizer Stock</option>
+                    <option value="loan_maturing">Farm Loan Maturing Soon</option>
+                    <option value="cold_chain_excursion">Cold-Chain Excursion</option>
+                  </select>
+                </label>
+                <label>
+                  Autonomous Action
+                  <select
+                    value={newRule.action_type}
+                    onChange={(e) => setNewRule({ ...newRule, action_type: e.target.value })}
+                  >
+                    <option value="create_notification">Create Priority Notification</option>
+                    <option value="schedule_scouting_mission">Schedule Scouting Mission</option>
+                    <option value="pause_irrigation_schedule">Pause Active Irrigation Schedules</option>
+                  </select>
+                </label>
+                <div className="two-col-grid">
+                  <label>
+                    Cooldown (Minutes)
+                    <input
+                      type="number"
+                      min={0}
+                      max={10080}
+                      value={newRule.cooldown_minutes}
+                      onChange={(e) => setNewRule({ ...newRule, cooldown_minutes: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Min Severity Threshold
+                    <select
+                      value={newRule.min_severity}
+                      onChange={(e) => setNewRule({ ...newRule, min_severity: e.target.value })}
+                    >
+                      <option value="info">info</option>
+                      <option value="warning">warning</option>
+                      <option value="critical">critical</option>
+                    </select>
+                  </label>
+                </div>
+                <button type="submit" className="btn btn-primary">
+                  Save Workflow Rule
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       )}
     </div>
