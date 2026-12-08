@@ -24,4 +24,6 @@ export const supplyChainApi = {
   listBenchmarks: (params = {}) =>
     apiClient.get('/marketplace/mandi-benchmarks', { params }).then((r) => r.data.data.items),
   addBenchmark: (payload) => apiClient.post('/marketplace/mandi-benchmarks', payload).then((r) => r.data.data),
+  getMandiVolatility: (cropName) =>
+    apiClient.get('/marketplace/mandi/volatility', { params: { crop_name: cropName } }).then((r) => r.data.data),
 };
