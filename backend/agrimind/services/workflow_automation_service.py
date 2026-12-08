@@ -431,3 +431,124 @@ class WorkflowAutomationService:
             .order_by(AutomationExecutionLog.executed_at.desc(), AutomationExecutionLog.id.desc())
         )
         return paginate_query(query, lambda row: row.to_dict(), page, per_page)
+
+    @staticmethod
+    def sign_webhook_payload(secret: str, canonical_payload: str, timestamp: int | None = None) -> tuple[str, str, int]:
+        import hashlib
+        import hmac
+        import time
+
+        ts = int(timestamp if timestamp is not None else time.time())
+        body_bytes = canonical_payload.encode("utf-8")
+        signed_msg = f"{ts}.{canonical_payload}".encode("utf-8")
+        sig = hmac.new(secret.encode("utf-8"), signed_msg, hashlib.sha256).hexdigest()
+        payload_sha = hashlib.sha256(body_bytes).hexdigest()
+        return f"t={ts},v1={sig}", payload_sha, ts
+
+    @staticmethod
+    def verify_webhook_signature(
+        secret: str,
+        canonical_payload: str,
+        signature_header: str,
+        *,
+        tolerance_seconds: int = 300,
+        now_ts: int | None = None,
+    ) -> dict:
+        import hmac
+        import time
+
+        parts = {}
+        for chunk in str(signature_header or "").split(","):
+            if "=" in chunk:
+                k, v = chunk.split("=", 1)
+                parts[k.strip()] = v.strip()
+
+        if "t" not in parts or "v1" not in parts or not parts["t"].isdigit():
+            raise ApiError("Malformed webhook signature header.", status_code=400, code="MALFORMED_SIGNATURE")
+
+        ts = int(parts["t"])
+        current_ts = int(now_ts if now_ts is not None else time.time())
+        if abs(current_ts - ts) > int(tolerance_seconds):
+            raise ApiError("Webhook signature timestamp expired (replay window exceeded).", status_code=401, code="WEBHOOK_REPLAY_EXPIRED")
+
+        expected_sig = WorkflowAutomationService.sign_webhook_payload(secret, canonical_payload, timestamp=ts)[0].split("v1=")[1]
+        if not hmac.compare_digest(parts["v1"], expected_sig):
+            raise ApiError("Invalid webhook HMAC-SHA256 signature.", status_code=401, code="INVALID_WEBHOOK_SIGNATURE")
+
+        return {"valid": True, "timestamp": ts}
+
+    @staticmethod
+    def _validate_webhook_target_url(target_url: str) -> str:
+        from urllib.parse import urlparse
+
+        url = str(target_url or "").strip()
+        parsed = urlparse(url)
+        if parsed.scheme not in {"https", "http"} or not parsed.netloc:
+            raise ApiError("Webhook target_url must be a valid HTTP(S) URL.", status_code=400, code="INVALID_WEBHOOK_URL")
+        host = (parsed.hostname or "").lower()
+        blocked_hosts = {"169.254.169.254", "metadata.google.internal", "127.0.0.1", "localhost", "::1"}
+        if host in blocked_hosts:
+            raise ApiError("Webhook target_url cannot point to loopback or cloud metadata endpoints.", status_code=400, code="SSRF_BLOCKED")
+        return url[:300]
+
+    @staticmethod
+    def list_webhook_deliveries(user, rule_id: int | None = None) -> list[dict]:
+        from agrimind.models.workflow_webhook import AutomationWebhookDelivery
+
+        q = AutomationWebhookDelivery.query.join(AutomationRule).filter(AutomationRule.user_id == user.id)
+        if rule_id is not None:
+            q = q.filter(AutomationWebhookDelivery.rule_id == int(rule_id))
+        return [d.to_dict() for d in q.order_by(AutomationWebhookDelivery.dispatched_at.desc()).limit(50).all()]
+
+    @staticmethod
+    def dispatch_signed_webhook(user, rule_id: int, target_url: str, event_context: dict | None = None) -> dict:
+        import json
+        from flask import current_app
+        from agrimind.models.workflow_webhook import AutomationWebhookDelivery
+
+        rule = db.session.get(AutomationRule, rule_id)
+        if not rule:
+            raise ApiError("Automation rule not found.", status_code=404, code="NOT_FOUND")
+        role_name = str(getattr(user.role, "name", user.role) or "")
+        if rule.user_id != user.id and role_name not in {"admin", "super_admin"}:
+            raise ApiError("You do not have permission to dispatch webhooks for this rule.", status_code=403, code="FORBIDDEN")
+
+        clean_url = WorkflowAutomationService._validate_webhook_target_url(target_url)
+        delivery_uid = f"WHK-{uuid.uuid4().hex[:8].upper()}"
+        now = utcnow()
+        body = {
+            "delivery_uid": delivery_uid,
+            "rule_id": rule.id,
+            "rule_name": rule.name,
+            "trigger_type": rule.trigger_type,
+            "action_type": rule.action_type,
+            "farm_id": rule.farm_id,
+            "dispatched_at": now.isoformat(),
+            "context": dict(event_context or {}),
+        }
+        canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
+        secret = str(current_app.config.get("WEBHOOK_SIGNING_SECRET") or current_app.config["SECRET_KEY"])
+        sig_header, payload_sha, _ = WorkflowAutomationService.sign_webhook_payload(secret, canonical)
+
+        rec = AutomationWebhookDelivery(
+            rule_id=rule.id,
+            dispatched_by_id=user.id,
+            delivery_uid=delivery_uid,
+            target_url=clean_url,
+            signature_header=sig_header,
+            payload_sha256=payload_sha,
+            payload_json=body,
+            status="signed_queued",
+            dispatched_at=now,
+        )
+        db.session.add(rec)
+        db.session.flush()
+        AuditService.log(
+            "automation.webhook_signed_dispatched",
+            "automation_webhook_delivery",
+            entity_id=str(rec.id),
+            actor=user,
+            details={"delivery_uid": delivery_uid, "rule_id": rule.id, "payload_sha256": payload_sha},
+        )
+        db.session.commit()
+        return rec.to_dict()
