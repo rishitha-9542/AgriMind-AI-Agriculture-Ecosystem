@@ -179,6 +179,40 @@ def settle_marketplace_payout(payment_id: int):
     return jsonify({"status": "ok", "data": data}), 200
 
 
+@marketplace_bp.get("/invoices")
+@permissions_required("marketplace:read")
+def list_marketplace_tax_invoices():
+    from agrimind.services.marketplace_invoice_service import MarketplaceInvoiceService
+
+    user = get_current_user()
+    raw_order = request.args.get("order_id")
+    order_id = int(raw_order) if raw_order and raw_order.isdigit() else None
+    items = MarketplaceInvoiceService.list_invoices(user, order_id=order_id)
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@marketplace_bp.post("/orders/<int:order_id>/invoice")
+@permissions_required("marketplace:read")
+def generate_marketplace_tax_invoice(order_id: int):
+    from marshmallow import Schema, fields, validate
+    from agrimind.services.marketplace_invoice_service import MarketplaceInvoiceService
+
+    class TaxInvoiceSchema(Schema):
+        supply_type = fields.Str(
+            load_default="intra_state",
+            validate=validate.OneOf(["intra_state", "inter_state"]),
+        )
+        gst_rate_pct = fields.Float(load_default=None, allow_none=True)
+        hsn_code = fields.Str(load_default=None, allow_none=True, validate=validate.Length(min=2, max=20))
+        seller_gstin = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=20))
+        buyer_gstin = fields.Str(load_default=None, allow_none=True, validate=validate.Length(max=20))
+
+    user = get_current_user()
+    payload = TaxInvoiceSchema().load(request.get_json(silent=True) or {})
+    record = MarketplaceInvoiceService.generate_order_invoice(user, order_id, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
 @marketplace_bp.get("/listings/<int:listing_id>/reviews")
 @permissions_required("marketplace:read")
 def list_listing_reviews(listing_id: int):
