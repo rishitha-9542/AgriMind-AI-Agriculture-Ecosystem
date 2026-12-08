@@ -313,3 +313,27 @@ Completed Batch B (`10` feature PRs `#66`–`#75`), adding **7 reversible Alembi
 10. **PR #85:** Phase 7C schema parity (`115` tables through `20261208_0066`), end-to-end integration test suite (`test_phase7c_commerce_enterprise_suite.py`), and `DEVELOPMENT_PROGRESS.md` update.
 
 - **Live MySQL 8.0 Remaining Blocker:** Host MySQL (`127.0.0.1:3306`, `MySQL80` Windows service) is `Running`, while `backend/.env` still lacks `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, and `JWT_SECRET_KEY`. Live MySQL backup, migrations (`0001`–`20261208_0066`), and live MySQL CRUD/RBAC tests remain blocked until valid credentials are configured in `backend/.env`.
+
+---
+
+## Phase 7D Milestone — Quality, Security & Deployment Readiness (PRs #86–#95)
+
+### Verified Metrics Snapshot
+- **Production LOC (`measure_repo_metrics.py`):** **54,741 LOC** (`backend_app_py`: 26,801 | `database_models_and_migrations`: 10,010 | `ml_py`: 2,046 | `frontend_src`: 21,099)
+- **Phase 7 Progress:** **40 / 40 Phase 7 PRs** (`PRs #56–#95` across Batches A–D; total repository merged PRs >= 95)
+- **Alembic Schema Migrations:** Revisions `0001` through `20261208_0067` (**116** core application tables verified in `verify_mysql_schema.py` & SQLite head upgrade)
+- **Frontend Verification:** Vitest **58 test files / 71 tests passed**, Vite production build (`1718` modules) clean
+
+### Batch D Pull Requests (`PRs #86–#95`)
+1. **PR #86 (`544d6b1`):** Automation Webhook HMAC-SHA256 Signing & Anti-Replay Verification (`AutomationWebhookDelivery`, migration `20261208_0067`), SSRF host blocker, and `NotificationsPage.jsx` Studio controls.
+2. **PR #87 (`f05f576`):** Enterprise Security Headers (`COOP`/`CORP`/CSP/HSTS), strict `validate_production_config` secret checks, sliding-window 429 rate-limit verification, and 11-test RBAC permission matrix audit.
+3. **PR #88 (`61b4738`):** Multi-tenant cross-farm data isolation audit suite verifying strict `403` tenant boundaries and zero collection leakage across 21 endpoints and 4 scoped resources.
+4. **PR #89 (`295e391`):** Centralized `resolve_safe_upload_path` (`Path.is_relative_to` traversal containment) and cross-exporter `sanitize_csv_cell` formula-injection neutralization across Finance, Enterprise Reports, Governance CSVs, and Soil Lab reports.
+5. **PR #90 (`8e5fc88`):** API pagination upper-bound enforcement (`MAX_PER_PAGE=100` inside `paginate_query`) and `joinedload(Farm.owner, Farm.assigned_officer)` N+1 query guard verification.
+6. **PR #91 (`67868c6`):** Offline Mobile Field Sync conflict detection (`conflict_pending` on stale `expected_plot_updated_at`) & `accept_client` / `keep_server` resolution on `MobileFieldHubPage.jsx`.
+7. **PR #92 (`c7d2181`):** Backup SHA-256 manifest generation (`backup_mysql.py`), structural/tamper archive verifier (`verify_backup_integrity.py`), and `docs/disaster_recovery.md` RPO/RTO runbook.
+8. **PR #93 (`b470ad4`):** Expanded `/api/v1/health/ready` diagnostics (`alembic_revision`, `ml_models_dir_exists`, `blueprint_count`), secret-safe `preflight_check.py`, and production Docker/NGINX/WSGI validation tests.
+9. **PR #94 (`d7504d0`):** Comprehensive `README.md`, updated `docs/deployment.md` (`0001`–`20261208_0067`), and `docs/e2e_platform_guide.md` demonstration playbook.
+10. **PR #95:** 116-table schema parity update, `test_phase7d_final_acceptance_suite.py`, final full-suite verification, and `DEVELOPMENT_PROGRESS.md` completion summary.
+
+- **Live MySQL 8.0 Status:** `backend/.env` remains unconfigured with valid MySQL credentials (`mysql_url_configured: false`, `secret_key_configured: false`, `jwt_secret_configured: false` per `preflight_check.py`), so live MySQL backup, live MySQL migrations, and live MySQL CRUD/RBAC tests were skipped/blocked cleanly without inventing credentials or touching existing DB state.
