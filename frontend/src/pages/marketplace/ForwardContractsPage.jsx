@@ -165,6 +165,49 @@ export default function ForwardContractsPage() {
     }
   };
 
+  const [settlements, setSettlements] = useState([]);
+  const [settleForm, setSettleForm] = useState({
+    buyer_name: 'National Agro Processing Ltd',
+    final_price_per_kg: 52,
+    commission_pct: 2.5,
+  });
+
+  const loadSettlements = async () => {
+    try {
+      const rows = await Promise.resolve(supplyChainApi.listPoolSettlements?.()).catch(() => []);
+      setSettlements(Array.isArray(rows) ? rows : []);
+    } catch {
+      setSettlements([]);
+    }
+  };
+
+  useEffect(() => {
+    if (!authLoading) {
+      loadSettlements();
+    }
+  }, [authLoading]);
+
+  const handleSettlePool = async (poolId) => {
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const settled = await supplyChainApi.settlePool(poolId, {
+        buyer_name: settleForm.buyer_name,
+        final_price_per_kg: Number(settleForm.final_price_per_kg),
+        commission_pct: Number(settleForm.commission_pct),
+      });
+      setSuccess(
+        `Pool settled (${settled.settlement_code}): ₹${settled.net_distributable_amount} net distributed to ${settled.member_payouts?.length || 0} member farms.`
+      );
+      await Promise.all([loadWorkspace(), loadSettlements()]);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to settle cooperative pool payouts.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleAddMandi = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -426,6 +469,41 @@ export default function ForwardContractsPage() {
                     {p.crop_name} · Floor: ₹{p.floor_price_per_kg}/kg · {p.committed_quantity_kg} /{' '}
                     {p.target_quantity_kg} kg
                   </p>
+                  {canSell && (p.status === 'collecting' || p.status === 'locked_buyer') && (p.committed_quantity_kg || 0) > 0 && (
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.45rem', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        aria-label={`Buyer for pool ${p.pool_code}`}
+                        value={settleForm.buyer_name}
+                        onChange={(e) => setSettleForm({ ...settleForm, buyer_name: e.target.value })}
+                        style={{ maxWidth: '180px' }}
+                      />
+                      <input
+                        type="number"
+                        step="0.5"
+                        aria-label={`Final settlement price for pool ${p.pool_code}`}
+                        value={settleForm.final_price_per_kg}
+                        onChange={(e) => setSettleForm({ ...settleForm, final_price_per_kg: e.target.value })}
+                        style={{ maxWidth: '90px' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={busy}
+                        onClick={() => handleSettlePool(p.id)}
+                      >
+                        Settle & Distribute Payout
+                      </button>
+                    </div>
+                  )}
+                  {settlements
+                    .filter((s) => Number(s.pool_id) === Number(p.id))
+                    .map((s) => (
+                      <div key={s.id} className="muted-sm" style={{ marginTop: '0.45rem', paddingTop: '0.35rem', borderTop: '1px solid var(--border-color, #e5e7eb)' }}>
+                        <strong>Settlement {s.settlement_code}</strong> · Buyer: {s.buyer_name} · Net Distributed: ₹
+                        {s.net_distributable_amount} ({s.member_payouts?.length || 0} farms)
+                      </div>
+                    ))}
                   {canSell && p.status === 'collecting' && selectedFarmId && (
                     <button
                       type="button"
