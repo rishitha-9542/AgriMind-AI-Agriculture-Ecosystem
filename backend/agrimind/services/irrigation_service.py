@@ -7,7 +7,9 @@ from agrimind.common.errors import ApiError
 from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
+from agrimind.models.iot import IotSensorReading
 from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog, WaterSourceBudget
+from agrimind.models.weather import WeatherObservation
 from agrimind.models.user import User
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
 from agrimind.repositories.irrigation_repository import (
@@ -230,6 +232,102 @@ class IrrigationScheduleService:
             details={"schedule_code": code},
         )
         db.session.commit()
+
+    @classmethod
+    def compute_smart_adjustment(cls, user: User, plot_id: int, apply_to_schedule_id: int | None = None) -> dict:
+        from agrimind.services.crop_water_service import CropWaterEngine
+
+        plot = PlotRepository.get_by_id(plot_id)
+        if not plot:
+            raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, plot.farm)
+
+        latest_iot = (
+            IotSensorReading.query.filter_by(plot_id=plot.id)
+            .order_by(IotSensorReading.recorded_at.desc(), IotSensorReading.id.desc())
+            .first()
+        )
+        latest_weather = (
+            WeatherObservation.query.filter_by(farm_id=plot.farm_id)
+            .order_by(WeatherObservation.observed_date.desc(), WeatherObservation.id.desc())
+            .first()
+        )
+
+        moisture_pct = float(latest_iot.soil_moisture_pct) if (latest_iot and latest_iot.soil_moisture_pct is not None) else None
+        temp_min = float(latest_weather.temp_min_c) if latest_weather else 18.0
+        temp_max = (
+            float(latest_weather.temp_max_c)
+            if latest_weather
+            else (float(latest_iot.air_temp_c) if (latest_iot and latest_iot.air_temp_c is not None) else 32.0)
+        )
+        if temp_max < temp_min:
+            temp_min = round(temp_max - 6.0, 1)
+        humidity = (
+            float(latest_iot.humidity_pct)
+            if (latest_iot and latest_iot.humidity_pct is not None)
+            else (float(latest_weather.humidity_pct) if latest_weather else 55.0)
+        )
+        rainfall = (
+            float(latest_weather.rainfall_mm)
+            if latest_weather
+            else (float(latest_iot.rainfall_mm) if (latest_iot and latest_iot.rainfall_mm is not None) else 0.0)
+        )
+
+        calc = CropWaterEngine.calculate(
+            user,
+            {
+                "plot_id": plot.id,
+                "crop_name": plot.current_crop or "wheat",
+                "temp_min_c": temp_min,
+                "temp_max_c": temp_max,
+                "humidity_pct": humidity,
+                "rainfall_mm_day": rainfall,
+                "soil_moisture_pct": moisture_pct,
+            },
+        )
+
+        if calc["recommended_liters_per_event"] == 0 or (moisture_pct is not None and moisture_pct >= 65.0):
+            decision = "defer_wet_or_rain"
+        elif moisture_pct is not None and moisture_pct < 25.0:
+            decision = "boost_deficit"
+        else:
+            decision = "standard_et_schedule"
+
+        schedule_updated = None
+        if apply_to_schedule_id is not None:
+            if "irrigation:manage" not in set(user.permissions):
+                raise ApiError("Missing irrigation:manage permission.", status_code=403, code="FORBIDDEN")
+            sched = IrrigationScheduleRepository.get_by_id(apply_to_schedule_id)
+            if not sched or sched.plot_id != plot.id:
+                raise ApiError("Schedule not found on this plot.", status_code=404, code="SCHEDULE_NOT_FOUND")
+            cls._ensure_write_access(user, sched.farm)
+            if calc["recommended_liters_per_event"] > 0:
+                sched.planned_liters = calc["recommended_liters_per_event"]
+            else:
+                sched.status = "paused"
+            AuditService.log(
+                action="irrigation_schedule.smart_adjusted",
+                entity_type="irrigation_schedule",
+                entity_id=sched.id,
+                actor=user,
+                details={"decision": decision, "planned_liters": float(sched.planned_liters), "status": sched.status},
+            )
+            db.session.commit()
+            schedule_updated = sched.to_dict()
+
+        return {
+            "plot_id": plot.id,
+            "plot_name": plot.name,
+            "decision": decision,
+            "telemetry_used": {
+                "iot_reading_id": latest_iot.id if latest_iot else None,
+                "soil_moisture_pct": moisture_pct,
+                "weather_obs_id": latest_weather.id if latest_weather else None,
+                "rainfall_mm_day": rainfall,
+            },
+            "water_requirement": calc,
+            "schedule_updated": schedule_updated,
+        }
 
 
 class WaterConsumptionService:
