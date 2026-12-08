@@ -38,6 +38,7 @@ from agrimind.models.weather import WeatherAdvisory, WeatherObservation
 from agrimind.models.climate_resilience import ClimateContingencyPlan, ClimateRiskAssessment
 from agrimind.models.crop_rotation import CropRotationPlan, CropRotationSeason
 from agrimind.models.disease_intelligence import DiseaseOutbreakAlert, PreventiveSprayProtocol
+from agrimind.models.precision_ag import PlotGeoZone, VariableRatePrescription
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -125,4 +126,6 @@ __all__ = [
     "CropRotationSeason",
     "DiseaseOutbreakAlert",
     "PreventiveSprayProtocol",
+    "PlotGeoZone",
+    "VariableRatePrescription",
 ]

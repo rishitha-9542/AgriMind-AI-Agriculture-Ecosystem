@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   CloudSun,
+  Compass,
   Cpu,
   Droplets,
   FlaskConical,
@@ -75,6 +76,7 @@ export default function AppLayout() {
     { to: '/analytics', label: 'Analytics', icon: BarChart3, show: hasPermission('analytics:read') },
     { to: '/iot', label: 'IoT Sensors', icon: Radio, show: hasPermission('iot:read') },
     { to: '/weather', label: 'Weather & Climate', icon: CloudSun, show: hasPermission('weather:read') },
+    { to: '/precision-ag', label: 'Precision Ag', icon: Compass, show: hasPermission('precision:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

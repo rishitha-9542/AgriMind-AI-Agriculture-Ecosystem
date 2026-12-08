@@ -49,6 +49,8 @@ ROLE_DEFINITIONS = {
             "iot:manage",
             "weather:read",
             "weather:manage",
+            "precision:read",
+            "precision:manage",
         ],
     },
     "farmer": {
@@ -89,6 +91,8 @@ ROLE_DEFINITIONS = {
             "iot:manage",
             "weather:read",
             "weather:manage",
+            "precision:read",
+            "precision:manage",
         ],
     },
     "agronomist": {
@@ -121,6 +125,8 @@ ROLE_DEFINITIONS = {
             "iot:read",
             "weather:read",
             "weather:manage",
+            "precision:read",
+            "precision:manage",
         ],
     },
     "field_officer": {
@@ -161,6 +167,8 @@ ROLE_DEFINITIONS = {
             "iot:manage",
             "weather:read",
             "weather:manage",
+            "precision:read",
+            "precision:manage",
         ],
     },
 }
@@ -298,6 +306,15 @@ WEATHER_ADVISORY_TYPES = (
     "spray_drift_hazard",
     "high_evapotranspiration",
     "drought_watch",
+)
+PRECISION_ZONE_CLASSES = ("high_vigor", "moderate_vigor", "stress_dry", "saline_patch", "waterlogged")
+PRECISION_VRA_INPUTS = (
+    "nitrogen_urea",
+    "phosphorus_dap",
+    "potash_mop",
+    "lime_gypsum",
+    "seed_rate",
+    "micronutrient_zn",
 )
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")

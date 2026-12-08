@@ -23,6 +23,7 @@ from agrimind.api.weather import weather_bp
 from agrimind.api.logistics import logistics_bp
 from agrimind.api.marketplace import marketplace_bp
 from agrimind.api.plots import plots_bp
+from agrimind.api.precision import precision_bp
 from agrimind.api.profile import profile_bp
 from agrimind.api.schemes import schemes_bp
 from agrimind.api.soil import soil_bp
@@ -121,5 +122,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(analytics_bp, url_prefix="/api/v1/analytics")
     app.register_blueprint(iot_bp, url_prefix="/api/v1/iot")
     app.register_blueprint(weather_bp, url_prefix="/api/v1/weather")
+    app.register_blueprint(precision_bp, url_prefix="/api/v1/precision")
 
     return app
