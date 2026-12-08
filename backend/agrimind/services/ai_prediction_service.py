@@ -22,7 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from ml.inference.crop_predictor import explain_crop_inputs, predict_crop_suitability  # noqa: E402
-from ml.inference.disease_predictor import detect_leaf_disease  # noqa: E402
+from ml.inference.disease_predictor import compute_confidence_calibration, detect_leaf_disease  # noqa: E402
 from ml.inference.exceptions import InvalidImageError, ModelNotTrainedError  # noqa: E402
 
 
@@ -195,6 +195,10 @@ class AIPredictionService:
             dest_path.unlink(missing_ok=True)
             raise ApiError(str(exc), status_code=400, code="INVALID_LEAF_IMAGE") from exc
 
+        advice_payload = dict(prediction["treatment_advice"] or {})
+        if prediction.get("confidence_report"):
+            advice_payload["confidence_report"] = prediction["confidence_report"]
+
         record = DiseaseDetection(
             user_id=user.id,
             farm_id=resolved_farm_id,
@@ -208,7 +212,7 @@ class AIPredictionService:
             top_predictions_json=prediction["top_predictions"],
             severity_level=prediction["severity_level"],
             affected_area_pct=prediction["affected_area_pct"],
-            treatment_advice_json=prediction["treatment_advice"],
+            treatment_advice_json=advice_payload,
             model_version=prediction["model_version"],
         )
         DiseaseDetectionRepository.create(record)
@@ -227,7 +231,39 @@ class AIPredictionService:
             },
         )
         db.session.commit()
-        return record.to_dict()
+        payload = record.to_dict()
+        payload["confidence_report"] = advice_payload.get("confidence_report")
+        return payload
+
+    @classmethod
+    def get_disease_confidence_report(cls, user: User, detection_id: int) -> dict:
+        record = db.session.get(DiseaseDetection, detection_id)
+        if not record:
+            raise ApiError("Disease detection record not found.", status_code=404, code="NOT_FOUND")
+        if user.role != "admin" and record.user_id != user.id:
+            if record.farm_id is None:
+                raise ApiError("Access denied to this detection record.", status_code=403, code="FORBIDDEN_PERMISSION")
+            farm = FarmRepository.get_by_id(record.farm_id)
+            if not farm:
+                raise ApiError("Access denied to this detection record.", status_code=403, code="FORBIDDEN_PERMISSION")
+            FarmService._ensure_farm_read_access(user, farm)
+
+        advice = record.treatment_advice_json or {}
+        report = advice.get("confidence_report")
+        if not report:
+            tops = record.top_predictions_json or []
+            probs = [float(c.get("confidence", 0.0)) for c in tops] or [float(record.confidence_score)]
+            report = compute_confidence_calibration(
+                probs, tops, image_quality=record.image_quality_json or {}
+            )
+        return {
+            "detection_id": record.id,
+            "predicted_disease": record.predicted_disease,
+            "severity_level": record.severity_level,
+            "confidence_score": float(record.confidence_score),
+            "model_version": record.model_version,
+            "confidence_report": report,
+        }
 
     @classmethod
     def list_disease_detections(

@@ -243,6 +243,37 @@ export default function DiseaseDetectionPage() {
                 </div>
               </div>
 
+              {(result.confidence_report || result.treatment_advice?.confidence_report) && (() => {
+                const cal = result.confidence_report || result.treatment_advice?.confidence_report;
+                return (
+                  <div className="card-inset">
+                    <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+                      <strong>Confidence Calibration Telemetry</strong>
+                      <StatusBadge
+                        status={cal.confidence_tier === 'high' ? 'optimal' : cal.review_recommended ? 'warning' : 'info'}
+                        label={cal.confidence_tier}
+                      />
+                    </div>
+                    <p className="muted-sm">
+                      Margin vs runner-up: <strong>{(cal.runner_up_margin * 100).toFixed(1)}%</strong> • Entropy:{' '}
+                      <strong>{cal.normalized_entropy}</strong>
+                      {cal.differential_diagnosis
+                        ? ` • Differential: ${cal.differential_diagnosis.disease} (${(
+                            cal.differential_diagnosis.confidence * 100
+                          ).toFixed(1)}%)`
+                        : ''}
+                    </p>
+                    {cal.review_recommended && cal.review_reasons?.length > 0 && (
+                      <ul className="advice-list">
+                        {cal.review_reasons.map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })()}
+
               <div>
                 <strong>Top Predictions</strong>
                 <div className="candidates-list">

@@ -129,6 +129,14 @@ def list_disease_detections():
     return jsonify({"status": "ok", "data": data}), 200
 
 
+@ai_bp.get("/disease-detections/<int:det_id>/confidence-report")
+@permissions_required("ai:history_read")
+def get_disease_confidence_report(det_id: int):
+    user = get_current_user()
+    data = AIPredictionService.get_disease_confidence_report(user, det_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
 @ai_bp.get("/disease-detections/image/<path:filename>")
 def get_leaf_image(filename: str):
     safe_name = secure_filename(filename)

@@ -15,6 +15,56 @@ from ml.inference.image_preprocessor import (
 KB_PATH = Path(__file__).resolve().parent / "treatment_knowledge_base.json"
 
 
+def compute_confidence_calibration(
+    probs_array,
+    top_predictions: list[dict],
+    image_quality: dict | None = None,
+) -> dict:
+    """Calculate prediction margin, normalized Shannon entropy, and human-review triggers."""
+    probs = np.asarray(probs_array, dtype=np.float64)
+    probs = np.clip(probs, 1e-9, 1.0)
+    probs = probs / float(np.sum(probs))
+
+    top1 = float(top_predictions[0]["confidence"]) if top_predictions else float(np.max(probs))
+    top2 = float(top_predictions[1]["confidence"]) if len(top_predictions) > 1 else 0.0
+    margin = round(max(0.0, top1 - top2), 4)
+
+    n_classes = max(2, len(probs))
+    entropy = -float(np.sum(probs * np.log(probs)))
+    norm_entropy = round(min(1.0, max(0.0, entropy / float(np.log(n_classes)))), 4)
+
+    reasons = []
+    if top1 < 0.65:
+        reasons.append(f"Primary class confidence below 65% threshold ({round(top1 * 100, 1)}%).")
+    if len(top_predictions) > 1 and margin < 0.15:
+        reasons.append(f"Narrow margin ({round(margin * 100, 1)}%) over runner-up '{top_predictions[1]['disease']}'.")
+    if image_quality and image_quality.get("is_blurry"):
+        reasons.append("Leaf capture flagged as blurry; retake photo in bright natural light.")
+
+    if reasons:
+        tier = "low_review_recommended"
+    elif top1 >= 0.80 and margin >= 0.25 and norm_entropy <= 0.45:
+        tier = "high"
+    else:
+        tier = "moderate"
+
+    differential = (
+        top_predictions[1]
+        if len(top_predictions) > 1 and float(top_predictions[1].get("confidence", 0)) >= 0.10
+        else None
+    )
+
+    return {
+        "confidence_tier": tier,
+        "top_confidence": round(top1, 4),
+        "runner_up_margin": margin,
+        "normalized_entropy": norm_entropy,
+        "review_recommended": len(reasons) > 0,
+        "review_reasons": reasons,
+        "differential_diagnosis": differential,
+    }
+
+
 def _load_treatment_advice(predicted_label: str) -> dict:
     kb = json.loads(KB_PATH.read_text(encoding="utf-8"))
     normalized = predicted_label.lower().replace("-", "_").replace(" ", "_")
@@ -106,6 +156,7 @@ def detect_leaf_disease(
 
     severity = assess_leaf_lesion_severity(bgr, predicted_label)
     treatment = _load_treatment_advice(predicted_label)
+    confidence_report = compute_confidence_calibration(probs, top_predictions, image_quality=quality)
 
     return {
         "crop_name": crop_name,
@@ -116,6 +167,7 @@ def detect_leaf_disease(
         "severity_level": severity["severity_level"],
         "affected_area_pct": severity["affected_area_pct"],
         "treatment_advice": treatment,
+        "confidence_report": confidence_report,
         "model_version": str(manifest.get("version") or "unknown"),
         "algorithm": str(manifest.get("algorithm") or "TensorFlowCNN"),
     }
