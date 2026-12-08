@@ -1,0 +1,404 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Download, FileSpreadsheet, Gauge, Play, ShieldCheck, Tractor, Users } from 'lucide-react';
+import apiClient, { extractErrorMessage } from '../../api/client';
+import {
+  ErrorAlert,
+  LoadingState,
+  StatCard,
+  StatusBadge,
+  SuccessAlert,
+} from '../../components/common/UiComponents';
+import { useAuth } from '../../context/AuthContext';
+
+const REPORT_DOMAINS = [
+  'executive_summary',
+  'farm_compliance',
+  'financial_audit',
+  'iot_reliability',
+  'quota_utilization',
+];
+
+export default function EnterpriseReportsPage() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission('reports:manage');
+
+  const [tab, setTab] = useState('reports');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  const [definitions, setDefinitions] = useState([]);
+  const [runs, setRuns] = useState([]);
+  const [latestSnapshot, setLatestSnapshot] = useState(null);
+  const [quotaData, setQuotaData] = useState(null);
+
+  const [newDef, setNewDef] = useState({
+    title: '',
+    report_domain: 'farm_compliance',
+    cadence: 'weekly',
+    output_format: 'csv',
+  });
+
+  const [quotaForm, setQuotaForm] = useState({
+    tier_name: 'enterprise_standard',
+    max_farms: 500,
+    max_plots: 2500,
+    max_iot_devices: 5000,
+    max_users: 1000,
+    api_rate_limit_rpm: 600,
+    retention_days: 365,
+    notes: '',
+  });
+
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [defRes, runRes, quotaRes] = await Promise.all([
+        apiClient.get('/reports/definitions'),
+        apiClient.get('/reports/runs'),
+        apiClient.get('/reports/quotas'),
+      ]);
+      setDefinitions(defRes.data?.data?.items || []);
+      setRuns(runRes.data?.data?.items || []);
+      const qd = quotaRes.data?.data || null;
+      setQuotaData(qd);
+      if (qd?.quota) {
+        setQuotaForm({
+          tier_name: qd.quota.tier_name,
+          max_farms: qd.quota.max_farms,
+          max_plots: qd.quota.max_plots,
+          max_iot_devices: qd.quota.max_iot_devices,
+          max_users: qd.quota.max_users,
+          api_rate_limit_rpm: qd.quota.api_rate_limit_rpm,
+          retention_days: qd.quota.retention_days,
+          notes: qd.quota.notes || '',
+        });
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load enterprise reporting workspace.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadWorkspace();
+  }, [loadWorkspace]);
+
+  const handleCreateDefinition = async (e) => {
+    e.preventDefault();
+    setError('');
+    setStatusMessage('');
+    try {
+      await apiClient.post('/reports/definitions', newDef);
+      setNewDef({ title: '', report_domain: 'farm_compliance', cadence: 'weekly', output_format: 'csv' });
+      setStatusMessage('Scheduled report definition created.');
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to create report definition.'));
+    }
+  };
+
+  const handleRunReport = async (payload) => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post('/reports/run', payload);
+      const snapshot = res.data?.data;
+      setLatestSnapshot(snapshot);
+      setStatusMessage(`Generated ${snapshot?.report_domain} report (${snapshot?.row_count || 0} rows).`);
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to execute report snapshot.'));
+    }
+  };
+
+  const handleExportCsv = async (runId) => {
+    setError('');
+    try {
+      const res = await apiClient.get(`/reports/runs/${runId}/export`, { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `agrimind_report_${runId}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to export report CSV.'));
+    }
+  };
+
+  const handleUpdateQuotas = async (e) => {
+    e.preventDefault();
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.put('/reports/quotas', {
+        ...quotaForm,
+        max_farms: Number(quotaForm.max_farms),
+        max_plots: Number(quotaForm.max_plots),
+        max_iot_devices: Number(quotaForm.max_iot_devices),
+        max_users: Number(quotaForm.max_users),
+        api_rate_limit_rpm: Number(quotaForm.api_rate_limit_rpm),
+        retention_days: Number(quotaForm.retention_days),
+      });
+      setQuotaData(res.data?.data || null);
+      setStatusMessage('Organization quota limits updated.');
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to update organization quotas.'));
+    }
+  };
+
+  return (
+    <div className="page-stack">
+      <div className="page-header">
+        <div>
+          <h1>Enterprise Operations & Compliance Reports</h1>
+          <p className="muted">
+            Generate cross-farm compliance snapshots, telemetry audits, CSV governance exports, and tenant capacity controls.
+          </p>
+        </div>
+        {canManage && (
+          <div className="header-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => handleRunReport({ report_domain: 'executive_summary' })}
+            >
+              <Play size={16} /> Run Executive Snapshot
+            </button>
+          </div>
+        )}
+      </div>
+
+      <ErrorAlert message={error} onDismiss={() => setError('')} />
+      <SuccessAlert message={statusMessage} onDismiss={() => setStatusMessage('')} />
+
+      <div className="stats-grid">
+        <StatCard
+          title="Farms Used"
+          value={`${quotaData?.usage?.farms ?? 0} / ${quotaData?.quota?.max_farms ?? '-'}`}
+          subtitle={`${quotaData?.utilization_pct?.farms ?? 0}% capacity`}
+          icon={Tractor}
+        />
+        <StatCard
+          title="Plots Used"
+          value={`${quotaData?.usage?.plots ?? 0} / ${quotaData?.quota?.max_plots ?? '-'}`}
+          subtitle={`${quotaData?.utilization_pct?.plots ?? 0}% capacity`}
+          icon={Gauge}
+        />
+        <StatCard
+          title="Registered Users"
+          value={`${quotaData?.usage?.users ?? 0} / ${quotaData?.quota?.max_users ?? '-'}`}
+          subtitle={`${quotaData?.utilization_pct?.users ?? 0}% capacity`}
+          icon={Users}
+        />
+        <StatCard
+          title="Generated Runs"
+          value={runs.length}
+          subtitle={`${definitions.length} saved schedules`}
+          icon={FileSpreadsheet}
+        />
+      </div>
+
+      <div className="tabs-bar">
+        <button type="button" className={`tab-btn ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}>
+          Reports & Snapshots ({runs.length})
+        </button>
+        <button type="button" className={`tab-btn ${tab === 'quotas' ? 'active' : ''}`} onClick={() => setTab('quotas')}>
+          Tenant Quotas & Tier ({quotaData?.quota?.tier_name || 'standard'})
+        </button>
+      </div>
+
+      {loading ? (
+        <LoadingState message="Loading enterprise metrics..." />
+      ) : tab === 'reports' ? (
+        <div className="two-col-grid">
+          <div className="card">
+            <h3>Saved Report Definitions ({definitions.length})</h3>
+            {definitions.length === 0 ? (
+              <div className="empty-state">
+                <strong>No Scheduled Templates Yet</strong>
+                <p className="muted">Create reusable executive, farm compliance, or financial audit definitions.</p>
+              </div>
+            ) : (
+              <div className="list-stack">
+                {definitions.map((d) => (
+                  <div key={d.id} className="list-row-card">
+                    <div className="list-row-main">
+                      <div className="btn-row">
+                        <StatusBadge status="info" label={d.report_domain} />
+                        <StatusBadge status="active" label={d.cadence} />
+                      </div>
+                      <strong>{d.title}</strong>
+                      <p className="muted">
+                        Code: {d.report_code} | Format: {d.output_format.toUpperCase()}
+                      </p>
+                    </div>
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => handleRunReport({ definition_id: d.id })}
+                      >
+                        Run Now
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h3 style={{ marginTop: 20 }}>Recent Snapshot Runs</h3>
+            <div className="list-stack">
+              {runs.map((run) => (
+                <div key={run.id} className="list-row-card">
+                  <div>
+                    <StatusBadge status="completed" label={run.status} />{' '}
+                    <strong>{run.definition_title || run.report_domain}</strong>
+                    <p className="muted">
+                      Rows: {run.row_count} | Domain: {run.report_domain}
+                    </p>
+                  </div>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleExportCsv(run.id)}>
+                    <Download size={14} /> Export CSV
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="page-stack">
+            {canManage && (
+              <div className="card">
+                <h3>New Scheduled Report</h3>
+                <form className="form-stack" onSubmit={handleCreateDefinition}>
+                  <label>
+                    Report Title
+                    <input
+                      required
+                      value={newDef.title}
+                      onChange={(e) => setNewDef({ ...newDef, title: e.target.value })}
+                      placeholder="Weekly District Farm Compliance Audit"
+                    />
+                  </label>
+                  <div className="two-col-grid">
+                    <label>
+                      Domain
+                      <select
+                        value={newDef.report_domain}
+                        onChange={(e) => setNewDef({ ...newDef, report_domain: e.target.value })}
+                      >
+                        {REPORT_DOMAINS.map((dom) => (
+                          <option key={dom} value={dom}>
+                            {dom}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Cadence
+                      <select value={newDef.cadence} onChange={(e) => setNewDef({ ...newDef, cadence: e.target.value })}>
+                        <option value="on_demand">on_demand</option>
+                        <option value="daily">daily</option>
+                        <option value="weekly">weekly</option>
+                        <option value="monthly">monthly</option>
+                      </select>
+                    </label>
+                  </div>
+                  <button type="submit" className="btn btn-primary">
+                    Save Report Definition
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {latestSnapshot && (
+              <div className="card">
+                <h3>Latest Snapshot Preview: {latestSnapshot.report_domain}</h3>
+                <pre className="muted" style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>
+                  {JSON.stringify(latestSnapshot.summary_metrics, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="card">
+          <h3>
+            <ShieldCheck size={18} /> Platform Quota Limits & Retention Policy
+          </h3>
+          {(quotaData?.breached_limits || []).length > 0 && (
+            <ErrorAlert message={`Breached tenant limits: ${quotaData.breached_limits.join(', ')}`} />
+          )}
+          <form className="form-stack" onSubmit={handleUpdateQuotas}>
+            <div className="two-col-grid">
+              <label>
+                Enterprise Tier Name
+                <input
+                  value={quotaForm.tier_name}
+                  onChange={(e) => setQuotaForm({ ...quotaForm, tier_name: e.target.value })}
+                />
+              </label>
+              <label>
+                Audit Retention (Days)
+                <input
+                  type="number"
+                  value={quotaForm.retention_days}
+                  onChange={(e) => setQuotaForm({ ...quotaForm, retention_days: e.target.value })}
+                />
+              </label>
+              <label>
+                Max Farms
+                <input
+                  type="number"
+                  value={quotaForm.max_farms}
+                  onChange={(e) => setQuotaForm({ ...quotaForm, max_farms: e.target.value })}
+                />
+              </label>
+              <label>
+                Max Plots
+                <input
+                  type="number"
+                  value={quotaForm.max_plots}
+                  onChange={(e) => setQuotaForm({ ...quotaForm, max_plots: e.target.value })}
+                />
+              </label>
+              <label>
+                Max IoT Devices
+                <input
+                  type="number"
+                  value={quotaForm.max_iot_devices}
+                  onChange={(e) => setQuotaForm({ ...quotaForm, max_iot_devices: e.target.value })}
+                />
+              </label>
+              <label>
+                Max Users
+                <input
+                  type="number"
+                  value={quotaForm.max_users}
+                  onChange={(e) => setQuotaForm({ ...quotaForm, max_users: e.target.value })}
+                />
+              </label>
+            </div>
+            <label>
+              Governance Notes
+              <input
+                value={quotaForm.notes}
+                onChange={(e) => setQuotaForm({ ...quotaForm, notes: e.target.value })}
+              />
+            </label>
+            {canManage && (
+              <button type="submit" className="btn btn-primary">
+                Update Tenant Quotas
+              </button>
+            )}
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

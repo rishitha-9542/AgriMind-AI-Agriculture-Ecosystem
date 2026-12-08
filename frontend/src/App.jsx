@@ -14,6 +14,7 @@ import ProfilePage from './pages/profile/ProfilePage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminRolesPage from './pages/admin/AdminRolesPage';
 import AdminAuditLogsPage from './pages/admin/AdminAuditLogsPage';
+import EnterpriseReportsPage from './pages/admin/EnterpriseReportsPage';
 import CropRecommendationPage from './pages/ai/CropRecommendationPage';
 import CropRotationPage from './pages/ai/CropRotationPage';
 import DiseaseDetectionPage from './pages/ai/DiseaseDetectionPage';
@@ -124,6 +125,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="ai:models_manage" />}>
                 <Route path="/admin/ai-models" element={<AiModelsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="reports:read" />}>
+                <Route path="/admin/reports" element={<EnterpriseReportsPage />} />
               </Route>
             </Route>
           </Route>

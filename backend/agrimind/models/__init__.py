@@ -50,6 +50,7 @@ from agrimind.models.supply_contracts import (
 )
 from agrimind.models.notifications import Notification, NotificationPreference
 from agrimind.models.workflow_automation import AutomationExecutionLog, AutomationRule
+from agrimind.models.enterprise_ops import GeneratedReportRun, OrganizationQuota, ReportDefinition
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -154,4 +155,7 @@ __all__ = [
     "NotificationPreference",
     "AutomationRule",
     "AutomationExecutionLog",
+    "ReportDefinition",
+    "GeneratedReportRun",
+    "OrganizationQuota",
 ]
