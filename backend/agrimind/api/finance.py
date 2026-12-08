@@ -187,6 +187,28 @@ def calculate_breakeven():
     return jsonify({"status": "ok", "data": data}), 200
 
 
+@finance_bp.get("/credit-scores")
+@permissions_required("finance:read")
+def list_farm_credit_scores():
+    user = get_current_user()
+    items = FinanceCreditService.list_credit_scores(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@finance_bp.post("/credit-scores")
+@permissions_required("finance:manage")
+def evaluate_farm_credit_score():
+    from marshmallow import Schema, fields
+
+    class CreditScoreEvalSchema(Schema):
+        farm_id = fields.Int(required=True)
+
+    user = get_current_user()
+    payload = CreditScoreEvalSchema().load(request.get_json(silent=True) or {})
+    record = FinanceCreditService.evaluate_credit_score(user, payload["farm_id"])
+    return jsonify({"status": "ok", "data": record}), 201
+
+
 @finance_bp.get("/forecasts")
 @permissions_required("finance:read")
 def list_cashflow_forecasts():

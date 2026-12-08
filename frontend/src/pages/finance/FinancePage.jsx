@@ -63,6 +63,7 @@ export default function FinancePage() {
     additional_projected_cost: '0',
   });
   const [beResult, setBeResult] = useState(null);
+  const [creditScores, setCreditScores] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -96,12 +97,36 @@ export default function FinancePage() {
 
   const loadLoans = useCallback(async () => {
     try {
-      const res = await apiClient.get('/finance/loans', { params: { page: 1, per_page: 20 } });
+      const [res, csRes] = await Promise.all([
+        apiClient.get('/finance/loans', { params: { page: 1, per_page: 20 } }),
+        Promise.resolve(apiClient.get('/finance/credit-scores')).catch(() => null),
+      ]);
       setLoansData(res.data.data);
+      setCreditScores(csRes?.data?.data?.items || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load farm credit loans.'));
     }
   }, []);
+
+  const handleEvaluateCreditScore = async () => {
+    const farmId = loanForm.farm_id || farms[0]?.id;
+    if (!farmId) return;
+    setSubmitting(true);
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiClient.post('/finance/credit-scores', { farm_id: Number(farmId) });
+      const scored = res?.data?.data;
+      setSuccess(
+        `Credit Score ${scored?.credit_score || 0}/1000 (${scored?.risk_grade || 'N/A'}) evaluated — Limit ₹${scored?.recommended_credit_limit || 0}.`
+      );
+      await loadLoans();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to compute farm creditworthiness score.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (!authLoading && activeTab === 'loans') {
@@ -594,6 +619,53 @@ export default function FinancePage() {
                 </tbody>
               </table>
             </div>
+          </section>
+
+          <section className="card">
+            <div className="card-header">
+              <h2>Bankability &amp; Farm Credit Score (0–1000)</h2>
+              {canManage && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={submitting || (!loanForm.farm_id && farms.length === 0)}
+                  onClick={handleEvaluateCreditScore}
+                >
+                  Evaluate Farm Credit Score
+                </button>
+              )}
+            </div>
+            {creditScores.length === 0 ? (
+              <p className="muted-sm">No farm creditworthiness evaluations recorded yet.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Report</th>
+                      <th>Score / Grade</th>
+                      <th>Recommended Limit</th>
+                      <th>DSCR</th>
+                      <th>Sub-Scores</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {creditScores.map((cs) => (
+                      <tr key={cs.id}>
+                        <td><strong>{cs.report_code}</strong><div className="muted-sm">{cs.farm_name}</div></td>
+                        <td><strong>{cs.credit_score}/1000</strong> ({cs.risk_grade})</td>
+                        <td>₹{Number(cs.recommended_credit_limit).toLocaleString()}</td>
+                        <td>{cs.debt_service_coverage_ratio}x</td>
+                        <td className="muted-sm">
+                          Inc {cs.income_stability_score} · Repay {cs.repayment_history_score} · Contr{' '}
+                          {cs.contract_coverage_score} · Ins {cs.insurance_protection_score}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </div>
       )}

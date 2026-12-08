@@ -157,3 +157,142 @@ class FinanceCreditService:
             "projected_net_profit": projected_profit,
             "scenarios": scenarios,
         }
+
+    @staticmethod
+    def list_credit_scores(user, farm_id: int | None = None) -> list[dict]:
+        from agrimind.models.finance_credit_score import FarmCreditScoreReport
+        from agrimind.services.farm_service import FarmService
+
+        perms = set(user.permissions)
+        if farm_id is not None:
+            farm = db.session.get(Farm, farm_id)
+            if not farm:
+                raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
+            FarmService._ensure_farm_read_access(user, farm)
+
+        query = apply_farm_scope(
+            FarmCreditScoreReport.query.join(Farm, FarmCreditScoreReport.farm_id == Farm.id),
+            FarmCreditScoreReport,
+            user.id,
+            perms,
+        )
+        if farm_id is not None:
+            query = query.filter(FarmCreditScoreReport.farm_id == farm_id)
+        return [r.to_dict() for r in query.order_by(FarmCreditScoreReport.scored_at.desc()).all()]
+
+    @staticmethod
+    def evaluate_credit_score(user, farm_id: int) -> dict:
+        import secrets
+        from agrimind.models.base import utcnow
+        from agrimind.models.crop_insurance import CropInsurancePolicy
+        from agrimind.models.finance_credit_score import FarmCreditScoreReport
+        from agrimind.models.supply_contracts import ForwardContract
+        from agrimind.services.audit_service import AuditService
+
+        farm = db.session.get(Farm, farm_id)
+        if not farm:
+            raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
+        _ensure_finance_write_access(user, farm)
+
+        txs = FinanceTransaction.query.filter_by(farm_id=farm.id).all()
+        income = sum(float(t.amount) for t in txs if t.entry_type == "income")
+        expense = sum(float(t.amount) for t in txs if t.entry_type == "expense")
+        income_tx_count = sum(1 for t in txs if t.entry_type == "income")
+        surplus = income - expense
+
+        margin_ratio = (surplus / income) if income > 0 else 0.0
+        income_stability = round(
+            max(40.0, min(250.0, 90.0 + max(-30.0, margin_ratio * 110.0) + min(50.0, income_tx_count * 15.0))),
+            2,
+        )
+
+        loans = FarmLoan.query.filter_by(farm_id=farm.id).all()
+        repayment_count = sum(len(ln.repayments or []) for ln in loans)
+        closed_loans = sum(1 for ln in loans if ln.status == "closed")
+        annual_emi = sum(float(ln.monthly_emi) * 12.0 for ln in loans if ln.status == "active")
+        outstanding = sum(float(ln.outstanding_principal) for ln in loans if ln.status == "active")
+
+        dscr = round((max(0.0, surplus) / annual_emi) if annual_emi > 0 else (2.5 if surplus >= 0 else 1.0), 2)
+        if not loans:
+            repayment_score = 190.0
+        else:
+            debt_penalty = min(90.0, (outstanding / max(10000.0, income + 50000.0)) * 60.0)
+            repayment_score = round(
+                max(50.0, min(250.0, 140.0 + min(65.0, repayment_count * 18.0) + closed_loans * 25.0 - debt_penalty)),
+                2,
+            )
+
+        contracts = ForwardContract.query.filter(
+            ForwardContract.farm_id == farm.id,
+            ForwardContract.status.in_(["accepted", "partially_fulfilled", "fulfilled"]),
+        ).all()
+        contracted_value = round(
+            sum(float(c.contracted_quantity_kg) * float(c.guaranteed_price_per_kg) for c in contracts),
+            2,
+        )
+        contract_score = round(
+            min(250.0, 50.0 + (contracted_value / 1000.0) * 1.2) if contracts else 40.0,
+            2,
+        )
+
+        policies = CropInsurancePolicy.query.filter_by(farm_id=farm.id, status="active").all()
+        sum_insured = round(sum(float(p.sum_insured) for p in policies), 2)
+        insurance_score = round(
+            min(250.0, 120.0 + (sum_insured / 5000.0) * 1.3) if policies else 50.0,
+            2,
+        )
+
+        total_score = int(round(min(1000.0, max(0.0, income_stability + repayment_score + contract_score + insurance_score))))
+        if total_score >= 850:
+            risk_grade = "AAA"
+        elif total_score >= 760:
+            risk_grade = "AA"
+        elif total_score >= 680:
+            risk_grade = "A"
+        elif total_score >= 580:
+            risk_grade = "BBB"
+        elif total_score >= 480:
+            risk_grade = "BB"
+        elif total_score >= 380:
+            risk_grade = "B"
+        else:
+            risk_grade = "C"
+
+        acres = float(farm.total_area_acres or 2.0)
+        base_limit = (acres * 35000.0) + max(0.0, income * 0.45) + (contracted_value * 0.25)
+        recommended_limit = round(base_limit * (total_score / 750.0), 2)
+
+        report = FarmCreditScoreReport(
+            farm_id=farm.id,
+            computed_by_id=user.id,
+            report_code=f"CRSCORE-{secrets.token_hex(4).upper()}",
+            credit_score=total_score,
+            risk_grade=risk_grade,
+            recommended_credit_limit=recommended_limit,
+            debt_service_coverage_ratio=dscr,
+            income_stability_score=income_stability,
+            repayment_history_score=repayment_score,
+            contract_coverage_score=contract_score,
+            insurance_protection_score=insurance_score,
+            factor_breakdown_json={
+                "total_income": round(income, 2),
+                "total_expense": round(expense, 2),
+                "outstanding_debt": round(outstanding, 2),
+                "contracted_value": contracted_value,
+                "active_sum_insured": sum_insured,
+                "active_policies_count": len(policies),
+                "forward_contracts_count": len(contracts),
+            },
+            scored_at=utcnow(),
+        )
+        db.session.add(report)
+        db.session.flush()
+        AuditService.log(
+            action="finance.credit_score_evaluated",
+            entity_type="farm_credit_score_report",
+            entity_id=report.id,
+            actor=user,
+            details={"farm_id": farm.id, "credit_score": total_score, "risk_grade": risk_grade},
+        )
+        db.session.commit()
+        return report.to_dict()
