@@ -122,6 +122,13 @@ EXPECTED_CORE_TABLES = {
     "precision_application_logs",
     "fertigation_recipe_runs",
     "iot_edge_gateway_syncs",
+    # Phase 7C Finance, Marketplace & Enterprise tables (migrations 20261208_0061 .. 20261208_0066)
+    "cooperative_pool_settlements",
+    "marketplace_tax_invoices",
+    "farm_credit_score_reports",
+    "cashflow_hedge_plans",
+    "tenant_usage_snapshots",
+    "carbon_credit_transfers",
 }
 
 
