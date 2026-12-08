@@ -37,4 +37,8 @@ export const iotApi = {
     apiClient.get('/iot/rule-alerts', { params }).then((r) => r.data.data.items),
   updateRuleAlertStatus: (alertId, status) =>
     apiClient.post(`/iot/rule-alerts/${alertId}/status`, { status }).then((r) => r.data.data),
+  listGatewaySyncs: (params = {}) =>
+    apiClient.get('/iot/gateways/sync', { params }).then((r) => r.data.data.items),
+  syncGatewayBatch: (payload) =>
+    apiClient.post('/iot/gateways/sync', payload).then((r) => r.data.data),
 };

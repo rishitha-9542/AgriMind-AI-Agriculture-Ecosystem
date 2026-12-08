@@ -42,6 +42,7 @@ from agrimind.models.iot import (
     IotAlertRule,
     IotDevice,
     IotDeviceCalibrationLog,
+    IotEdgeGatewaySync,
     IotRuleAlertEvent,
     IotSensorReading,
 )
@@ -156,6 +157,7 @@ __all__ = [
     "IotAlertRule",
     "IotDeviceCalibrationLog",
     "IotRuleAlertEvent",
+    "IotEdgeGatewaySync",
     "IotAutomationTrigger",
     "IotAutomationExecution",
     "WeatherObservation",
