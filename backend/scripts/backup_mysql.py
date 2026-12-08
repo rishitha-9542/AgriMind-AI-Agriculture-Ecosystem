@@ -2,6 +2,8 @@
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -73,8 +75,24 @@ def main() -> int:
         return result.returncode
 
     size_kb = round(out_file.stat().st_size / 1024, 2)
-    print(f"Backup written to {out_file} ({size_kb} KB)")
+    manifest_file = write_backup_manifest(out_file, parsed.database)
+    print(f"Backup written to {out_file} ({size_kb} KB); manifest: {manifest_file}")
     return 0
+
+
+def write_backup_manifest(backup_file: Path, database_name: str) -> Path:
+    """Write a companion SHA-256 integrity manifest alongside a backup archive."""
+    digest = hashlib.sha256(backup_file.read_bytes()).hexdigest()
+    manifest_path = Path(f"{backup_file}.manifest.json")
+    manifest = {
+        "backup_filename": backup_file.name,
+        "database": database_name,
+        "size_bytes": backup_file.stat().st_size,
+        "sha256": digest,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return manifest_path
 
 
 if __name__ == "__main__":
