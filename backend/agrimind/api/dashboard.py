@@ -3,6 +3,7 @@
 from flask import Blueprint, jsonify, request
 
 from agrimind.common.decorators import any_permission_required, get_current_user
+from agrimind.services.executive_pulse_service import ExecutivePulseService
 from agrimind.services.farm_service import FarmService
 from agrimind.services.mobile_field_service import MobileFieldService
 
@@ -46,3 +47,17 @@ def list_mobile_captures():
 def list_mobile_batches():
     user = get_current_user()
     return jsonify({"status": "ok", "data": {"items": MobileFieldService.list_batches(user)}}), 200
+
+
+@dashboard_bp.get("/executive-pulse")
+@any_permission_required("dashboard:admin", "dashboard:farmer", "dashboard:agronomist", "dashboard:field_officer")
+def get_executive_pulse():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": ExecutivePulseService.compute_phase6_kpis(user)}), 200
+
+
+@dashboard_bp.get("/executive-insights")
+@any_permission_required("dashboard:admin", "dashboard:farmer", "dashboard:agronomist", "dashboard:field_officer")
+def get_executive_insights():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": ExecutivePulseService.build_executive_insights(user)}), 200

@@ -560,4 +560,8 @@ class FarmService:
             "on_time_delivery_pct": overview["logistics"]["on_time_rate_pct"],
         }
 
+        from agrimind.services.executive_pulse_service import ExecutivePulseService
+
+        summary["phase6_kpis"] = ExecutivePulseService.compute_phase6_kpis(user)
+
         return summary

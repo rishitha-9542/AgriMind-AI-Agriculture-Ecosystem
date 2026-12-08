@@ -266,7 +266,7 @@ export default function AppLayout() {
         </NavLink>
         <NavLink to="/farms" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
           <Tractor size={18} />
-          <span>Farms</span>
+          <span>My Farms</span>
         </NavLink>
         {hasPermission('weather:read') && (
           <NavLink to="/weather" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
@@ -277,7 +277,7 @@ export default function AppLayout() {
         {hasPermission('notifications:read') && (
           <NavLink to="/notifications" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
             <Bell size={18} />
-            <span>Alerts</span>
+            <span>Inbox</span>
           </NavLink>
         )}
       </nav>
