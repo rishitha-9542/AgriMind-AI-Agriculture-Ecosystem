@@ -15,6 +15,7 @@ export default function FarmDetailPage() {
   const { farmId } = useParams();
   const { user, loading: authLoading, hasPermission } = useAuth();
   const [farm, setFarm] = useState(null);
+  const [aiBriefing, setAiBriefing] = useState(null);
   const [officers, setOfficers] = useState([]);
   const [selectedOfficerId, setSelectedOfficerId] = useState('');
   const [metadata, setMetadata] = useState({ soil_types: [], irrigation_types: [], plot_statuses: [] });
@@ -42,13 +43,18 @@ export default function FarmDetailPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const requests = [apiClient.get(`/farms/${farmId}`), apiClient.get('/plots/metadata')];
+      const requests = [
+        apiClient.get(`/farms/${farmId}`),
+        apiClient.get('/plots/metadata'),
+        Promise.resolve(apiClient.get(`/ai/farms/${farmId}/insights`)).catch(() => null),
+      ];
       if (canAssignOfficer) {
         requests.push(apiClient.get('/farms/field-officers'));
       }
-      const [farmRes, metaRes, officersRes] = await Promise.all(requests);
+      const [farmRes, metaRes, briefingRes, officersRes] = await Promise.all(requests);
       const f = farmRes.data.data;
       setFarm(f);
+      setAiBriefing(briefingRes?.data?.data || null);
       setSelectedOfficerId(f.assigned_officer_id ? String(f.assigned_officer_id) : '');
       setMetadata(metaRes.data.data);
       if (officersRes) {
@@ -286,6 +292,57 @@ export default function FarmDetailPage() {
               </button>
             )}
           </div>
+        </section>
+      )}
+
+      {aiBriefing && (
+        <section className="card">
+          <div className="card-header">
+            <h2>AI Agronomy Briefing</h2>
+            <StatusBadge
+              status={
+                aiBriefing.readiness_tier === 'optimal'
+                  ? 'active'
+                  : aiBriefing.readiness_tier === 'action_required'
+                  ? 'failed'
+                  : 'warning'
+              }
+              label={aiBriefing.readiness_tier.replace('_', ' ')}
+            />
+          </div>
+          <div className="detail-grid" style={{ marginBottom: '0.75rem' }}>
+            <div>
+              <span className="muted-sm">Open Anomalies</span>
+              <strong>{aiBriefing.open_anomaly_count}</strong>
+            </div>
+            <div>
+              <span className="muted-sm">Active Outbreaks</span>
+              <strong>{aiBriefing.active_outbreak_count}</strong>
+            </div>
+            <div>
+              <span className="muted-sm">Soil Trajectory</span>
+              <strong>
+                {aiBriefing.lowest_soil_trajectory_score !== null
+                  ? `${aiBriefing.lowest_soil_trajectory_score}/100`
+                  : '—'}
+              </strong>
+            </div>
+            <div>
+              <span className="muted-sm">Latest P50 Forecast</span>
+              <strong>
+                {aiBriefing.latest_forecasts?.[0]
+                  ? `${aiBriefing.latest_forecasts[0].crop_name} (${aiBriefing.latest_forecasts[0].p50_kg_per_acre} kg/ac)`
+                  : '—'}
+              </strong>
+            </div>
+          </div>
+          {aiBriefing.priority_actions?.length > 0 && (
+            <ul className="advice-list">
+              {aiBriefing.priority_actions.map((action, idx) => (
+                <li key={idx}>{action}</li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
