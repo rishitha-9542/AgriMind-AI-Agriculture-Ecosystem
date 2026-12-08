@@ -56,7 +56,12 @@ from agrimind.models.mobile_field import FieldQuickCapture, MobileFieldSyncBatch
 from agrimind.models.carbon_ledger import CarbonCreditBatch, CarbonPracticeLog
 from agrimind.models.field_operations import FieldTask, HarvestReadinessCheck
 from agrimind.models.quality_grading import GrainQualityAssay, ProcessingBatchRun
-from agrimind.models.ai_monitoring import AiRecommendationFeedback, CropYieldForecast, MLModelHealthSnapshot
+from agrimind.models.ai_monitoring import (
+    AgronomicAnomalyFlag,
+    AiRecommendationFeedback,
+    CropYieldForecast,
+    MLModelHealthSnapshot,
+)
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -177,4 +182,5 @@ __all__ = [
     "MLModelHealthSnapshot",
     "CropYieldForecast",
     "AiRecommendationFeedback",
+    "AgronomicAnomalyFlag",
 ]

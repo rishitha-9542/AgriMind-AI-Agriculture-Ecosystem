@@ -18,6 +18,7 @@ export default function DiseaseOutbreakPage() {
   const [selectedFarmId, setSelectedFarmId] = useState('');
   const [outbreaks, setOutbreaks] = useState([]);
   const [protocols, setProtocols] = useState([]);
+  const [anomalies, setAnomalies] = useState([]);
 
   const [alertForm, setAlertForm] = useState({
     district: 'Nashik',
@@ -41,14 +42,19 @@ export default function DiseaseOutbreakPage() {
     setLoading(true);
     setError('');
     try {
-      const [farmsRes, outbreaksRes, protocolsRes] = await Promise.all([
+      const [farmsRes, outbreaksRes, protocolsRes, anomaliesRes] = await Promise.all([
         apiClient.get('/farms', { params: { per_page: 50 } }).then((r) => r.data.data.items || []),
         diseaseIntelApi.listOutbreaks(),
         diseaseIntelApi.listProtocols(),
+        apiClient
+          .get('/ai/anomalies')
+          .then((r) => r.data.data.items || [])
+          .catch(() => []),
       ]);
       setFarms(farmsRes);
       setOutbreaks(outbreaksRes || []);
       setProtocols(protocolsRes || []);
+      setAnomalies(anomaliesRes || []);
       if (farmsRes.length > 0 && !selectedFarmId) {
         setSelectedFarmId(String(farmsRes[0].id));
       }
@@ -78,6 +84,36 @@ export default function DiseaseOutbreakPage() {
       await loadWorkspace();
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to run regional outbreak scan.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleScanAnomalies = async () => {
+    if (!selectedFarmId) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await apiClient.post('/ai/anomalies/scan', { farm_id: Number(selectedFarmId) });
+      const data = res.data.data;
+      setSuccess(`Anomaly scan complete on ${data.farm_name}: ${data.new_flags_created} new statistical flag(s).`);
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to scan farm anomalies.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResolveAnomaly = async (anomalyId) => {
+    setBusy(true);
+    setError('');
+    try {
+      await apiClient.post(`/ai/anomalies/${anomalyId}/status`, { status: 'resolved' });
+      setSuccess('Anomaly flag marked resolved.');
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to resolve anomaly flag.'));
     } finally {
       setBusy(false);
     }
@@ -201,6 +237,13 @@ export default function DiseaseOutbreakPage() {
           onClick={() => setActiveTab('protocols')}
         >
           FRAC Spray Protocols ({protocols.length})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'anomalies' ? 'active' : ''}`}
+          onClick={() => setActiveTab('anomalies')}
+        >
+          Agronomic Anomaly Radar ({anomalies.filter((a) => a.status === 'open').length})
         </button>
       </div>
 
@@ -358,6 +401,82 @@ export default function DiseaseOutbreakPage() {
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'anomalies' && (
+        <div className="card">
+          <div className="page-header" style={{ marginBottom: '0.75rem' }}>
+            <div>
+              <h3>Multivariate Z-Score &amp; IQR Anomaly Radar</h3>
+              <p className="muted-sm">
+                Scans farm soil salinity/nitrogen tests, irrigation volumes, and leaf lesion percentages for statistical
+                outliers.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleScanAnomalies}
+              disabled={busy || !selectedFarmId}
+            >
+              Scan Farm Anomalies
+            </button>
+          </div>
+          {anomalies.length === 0 ? (
+            <p className="muted">No statistical anomalies flagged yet.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Domain</th>
+                    <th>Metric</th>
+                    <th>Observed vs Baseline</th>
+                    <th>Z-Score</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {anomalies.map((flag) => (
+                    <tr key={flag.id}>
+                      <td className="capitalize">{flag.domain}</td>
+                      <td>
+                        <strong>{flag.metric_name}</strong>
+                        <div className="muted-sm">{flag.summary}</div>
+                      </td>
+                      <td>
+                        {flag.observed_value} vs {flag.baseline_mean}
+                      </td>
+                      <td>{flag.z_score}σ</td>
+                      <td>
+                        <StatusBadge
+                          status={flag.severity === 'critical' ? 'failed' : flag.severity === 'high' ? 'warning' : 'preparing'}
+                          label={flag.severity}
+                        />
+                      </td>
+                      <td>
+                        <StatusBadge status={flag.status === 'resolved' ? 'active' : 'warning'} label={flag.status} />
+                      </td>
+                      <td>
+                        {flag.status !== 'resolved' && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleResolveAnomaly(flag.id)}
+                          >
+                            Resolve
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>
