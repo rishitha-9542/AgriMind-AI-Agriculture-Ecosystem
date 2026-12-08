@@ -15,7 +15,11 @@ from agrimind.schemas.irrigation_schemas import (
     WaterLogCreateSchema,
 )
 from agrimind.services.crop_water_service import CropWaterEngine
-from agrimind.services.irrigation_service import IrrigationScheduleService, WaterConsumptionService
+from agrimind.services.irrigation_service import (
+    IrrigationScheduleService,
+    PumpTelemetryService,
+    WaterConsumptionService,
+)
 
 irrigation_bp = Blueprint("irrigation", __name__)
 schedule_create_schema = IrrigationScheduleCreateSchema()
@@ -211,3 +215,28 @@ def compute_smart_irrigation_adjustment():
         raise ApiError("Invalid apply_to_schedule_id.", status_code=400, code="INVALID_SCHEDULE")
     data = IrrigationScheduleService.compute_smart_adjustment(user, plot_id, apply_to_schedule_id=apply_id)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@irrigation_bp.get("/pump-telemetry")
+@permissions_required("irrigation:read")
+def list_pump_telemetry():
+    user = get_current_user()
+    items = PumpTelemetryService.list_telemetry(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@irrigation_bp.post("/pump-telemetry")
+@permissions_required("irrigation:manage")
+def record_pump_telemetry():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    rec = PumpTelemetryService.record_telemetry(user, body)
+    return jsonify({"status": "ok", "data": rec}), 201
+
+
+@irrigation_bp.get("/pump-efficiency")
+@permissions_required("irrigation:read")
+def get_pump_efficiency():
+    user = get_current_user()
+    summary = PumpTelemetryService.get_efficiency_summary(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": summary}), 200

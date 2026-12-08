@@ -1,7 +1,7 @@
 """ORM models for Irrigation Scheduling and Water Consumption Management."""
 
 from agrimind.extensions import db
-from agrimind.models.base import BIGINT_PK, TimestampMixin
+from agrimind.models.base import BIGINT_PK, TimestampMixin, utcnow
 
 
 class IrrigationSchedule(TimestampMixin, db.Model):
@@ -160,4 +160,49 @@ class WaterSourceBudget(TimestampMixin, db.Model):
             "notes": self.notes,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class PumpEnergyTelemetry(TimestampMixin, db.Model):
+    """Water pump power consumption, specific energy, and cavitation diagnostics telemetry."""
+
+    __tablename__ = "pump_energy_telemetry"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="SET NULL"), nullable=True, index=True)
+    device_id = db.Column(BIGINT_PK, db.ForeignKey("iot_devices.id", ondelete="SET NULL"), nullable=True, index=True)
+    recorded_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    pump_name = db.Column(db.String(100), nullable=False)
+    energy_source = db.Column(db.String(30), nullable=False, default="solar", index=True)
+    runtime_minutes = db.Column(db.Integer, nullable=False)
+    power_kw = db.Column(db.Numeric(6, 2), nullable=False)
+    energy_kwh = db.Column(db.Numeric(10, 3), nullable=False)
+    water_pumped_liters = db.Column(db.Numeric(12, 2), nullable=False)
+    specific_energy_kwh_per_1000l = db.Column(db.Numeric(8, 3), nullable=False)
+    cavitation_alert = db.Column(db.Boolean, nullable=False, default=False, index=True)
+    energy_cost_inr = db.Column(db.Numeric(10, 2), nullable=False, default=0.0)
+    recorded_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    plot = db.relationship("FarmPlot", foreign_keys=[plot_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "plot_id": self.plot_id,
+            "plot_name": self.plot.name if self.plot else None,
+            "device_id": self.device_id,
+            "pump_name": self.pump_name,
+            "energy_source": self.energy_source,
+            "runtime_minutes": self.runtime_minutes,
+            "power_kw": float(self.power_kw),
+            "energy_kwh": float(self.energy_kwh),
+            "water_pumped_liters": float(self.water_pumped_liters),
+            "specific_energy_kwh_per_1000l": float(self.specific_energy_kwh_per_1000l),
+            "cavitation_alert": self.cavitation_alert,
+            "energy_cost_inr": float(self.energy_cost_inr),
+            "recorded_at": self.recorded_at.isoformat() if self.recorded_at else None,
         }

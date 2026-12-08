@@ -80,6 +80,16 @@ export default function IrrigationManagementPage() {
 
   const [budgetsData, setBudgetsData] = useState({ items: [], pagination: null });
   const [budgetForm, setBudgetForm] = useState(INITIAL_BUDGET);
+  const [pumpRuns, setPumpRuns] = useState([]);
+  const [pumpSummary, setPumpSummary] = useState(null);
+  const [pumpForm, setPumpForm] = useState({
+    farm_id: '',
+    pump_name: 'Solar Borewell Pump #1',
+    energy_source: 'solar',
+    runtime_minutes: '45',
+    power_kw: '3.5',
+    water_pumped_liters: '6200',
+  });
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -107,8 +117,16 @@ export default function IrrigationManagementPage() {
         setLogForm((prev) => ({ ...prev, plot_id: prev.plot_id || pId }));
       }
       if (farmItems.length > 0) {
-        setBudgetForm((prev) => ({ ...prev, farm_id: prev.farm_id || String(farmItems[0].id) }));
+        const fId = String(farmItems[0].id);
+        setBudgetForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
+        setPumpForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
       }
+      const [pRunsRes, pSumRes] = await Promise.all([
+        Promise.resolve(apiClient.get('/irrigation/pump-telemetry')).catch(() => null),
+        Promise.resolve(apiClient.get('/irrigation/pump-efficiency')).catch(() => null),
+      ]);
+      setPumpRuns(pRunsRes?.data?.data?.items || []);
+      setPumpSummary(pSumRes?.data?.data || null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load irrigation overview.'));
     } finally {
@@ -285,6 +303,31 @@ export default function IrrigationManagementPage() {
     }
   };
 
+  const handleRecordPump = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await apiClient.post('/irrigation/pump-telemetry', {
+        farm_id: Number(pumpForm.farm_id),
+        pump_name: pumpForm.pump_name,
+        energy_source: pumpForm.energy_source,
+        runtime_minutes: Number(pumpForm.runtime_minutes),
+        power_kw: Number(pumpForm.power_kw),
+        water_pumped_liters: Number(pumpForm.water_pumped_liters),
+      });
+      const rec = res.data.data;
+      setSuccess(
+        `Pump telemetry saved: ${rec.energy_kwh} kWh (${rec.specific_energy_kwh_per_1000l} kWh/1kL).${rec.cavitation_alert ? ' CAVITATION ALERT!' : ''}`
+      );
+      await loadBase();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to record pump energy telemetry.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (authLoading || loading) {
     return <LoadingState message="Loading irrigation & water management workspace..." />;
   }
@@ -319,6 +362,13 @@ export default function IrrigationManagementPage() {
             onClick={() => setActiveTab('water')}
           >
             Water Logs & Budgets
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'pump' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('pump')}
+          >
+            Pump & Energy
           </button>
         </div>
       </header>
@@ -761,6 +811,101 @@ export default function IrrigationManagementPage() {
             </div>
             <PaginationBar pagination={logsData.pagination} onPageChange={setLogsPage} />
           </section>
+        </div>
+      )}
+
+      {activeTab === 'pump' && (
+        <div className="page-stack">
+          {pumpSummary && (
+            <div className="stats-grid">
+              <StatCard title="Pump Runs" value={pumpSummary.total_runs} />
+              <StatCard title="Total Energy" value={`${pumpSummary.total_energy_kwh} kWh`} />
+              <StatCard title="Solar Share" value={`${pumpSummary.solar_energy_share_pct}%`} />
+              <StatCard title="Cavitation Alerts" value={pumpSummary.cavitation_alerts} />
+            </div>
+          )}
+          <div className="two-col-grid">
+            {canManage && (
+              <form className="card form-stack" onSubmit={handleRecordPump}>
+                <h2>Log Pump Energy Run</h2>
+                <label className="field">
+                  <span>Farm *</span>
+                  <select required value={pumpForm.farm_id} onChange={(e) => setPumpForm({ ...pumpForm, farm_id: e.target.value })}>
+                    <option value="">Select farm</option>
+                    {farms.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Pump Name *</span>
+                  <input required value={pumpForm.pump_name} onChange={(e) => setPumpForm({ ...pumpForm, pump_name: e.target.value })} />
+                </label>
+                <div className="form-grid-3">
+                  <label className="field">
+                    <span>Energy Source</span>
+                    <select value={pumpForm.energy_source} onChange={(e) => setPumpForm({ ...pumpForm, energy_source: e.target.value })}>
+                      <option value="solar">Solar</option>
+                      <option value="grid">Grid</option>
+                      <option value="diesel">Diesel</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Runtime (min)</span>
+                    <input type="number" min="1" required value={pumpForm.runtime_minutes} onChange={(e) => setPumpForm({ ...pumpForm, runtime_minutes: e.target.value })} />
+                  </label>
+                  <label className="field">
+                    <span>Power (kW)</span>
+                    <input type="number" step="0.1" required value={pumpForm.power_kw} onChange={(e) => setPumpForm({ ...pumpForm, power_kw: e.target.value })} />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>Water Pumped (Liters) *</span>
+                  <input type="number" min="0" required value={pumpForm.water_pumped_liters} onChange={(e) => setPumpForm({ ...pumpForm, water_pumped_liters: e.target.value })} />
+                </label>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  Save Pump Telemetry
+                </button>
+              </form>
+            )}
+            <section className="card">
+              <h2>Pump Efficiency History</h2>
+              {pumpRuns.length === 0 ? (
+                <p className="muted">No pump energy runs logged yet.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Pump</th>
+                        <th>Source</th>
+                        <th>kWh</th>
+                        <th>Liters</th>
+                        <th>kWh/1kL</th>
+                        <th>Health</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pumpRuns.map((p) => (
+                        <tr key={p.id}>
+                          <td>{p.pump_name}</td>
+                          <td className="capitalize">{p.energy_source}</td>
+                          <td>{p.energy_kwh}</td>
+                          <td>{Number(p.water_pumped_liters).toLocaleString()}</td>
+                          <td>{p.specific_energy_kwh_per_1000l}</td>
+                          <td>
+                            <StatusBadge status={p.cavitation_alert ? 'failed' : 'active'} label={p.cavitation_alert ? 'Cavitation' : 'Normal'} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       )}
     </div>

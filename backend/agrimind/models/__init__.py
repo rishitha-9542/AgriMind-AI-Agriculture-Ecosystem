@@ -20,7 +20,12 @@ from agrimind.models.finance import FarmExpenseBudget, FinanceTransaction
 from agrimind.models.finance_credit import FarmLoan, FarmLoanRepayment
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
 from agrimind.models.soil import SoilLabReport, SoilTest
-from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog, WaterSourceBudget
+from agrimind.models.irrigation import (
+    IrrigationSchedule,
+    PumpEnergyTelemetry,
+    WaterConsumptionLog,
+    WaterSourceBudget,
+)
 from agrimind.models.marketplace import (
     MarketplaceListing,
     MarketplaceOrder,
@@ -106,6 +111,7 @@ __all__ = [
     "IrrigationSchedule",
     "WaterConsumptionLog",
     "WaterSourceBudget",
+    "PumpEnergyTelemetry",
     "SeedInventoryItem",
     "SeedStockTransaction",
     "FertilizerInventoryItem",
