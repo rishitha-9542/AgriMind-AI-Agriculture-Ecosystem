@@ -91,7 +91,11 @@ export default function WeatherClimatePage() {
   const [summary, setSummary] = useState(null);
   const [observationsData, setObservationsData] = useState({ items: [], pagination: null });
   const [advisories, setAdvisories] = useState([]);
+  const [assessments, setAssessments] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [playbooks, setPlaybooks] = useState([]);
   const [obsForm, setObsForm] = useState(INITIAL_OBS);
+  const [assessForm, setAssessForm] = useState({ season: 'kharif', assessment_year: 2026, drainage_readiness_score: 70 });
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -117,15 +121,21 @@ export default function WeatherClimatePage() {
         const params = { page, per_page: 12 };
         if (activeFarmId) params.farm_id = activeFarmId;
 
-        const [obsRes, advRes, sumRes] = await Promise.all([
+        const [obsRes, advRes, sumRes, assessRes, plansRes, playRes] = await Promise.all([
           weatherApi.listObservations(params),
           weatherApi.listAdvisories(activeFarmId ? { farm_id: activeFarmId } : {}),
           activeFarmId ? weatherApi.getFarmSummary(activeFarmId, 14) : Promise.resolve(null),
+          weatherApi.listAssessments(activeFarmId ? { farm_id: activeFarmId } : {}),
+          weatherApi.listPlans(activeFarmId ? { farm_id: activeFarmId } : {}),
+          weatherApi.listPlaybooks(),
         ]);
 
         setObservationsData(obsRes);
         setAdvisories(advRes || []);
         setSummary(sumRes);
+        setAssessments(assessRes || []);
+        setPlans(plansRes || []);
+        setPlaybooks(playRes || []);
       } catch (err) {
         setError(extractErrorMessage(err, 'Failed to load Weather & Climate Risk module.'));
       } finally {
@@ -202,6 +212,66 @@ export default function WeatherClimatePage() {
       await loadWeather(1);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to update advisory status.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleEvaluateResilience = async (e) => {
+    e.preventDefault();
+    const fid = Number(selectedFarmId || obsForm.farm_id);
+    if (!fid) return;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const created = await weatherApi.evaluateResilience({
+        farm_id: fid,
+        season: assessForm.season,
+        assessment_year: Number(assessForm.assessment_year),
+        drainage_readiness_score: Number(assessForm.drainage_readiness_score),
+      });
+      setSuccess(`Climate Resilience Score: ${created.resilience_score}/100 (${created.risk_tier} risk).`);
+      await loadWeather(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to evaluate seasonal climate resilience.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdoptPlaybook = async (pb) => {
+    const fid = Number(selectedFarmId || obsForm.farm_id);
+    if (!fid) return;
+    setBusy(true);
+    setError('');
+    try {
+      await weatherApi.createPlan({
+        farm_id: fid,
+        assessment_id: assessments[0]?.id || null,
+        hazard_type: pb.hazard_type,
+        title: pb.title,
+        trigger_condition: pb.trigger_condition,
+        action_checklist: pb.action_checklist,
+        estimated_cost: pb.estimated_cost,
+      });
+      setSuccess(`Adopted contingency playbook '${pb.title}'.`);
+      await loadWeather(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to create contingency plan.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTransitionPlan = async (planId, nextStatus) => {
+    setBusy(true);
+    setError('');
+    try {
+      await weatherApi.transitionPlan(planId, { status: nextStatus });
+      await loadWeather(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to update contingency status.'));
     } finally {
       setBusy(false);
     }
@@ -284,6 +354,13 @@ export default function WeatherClimatePage() {
           onClick={() => setActiveTab('advisories')}
         >
           Advisories ({advisories.length})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'resilience' ? 'active' : ''}`}
+          onClick={() => setActiveTab('resilience')}
+        >
+          Climate Resilience & Playbooks ({plans.length})
         </button>
       </div>
 
@@ -472,6 +549,130 @@ export default function WeatherClimatePage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === 'resilience' && (
+        <div className="split-grid">
+          <div className="card">
+            <h3>Seasonal Vulnerability Scoring</h3>
+            {canManage && (
+              <form onSubmit={handleEvaluateResilience} style={{ marginBottom: '1rem' }}>
+                <div className="form-grid">
+                  <label>
+                    Season
+                    <select
+                      value={assessForm.season}
+                      onChange={(e) => setAssessForm({ ...assessForm, season: e.target.value })}
+                    >
+                      <option value="kharif">Kharif (Monsoon)</option>
+                      <option value="rabi">Rabi (Winter)</option>
+                      <option value="zaid">Zaid (Summer)</option>
+                      <option value="perennial">Perennial</option>
+                    </select>
+                  </label>
+                  <label>
+                    Drainage Readiness (0-100)
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={assessForm.drainage_readiness_score}
+                      onChange={(e) =>
+                        setAssessForm({ ...assessForm, drainage_readiness_score: e.target.value })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn-primary" disabled={busy}>
+                    Run Climate Resilience Assessment
+                  </button>
+                </div>
+              </form>
+            )}
+            <div className="list-stack">
+              {assessments.map((a) => (
+                <div key={a.id} className="list-item">
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <strong className="capitalize">
+                      {a.season} {a.assessment_year}
+                    </strong>
+                    <StatusBadge status={a.risk_tier} label={`Resilience ${a.resilience_score}/100`} />
+                  </div>
+                  <p className="muted-sm">
+                    Drought: {a.drought_risk_score} · Flood: {a.flood_risk_score} · Heatwave: {a.heatwave_risk_score} · Frost:{' '}
+                    {a.frost_risk_score} · Water Buffer: {a.water_buffer_days}d
+                  </p>
+                  <p className="muted-sm">{(a.recommendations || []).join(' ')}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>Contingency Playbooks</h3>
+            {canManage && playbooks.length > 0 && (
+              <div className="list-stack" style={{ marginBottom: '1rem' }}>
+                {playbooks.map((pb, idx) => (
+                  <div
+                    key={idx}
+                    className="list-item"
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}
+                  >
+                    <div>
+                      <strong>{pb.title}</strong>
+                      <div className="muted-sm">Trigger: {pb.trigger_condition}</div>
+                    </div>
+                    <button type="button" className="btn btn-secondary" onClick={() => handleAdoptPlaybook(pb)}>
+                      Adopt
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <h4>Farm Plans</h4>
+            <div className="list-stack">
+              {plans.map((p) => (
+                <div key={p.id} className="list-item">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong>{p.title}</strong>
+                    <StatusBadge status={p.mitigation_status} />
+                  </div>
+                  <p className="muted-sm">{p.trigger_condition}</p>
+                  {canManage && p.mitigation_status !== 'completed' && (
+                    <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem' }}>
+                      {p.mitigation_status === 'planned' && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleTransitionPlan(p.id, 'ready')}
+                        >
+                          Mark Ready
+                        </button>
+                      )}
+                      {p.mitigation_status !== 'activated' && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleTransitionPlan(p.id, 'activated')}
+                        >
+                          Activate
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => handleTransitionPlan(p.id, 'completed')}
+                      >
+                        Complete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -49,6 +49,15 @@ describe('Phase 6 Weather & Climate Risk Page', () => {
       if (url === '/weather/advisories') {
         return Promise.resolve({ data: { data: { items: [] } } });
       }
+      if (url === '/weather/resilience/assessments') {
+        return Promise.resolve({ data: { data: { items: [] } } });
+      }
+      if (url === '/weather/resilience/plans') {
+        return Promise.resolve({ data: { data: { items: [] } } });
+      }
+      if (url === '/weather/resilience/playbooks') {
+        return Promise.resolve({ data: { data: { items: [] } } });
+      }
       if (url === '/weather/farms/1/summary') {
         return Promise.resolve({
           data: {

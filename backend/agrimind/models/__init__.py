@@ -35,6 +35,7 @@ from agrimind.models.logistics_alerts import ColdChainAlert
 from agrimind.models.iot import IotAlertRule, IotDevice, IotSensorReading
 from agrimind.models.iot_automation import IotAutomationExecution, IotAutomationTrigger
 from agrimind.models.weather import WeatherAdvisory, WeatherObservation
+from agrimind.models.climate_resilience import ClimateContingencyPlan, ClimateRiskAssessment
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -116,4 +117,6 @@ __all__ = [
     "IotAutomationExecution",
     "WeatherObservation",
     "WeatherAdvisory",
+    "ClimateRiskAssessment",
+    "ClimateContingencyPlan",
 ]

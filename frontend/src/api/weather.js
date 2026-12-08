@@ -10,4 +10,13 @@ export const weatherApi = {
   createAdvisory: (payload) => apiClient.post('/weather/advisories', payload).then((r) => r.data.data),
   acknowledgeAdvisory: (id) => apiClient.post(`/weather/advisories/${id}/acknowledge`).then((r) => r.data.data),
   resolveAdvisory: (id) => apiClient.post(`/weather/advisories/${id}/resolve`).then((r) => r.data.data),
+  listPlaybooks: () => apiClient.get('/weather/resilience/playbooks').then((r) => r.data.data.items),
+  listAssessments: (params = {}) =>
+    apiClient.get('/weather/resilience/assessments', { params }).then((r) => r.data.data.items),
+  evaluateResilience: (payload) =>
+    apiClient.post('/weather/resilience/assessments/evaluate', payload).then((r) => r.data.data),
+  listPlans: (params = {}) => apiClient.get('/weather/resilience/plans', { params }).then((r) => r.data.data.items),
+  createPlan: (payload) => apiClient.post('/weather/resilience/plans', payload).then((r) => r.data.data),
+  transitionPlan: (id, payload) =>
+    apiClient.post(`/weather/resilience/plans/${id}/transition`, payload).then((r) => r.data.data),
 };
