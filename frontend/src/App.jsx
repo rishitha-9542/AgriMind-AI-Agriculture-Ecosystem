@@ -29,6 +29,7 @@ import CommunityPage from './pages/community/CommunityPage';
 import LogisticsPage from './pages/logistics/LogisticsPage';
 import AnalyticsPage from './pages/analytics/AnalyticsPage';
 import IotTelemetryPage from './pages/iot/IotTelemetryPage';
+import WeatherClimatePage from './pages/weather/WeatherClimatePage';
 
 export default function App() {
   return (
@@ -87,6 +88,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="iot:read" />}>
                 <Route path="/iot" element={<IotTelemetryPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="weather:read" />}>
+                <Route path="/weather" element={<WeatherClimatePage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>

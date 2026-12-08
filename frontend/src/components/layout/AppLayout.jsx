@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
+  CloudSun,
   Cpu,
   Droplets,
   FlaskConical,
@@ -69,6 +70,7 @@ export default function AppLayout() {
     { to: '/logistics', label: 'Logistics', icon: Truck, show: hasPermission('logistics:read') },
     { to: '/analytics', label: 'Analytics', icon: BarChart3, show: hasPermission('analytics:read') },
     { to: '/iot', label: 'IoT Sensors', icon: Radio, show: hasPermission('iot:read') },
+    { to: '/weather', label: 'Weather & Climate', icon: CloudSun, show: hasPermission('weather:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
