@@ -16,9 +16,11 @@ from agrimind.schemas.marketplace_schemas import (
     MarketplaceOfferRespondSchema,
     MarketplaceReviewCreateSchema,
 )
+from agrimind.schemas.traceability_schemas import TraceabilityEventCreateSchema, WarehouseLotCreateSchema
 from agrimind.services.marketplace_engagement_service import MarketplaceEngagementService
 from agrimind.services.marketplace_order_service import MarketplaceOrderService, MarketplacePaymentService
 from agrimind.services.marketplace_service import MarketplaceCatalogService
+from agrimind.services.traceability_service import TraceabilityService
 
 marketplace_bp = Blueprint("marketplace", __name__)
 listing_create_schema = MarketplaceListingCreateSchema()
@@ -30,6 +32,8 @@ payout_settle_schema = MarketplacePayoutSettleSchema()
 review_create_schema = MarketplaceReviewCreateSchema()
 offer_create_schema = MarketplaceOfferCreateSchema()
 offer_respond_schema = MarketplaceOfferRespondSchema()
+lot_create_schema = WarehouseLotCreateSchema()
+trace_event_schema = TraceabilityEventCreateSchema()
 
 
 def _parse_float_arg(name: str) -> float | None:
@@ -206,4 +210,39 @@ def respond_marketplace_offer(offer_id: int):
     user = get_current_user()
     payload = offer_respond_schema.load(request.get_json(silent=True) or {})
     data = MarketplaceEngagementService.respond_offer(user, offer_id, payload)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.get("/storage-lots")
+@permissions_required("marketplace:read")
+def list_warehouse_lots():
+    user = get_current_user()
+    raw_farm = request.args.get("farm_id")
+    farm_id = int(raw_farm) if raw_farm and raw_farm.isdigit() else None
+    items = TraceabilityService.list_lots(user, farm_id=farm_id)
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@marketplace_bp.post("/storage-lots")
+@permissions_required("marketplace:sell")
+def create_warehouse_lot():
+    user = get_current_user()
+    payload = lot_create_schema.load(request.get_json(silent=True) or {})
+    record = TraceabilityService.create_lot(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@marketplace_bp.post("/storage-lots/<int:lot_id>/events")
+@permissions_required("marketplace:sell")
+def add_traceability_event(lot_id: int):
+    user = get_current_user()
+    payload = trace_event_schema.load(request.get_json(silent=True) or {})
+    record = TraceabilityService.record_event(user, lot_id, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@marketplace_bp.get("/traceability/passport/<string:batch_code>")
+@permissions_required("marketplace:read")
+def verify_traceability_passport(batch_code: str):
+    data = TraceabilityService.verify_passport(batch_code)
     return jsonify({"status": "ok", "data": data}), 200

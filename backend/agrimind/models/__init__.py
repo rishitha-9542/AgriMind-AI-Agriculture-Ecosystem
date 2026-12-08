@@ -42,6 +42,7 @@ from agrimind.models.precision_ag import PlotGeoZone, VariableRatePrescription
 from agrimind.models.field_scouting import ScoutingMission, ScoutingObservation
 from agrimind.models.finance_forecast import FinancialForecast, ForecastScenario
 from agrimind.models.crop_insurance import CropInsurancePolicy, InsuranceClaim
+from agrimind.models.warehouse_traceability import TraceabilityEvent, WarehouseStorageLot
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -137,4 +138,6 @@ __all__ = [
     "ForecastScenario",
     "CropInsurancePolicy",
     "InsuranceClaim",
+    "WarehouseStorageLot",
+    "TraceabilityEvent",
 ]

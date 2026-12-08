@@ -24,6 +24,7 @@ import IrrigationManagementPage from './pages/irrigation/IrrigationManagementPag
 import InventoryManagementPage from './pages/inventory/InventoryManagementPage';
 import EquipmentManagementPage from './pages/equipment/EquipmentManagementPage';
 import MarketplacePage from './pages/marketplace/MarketplacePage';
+import TraceabilityPage from './pages/marketplace/TraceabilityPage';
 import FinancePage from './pages/finance/FinancePage';
 import CashflowForecastPage from './pages/finance/CashflowForecastPage';
 import CropInsurancePage from './pages/finance/CropInsurancePage';
@@ -74,6 +75,7 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="marketplace:read" />}>
                 <Route path="/marketplace" element={<MarketplacePage />} />
+                <Route path="/marketplace/traceability" element={<TraceabilityPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="finance:read" />}>
                 <Route path="/finance" element={<FinancePage />} />
