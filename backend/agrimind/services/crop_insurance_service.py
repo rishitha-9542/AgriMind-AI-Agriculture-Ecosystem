@@ -222,3 +222,96 @@ class CropInsuranceService:
         )
         db.session.commit()
         return claim.to_dict()
+
+    @staticmethod
+    def run_farm_parametric_audit(user: User, farm_id: int, auto_file_claims: bool = False) -> dict:
+        from agrimind.models.weather import MicroclimateThresholdEvent
+
+        farm = FarmRepository.get_by_id(farm_id)
+        if not farm:
+            raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
+        FarmService._ensure_farm_write_access(user, farm)
+
+        policies = CropInsurancePolicy.query.filter_by(farm_id=farm.id, status="active").all()
+        extreme_events = MicroclimateThresholdEvent.query.filter(
+            MicroclimateThresholdEvent.farm_id == farm.id,
+            MicroclimateThresholdEvent.severity.in_(["critical", "high"]),
+        ).all()
+
+        results: list[dict] = []
+        auto_filed_claims: list[dict] = []
+        triggered_count = 0
+
+        for pol in policies:
+            base = CropInsuranceService.check_parametric_trigger(user, pol.id)
+            window_extremes = [
+                ev
+                for ev in extreme_events
+                if pol.start_date <= (ev.detected_at.date() if ev.detected_at else pol.start_date) <= pol.end_date
+            ]
+            trigger_met = bool(base["parametric_trigger_met"] or len(window_extremes) > 0)
+            suggested_loss = float(base["recommended_claim_loss_pct"])
+            if not trigger_met:
+                suggested_loss = 0.0
+            elif len(window_extremes) > 0:
+                suggested_loss = round(max(suggested_loss, min(75.0, len(window_extremes) * 20.0)), 1)
+
+            if trigger_met:
+                triggered_count += 1
+
+            existing_open = InsuranceClaim.query.filter(
+                InsuranceClaim.policy_id == pol.id,
+                InsuranceClaim.status.in_(["submitted", "under_review", "approved"]),
+            ).first()
+
+            filed_claim = None
+            if auto_file_claims and trigger_met and existing_open is None:
+                claim_amt = round(float(pol.sum_insured) * (max(15.0, suggested_loss) / 100.0), 2)
+                loss_cause = "drought" if base["computed_rainfall_deficit_pct"] >= float(pol.threshold_rainfall_deficit_pct) else "heatwave"
+                filed_claim = InsuranceClaim(
+                    policy_id=pol.id,
+                    farm_id=farm.id,
+                    filed_by_id=user.id,
+                    claim_number=f"CLM-{secrets.token_hex(4).upper()}",
+                    loss_cause=loss_cause,
+                    incident_date=utcnow().date(),
+                    estimated_yield_loss_pct=max(15.0, suggested_loss),
+                    claim_amount=claim_amt,
+                    status="submitted",
+                    assessment_notes="Auto-prepared by Phase 7C Parametric Weather & Microclimate Audit",
+                )
+                db.session.add(filed_claim)
+                db.session.flush()
+                auto_filed_claims.append(filed_claim.to_dict())
+
+            results.append(
+                {
+                    **base,
+                    "microclimate_extreme_events": len(window_extremes),
+                    "parametric_trigger_met": trigger_met,
+                    "recommended_claim_loss_pct": suggested_loss,
+                    "auto_filed_claim_number": filed_claim.claim_number if filed_claim else None,
+                }
+            )
+
+        AuditService.log(
+            action="finance.insurance_parametric_audit",
+            entity_type="farm",
+            entity_id=farm.id,
+            actor=user,
+            details={
+                "policies_scanned": len(policies),
+                "triggered_count": triggered_count,
+                "auto_filed_count": len(auto_filed_claims),
+            },
+        )
+        db.session.commit()
+        return {
+            "farm_id": farm.id,
+            "farm_name": farm.name,
+            "policies_scanned": len(policies),
+            "triggered_count": triggered_count,
+            "microclimate_extreme_events_count": len(extreme_events),
+            "auto_filed_claims": auto_filed_claims,
+            "results": results,
+        }

@@ -302,3 +302,16 @@ def transition_insurance_claim(claim_id: int):
     payload = claim_transition_schema.load(request.get_json(silent=True) or {})
     record = CropInsuranceService.transition_claim(user, claim_id, payload)
     return jsonify({"status": "ok", "data": record}), 200
+
+
+@finance_bp.post("/insurance/farms/<int:farm_id>/parametric-audit")
+@permissions_required("finance:manage")
+def run_farm_parametric_insurance_audit(farm_id: int):
+    body = request.get_json(silent=True) or {}
+    user = get_current_user()
+    data = CropInsuranceService.run_farm_parametric_audit(
+        user,
+        farm_id=farm_id,
+        auto_file_claims=bool(body.get("auto_file_claims", False)),
+    )
+    return jsonify({"status": "ok", "data": data}), 200
