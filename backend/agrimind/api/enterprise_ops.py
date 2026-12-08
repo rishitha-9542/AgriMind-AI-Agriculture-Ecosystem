@@ -3,6 +3,7 @@
 from flask import Blueprint, Response, jsonify, request
 
 from agrimind.common.decorators import get_current_user, permissions_required
+from agrimind.services.enterprise_governance_service import EnterpriseGovernanceService
 from agrimind.services.enterprise_ops_service import EnterpriseOpsService
 
 enterprise_ops_bp = Blueprint("enterprise_ops", __name__)
@@ -70,3 +71,64 @@ def update_quotas():
     user = get_current_user()
     payload = request.get_json(silent=True) or {}
     return jsonify({"status": "ok", "data": EnterpriseOpsService.update_quota(user, payload)}), 200
+
+
+@enterprise_ops_bp.post("/governance/diagnostics")
+@permissions_required("reports:manage")
+def run_governance_diagnostics():
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    scope = str(payload.get("scope") or "platform")
+    auto_open = bool(payload.get("auto_open_incidents", True))
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "data": EnterpriseGovernanceService.run_diagnostics(user, scope=scope, auto_open_incidents=auto_open),
+            }
+        ),
+        201,
+    )
+
+
+@enterprise_ops_bp.get("/governance/diagnostics")
+@permissions_required("reports:read")
+def list_governance_diagnostics():
+    page = max(1, int(request.args.get("page", 1)))
+    per_page = min(100, max(1, int(request.args.get("per_page", 20))))
+    return jsonify({"status": "ok", "data": EnterpriseGovernanceService.list_runs(page, per_page)}), 200
+
+
+@enterprise_ops_bp.get("/governance/incidents")
+@permissions_required("reports:read")
+def list_sla_incidents():
+    page = max(1, int(request.args.get("page", 1)))
+    per_page = min(100, max(1, int(request.args.get("per_page", 20))))
+    return (
+        jsonify(
+            {
+                "status": "ok",
+                "data": EnterpriseGovernanceService.list_incidents(
+                    status=request.args.get("status"),
+                    severity=request.args.get("severity"),
+                    page=page,
+                    per_page=per_page,
+                ),
+            }
+        ),
+        200,
+    )
+
+
+@enterprise_ops_bp.patch("/governance/incidents/<int:incident_id>")
+@permissions_required("reports:manage")
+def update_sla_incident(incident_id: int):
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    return jsonify({"status": "ok", "data": EnterpriseGovernanceService.update_incident(user, incident_id, payload)}), 200
+
+
+@enterprise_ops_bp.get("/governance/compliance-bundle")
+@permissions_required("reports:read")
+def get_compliance_bundle():
+    return jsonify({"status": "ok", "data": EnterpriseGovernanceService.compliance_bundle()}), 200

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Download, FileSpreadsheet, Gauge, Play, ShieldCheck, Tractor, Users } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  Download,
+  FileSpreadsheet,
+  Gauge,
+  Play,
+  ShieldCheck,
+  Tractor,
+  Users,
+} from 'lucide-react';
 import apiClient, { extractErrorMessage } from '../../api/client';
 import {
   ErrorAlert,
@@ -31,6 +41,9 @@ export default function EnterpriseReportsPage() {
   const [runs, setRuns] = useState([]);
   const [latestSnapshot, setLatestSnapshot] = useState(null);
   const [quotaData, setQuotaData] = useState(null);
+  const [qualityRuns, setQualityRuns] = useState([]);
+  const [incidents, setIncidents] = useState([]);
+  const [complianceBundle, setComplianceBundle] = useState(null);
 
   const [newDef, setNewDef] = useState({
     title: '',
@@ -54,13 +67,17 @@ export default function EnterpriseReportsPage() {
     setLoading(true);
     setError('');
     try {
-      const [defRes, runRes, quotaRes] = await Promise.all([
+      const [defRes, runRes, quotaRes, qualRes, incRes] = await Promise.all([
         apiClient.get('/reports/definitions'),
         apiClient.get('/reports/runs'),
         apiClient.get('/reports/quotas'),
+        apiClient.get('/reports/governance/diagnostics'),
+        apiClient.get('/reports/governance/incidents'),
       ]);
       setDefinitions(defRes.data?.data?.items || []);
       setRuns(runRes.data?.data?.items || []);
+      setQualityRuns(qualRes.data?.data?.items || []);
+      setIncidents(incRes.data?.data?.items || []);
       const qd = quotaRes.data?.data || null;
       setQuotaData(qd);
       if (qd?.quota) {
@@ -152,6 +169,48 @@ export default function EnterpriseReportsPage() {
     }
   };
 
+  const handleRunDiagnostics = async () => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post('/reports/governance/diagnostics', {
+        scope: 'platform',
+        auto_open_incidents: true,
+      });
+      const diag = res.data?.data || {};
+      setStatusMessage(
+        `Diagnostics score: ${diag.overall_score_pct ?? 100}% (${diag.total_issues_found ?? 0} issues found).`
+      );
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to run governance diagnostics.'));
+    }
+  };
+
+  const handleUpdateIncident = async (incidentId, status) => {
+    setError('');
+    try {
+      await apiClient.patch(`/reports/governance/incidents/${incidentId}`, {
+        status,
+        resolution_notes: status === 'resolved' ? 'Resolved by Admin governance review' : 'Acknowledged',
+      });
+      setStatusMessage(`Incident #${incidentId} marked ${status}.`);
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to update SLA incident.'));
+    }
+  };
+
+  const handleFetchComplianceBundle = async () => {
+    setError('');
+    try {
+      const res = await apiClient.get('/reports/governance/compliance-bundle');
+      setComplianceBundle(res.data?.data || null);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to fetch compliance bundle.'));
+    }
+  };
+
   return (
     <div className="page-stack">
       <div className="page-header">
@@ -210,6 +269,13 @@ export default function EnterpriseReportsPage() {
         </button>
         <button type="button" className={`tab-btn ${tab === 'quotas' ? 'active' : ''}`} onClick={() => setTab('quotas')}>
           Tenant Quotas & Tier ({quotaData?.quota?.tier_name || 'standard'})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${tab === 'governance' ? 'active' : ''}`}
+          onClick={() => setTab('governance')}
+        >
+          Data Quality & SLA ({incidents.filter((i) => i.status !== 'resolved').length})
         </button>
       </div>
 
@@ -326,7 +392,7 @@ export default function EnterpriseReportsPage() {
             )}
           </div>
         </div>
-      ) : (
+      ) : tab === 'quotas' ? (
         <div className="card">
           <h3>
             <ShieldCheck size={18} /> Platform Quota Limits & Retention Policy
@@ -397,6 +463,121 @@ export default function EnterpriseReportsPage() {
               </button>
             )}
           </form>
+        </div>
+      ) : (
+        <div className="two-col-grid">
+          <div className="card">
+            <div className="card-header">
+              <h3>
+                <Activity size={18} /> Platform Data Quality Scans ({qualityRuns.length})
+              </h3>
+              <div className="btn-row">
+                {canManage && (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleRunDiagnostics}>
+                    Run Diagnostics Scan
+                  </button>
+                )}
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleFetchComplianceBundle}>
+                  Load Compliance Bundle
+                </button>
+              </div>
+            </div>
+
+            {qualityRuns.length === 0 ? (
+              <div className="empty-state">
+                <strong>No Diagnostics Scans Recorded</strong>
+                <p className="muted">Run a scan to audit soil coverage, IoT heartbeats, expiring policies, and loans.</p>
+              </div>
+            ) : (
+              <div className="list-stack">
+                {qualityRuns.slice(0, 5).map((qr) => (
+                  <div key={qr.id} className="list-row-card">
+                    <div className="list-row-main">
+                      <div className="btn-row">
+                        <StatusBadge
+                          status={qr.overall_score_pct >= 85 ? 'optimal' : 'warning'}
+                          label={`Health ${qr.overall_score_pct}%`}
+                        />
+                        <span className="muted">Issues: {qr.total_issues_found} ({qr.critical_issues_count} critical)</span>
+                      </div>
+                      <ul className="muted" style={{ margin: '6px 0 0 16px', padding: 0 }}>
+                        {(qr.checks_breakdown || []).map((chk) => (
+                          <li key={chk.check}>
+                            {chk.check}: {chk.issue_count} / {chk.checked_count}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {complianceBundle && (
+              <div style={{ marginTop: 16 }}>
+                <strong>Live Governance Bundle Snapshot</strong>
+                <pre className="muted" style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>
+                  {JSON.stringify(
+                    {
+                      unresolved_sla_incidents: complianceBundle.unresolved_sla_incidents,
+                      tier_name: complianceBundle.quota_status?.quota?.tier_name,
+                      latest_score: complianceBundle.latest_quality_run?.overall_score_pct,
+                    },
+                    null,
+                    2
+                  )}
+                </pre>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h3>
+              <AlertTriangle size={18} /> SLA Breach Incidents ({incidents.length})
+            </h3>
+            {incidents.length === 0 ? (
+              <div className="empty-state">
+                <strong>No SLA Breach Incidents</strong>
+                <p className="muted">All operational invariants are currently within SLA thresholds.</p>
+              </div>
+            ) : (
+              <div className="list-stack">
+                {incidents.map((inc) => (
+                  <div key={inc.id} className="list-row-card">
+                    <div className="list-row-main">
+                      <div className="btn-row">
+                        <StatusBadge status={inc.severity} label={inc.severity} />
+                        <StatusBadge status={inc.status === 'resolved' ? 'completed' : 'warning'} label={inc.status} />
+                        <span className="muted">{inc.incident_code}</span>
+                      </div>
+                      <strong>{inc.title}</strong>
+                      <p className="muted">{inc.category} | {inc.entity_type} #{inc.entity_id}</p>
+                    </div>
+                    {canManage && inc.status !== 'resolved' && (
+                      <div className="btn-row">
+                        {inc.status === 'open' && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleUpdateIncident(inc.id, 'acknowledged')}
+                          >
+                            Acknowledge
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleUpdateIncident(inc.id, 'resolved')}
+                        >
+                          Resolve
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
