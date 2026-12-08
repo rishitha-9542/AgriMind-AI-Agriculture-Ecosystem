@@ -14,6 +14,7 @@ from agrimind.schemas.disease_intelligence_schemas import (
     OutbreakAlertCreateSchema,
     SprayProtocolGenerateSchema,
 )
+from agrimind.services.ai_feedback_service import AiFeedbackService
 from agrimind.services.ai_monitoring_service import AiMonitoringService
 from agrimind.services.ai_prediction_service import AIPredictionService
 from agrimind.services.ai_registry_service import AIModelRegistryService
@@ -309,3 +310,32 @@ def list_yield_forecasts():
         plot_id=_parse_int_arg("plot_id"),
     )
     return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@ai_bp.post("/feedback")
+@permissions_required("ai:predict")
+def submit_ai_feedback():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    record = AiFeedbackService.submit_feedback(user, body)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@ai_bp.get("/feedback")
+@permissions_required("ai:history_read")
+def list_ai_feedback():
+    user = get_current_user()
+    items = AiFeedbackService.list_feedback(
+        user,
+        recommendation_id=_parse_int_arg("recommendation_id"),
+        detection_id=_parse_int_arg("detection_id"),
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@ai_bp.get("/feedback/accuracy-summary")
+@permissions_required("ai:history_read")
+def get_ai_feedback_accuracy_summary():
+    user = get_current_user()
+    summary = AiFeedbackService.accuracy_summary(user)
+    return jsonify({"status": "ok", "data": summary}), 200

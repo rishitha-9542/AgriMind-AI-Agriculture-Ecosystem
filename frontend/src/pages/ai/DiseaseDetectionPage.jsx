@@ -24,6 +24,10 @@ export default function DiseaseDetectionPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [fbRating, setFbRating] = useState(5);
+  const [fbStatus, setFbStatus] = useState('adopted');
+  const [fbNotes, setFbNotes] = useState('');
+  const [fbSaving, setFbSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -108,6 +112,27 @@ export default function DiseaseDetectionPage() {
       setError(extractErrorMessage(err, 'Disease scan failed.'));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSubmitDiseaseFeedback = async (e) => {
+    e.preventDefault();
+    if (!result?.id) return;
+    setFbSaving(true);
+    setError('');
+    try {
+      await apiClient.post('/ai/feedback', {
+        detection_id: result.id,
+        rating_1_to_5: Number(fbRating),
+        adoption_status: fbStatus,
+        outcome_notes: fbNotes || undefined,
+      });
+      setSuccess('Treatment outcome feedback logged.');
+      setFbNotes('');
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to submit scan feedback.'));
+    } finally {
+      setFbSaving(false);
     }
   };
 
@@ -319,6 +344,47 @@ export default function DiseaseDetectionPage() {
                   </ul>
                 </div>
               </div>
+
+              {result.id && canPredict && (
+                <form className="card" style={{ padding: '0.75rem', marginTop: '0.75rem' }} onSubmit={handleSubmitDiseaseFeedback}>
+                  <strong>Treatment Outcome Feedback</strong>
+                  <div className="form-row-2" style={{ marginTop: '0.5rem' }}>
+                    <label>
+                      Diagnosis Rating
+                      <select value={fbRating} onChange={(e) => setFbRating(Number(e.target.value))}>
+                        {[5, 4, 3, 2, 1].map((n) => (
+                          <option key={n} value={n}>
+                            {n} / 5
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Action Taken
+                      <select value={fbStatus} onChange={(e) => setFbStatus(e.target.value)}>
+                        <option value="adopted">Treatment Applied</option>
+                        <option value="partially_adopted">Partial Action</option>
+                        <option value="skipped">Skipped</option>
+                        <option value="inaccurate">Misdiagnosis</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="form-row-2" style={{ marginTop: '0.5rem', alignItems: 'end' }}>
+                    <label>
+                      Recovery Notes
+                      <input
+                        type="text"
+                        placeholder="e.g. Symptoms cleared in 7 days"
+                        value={fbNotes}
+                        onChange={(e) => setFbNotes(e.target.value)}
+                      />
+                    </label>
+                    <button type="submit" className="btn btn-secondary btn-sm" disabled={fbSaving}>
+                      {fbSaving ? 'Saving...' : 'Submit Scan Feedback'}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           )}
         </section>

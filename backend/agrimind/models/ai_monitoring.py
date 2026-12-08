@@ -84,3 +84,43 @@ class CropYieldForecast(TimestampMixin, db.Model):
             "factors": self.factors_json or {},
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class AiRecommendationFeedback(TimestampMixin, db.Model):
+    """Real-world farmer/agronomist feedback closing the AI prediction accuracy loop."""
+
+    __tablename__ = "ai_recommendation_feedbacks"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    user_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recommendation_id = db.Column(
+        BIGINT_PK, db.ForeignKey("crop_recommendations.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    detection_id = db.Column(
+        BIGINT_PK, db.ForeignKey("disease_detections.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    feedback_target = db.Column(db.String(40), nullable=False, index=True)
+    rating_1_to_5 = db.Column(db.SmallInteger, nullable=False)
+    adoption_status = db.Column(db.String(30), nullable=False, default="adopted", index=True)
+    actual_crop_grown = db.Column(db.String(80), nullable=True)
+    actual_yield_kg_acre = db.Column(db.Numeric(10, 2), nullable=True)
+    outcome_notes = db.Column(db.String(400), nullable=True)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+    recommendation = db.relationship("CropRecommendation", foreign_keys=[recommendation_id])
+    detection = db.relationship("DiseaseDetection", foreign_keys=[detection_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "recommendation_id": self.recommendation_id,
+            "detection_id": self.detection_id,
+            "feedback_target": self.feedback_target,
+            "rating_1_to_5": self.rating_1_to_5,
+            "adoption_status": self.adoption_status,
+            "actual_crop_grown": self.actual_crop_grown,
+            "actual_yield_kg_acre": float(self.actual_yield_kg_acre) if self.actual_yield_kg_acre is not None else None,
+            "outcome_notes": self.outcome_notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
