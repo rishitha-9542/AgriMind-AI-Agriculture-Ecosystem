@@ -82,6 +82,15 @@ export default function IrrigationManagementPage() {
   const [budgetForm, setBudgetForm] = useState(INITIAL_BUDGET);
   const [pumpRuns, setPumpRuns] = useState([]);
   const [pumpSummary, setPumpSummary] = useState(null);
+  const [fertRuns, setFertRuns] = useState([]);
+  const [fertForm, setFertForm] = useState({
+    plot_id: '',
+    recipe_name: 'NPK 19-19-19 + Micronutrients',
+    crop_stage: 'vegetative',
+    target_ec_ds_m: '1.8',
+    target_ph: '6.2',
+    tank_volume_liters: '1000',
+  });
   const [pumpForm, setPumpForm] = useState({
     farm_id: '',
     pump_name: 'Solar Borewell Pump #1',
@@ -115,18 +124,21 @@ export default function IrrigationManagementPage() {
         setCalcForm((prev) => ({ ...prev, plot_id: prev.plot_id || pId }));
         setSchedForm((prev) => ({ ...prev, plot_id: prev.plot_id || pId }));
         setLogForm((prev) => ({ ...prev, plot_id: prev.plot_id || pId }));
+        setFertForm((prev) => ({ ...prev, plot_id: prev.plot_id || pId }));
       }
       if (farmItems.length > 0) {
         const fId = String(farmItems[0].id);
         setBudgetForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
         setPumpForm((prev) => ({ ...prev, farm_id: prev.farm_id || fId }));
       }
-      const [pRunsRes, pSumRes] = await Promise.all([
+      const [pRunsRes, pSumRes, fRunsRes] = await Promise.all([
         Promise.resolve(apiClient.get('/irrigation/pump-telemetry')).catch(() => null),
         Promise.resolve(apiClient.get('/irrigation/pump-efficiency')).catch(() => null),
+        Promise.resolve(apiClient.get('/irrigation/fertigation-runs')).catch(() => null),
       ]);
       setPumpRuns(pRunsRes?.data?.data?.items || []);
       setPumpSummary(pSumRes?.data?.data || null);
+      setFertRuns(fRunsRes?.data?.data?.items || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load irrigation overview.'));
     } finally {
@@ -328,6 +340,31 @@ export default function IrrigationManagementPage() {
     }
   };
 
+  const handleRunFertigation = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await apiClient.post('/irrigation/fertigation-runs', {
+        plot_id: Number(fertForm.plot_id),
+        recipe_name: fertForm.recipe_name,
+        crop_stage: fertForm.crop_stage,
+        target_ec_ds_m: Number(fertForm.target_ec_ds_m),
+        target_ph: Number(fertForm.target_ph),
+        tank_volume_liters: Number(fertForm.tank_volume_liters),
+      });
+      const rec = res.data.data;
+      setSuccess(
+        `Fertigation batch queued: ${rec.concentrate_kg} kg concentrate (${rec.ec_deviation_status.replaceAll('_', ' ')}).`
+      );
+      await loadBase();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to inject fertigation recipe.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (authLoading || loading) {
     return <LoadingState message="Loading irrigation & water management workspace..." />;
   }
@@ -369,6 +406,13 @@ export default function IrrigationManagementPage() {
             onClick={() => setActiveTab('pump')}
           >
             Pump & Energy
+          </button>
+          <button
+            type="button"
+            className={`btn ${activeTab === 'fertigation' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('fertigation')}
+          >
+            Fertigation Injector
           </button>
         </div>
       </header>
@@ -906,6 +950,86 @@ export default function IrrigationManagementPage() {
               )}
             </section>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'fertigation' && (
+        <div className="two-col-grid">
+          {canManage && (
+            <form className="card form-stack" onSubmit={handleRunFertigation}>
+              <h2>EC / pH Fertigation Recipe Dosing</h2>
+              <label className="field">
+                <span>Plot *</span>
+                <select required value={fertForm.plot_id} onChange={(e) => setFertForm({ ...fertForm, plot_id: e.target.value })}>
+                  <option value="">Select plot</option>
+                  {plots.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Recipe Name *</span>
+                <input required value={fertForm.recipe_name} onChange={(e) => setFertForm({ ...fertForm, recipe_name: e.target.value })} />
+              </label>
+              <div className="form-grid-3">
+                <label className="field">
+                  <span>Target EC (dS/m)</span>
+                  <input type="number" step="0.1" required value={fertForm.target_ec_ds_m} onChange={(e) => setFertForm({ ...fertForm, target_ec_ds_m: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span>Target pH</span>
+                  <input type="number" step="0.1" required value={fertForm.target_ph} onChange={(e) => setFertForm({ ...fertForm, target_ph: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span>Tank Volume (L)</span>
+                  <input type="number" min="10" required value={fertForm.tank_volume_liters} onChange={(e) => setFertForm({ ...fertForm, tank_volume_liters: e.target.value })} />
+                </label>
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={submitting || !fertForm.plot_id}>
+                Inject Fertigation Batch
+              </button>
+            </form>
+          )}
+          <section className="card">
+            <h2>Recent Fertigation Batches</h2>
+            {fertRuns.length === 0 ? (
+              <p className="muted">No fertigation injection batches logged yet.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Plot</th>
+                      <th>Recipe</th>
+                      <th>EC Target / Obs</th>
+                      <th>Concentrate</th>
+                      <th>EC Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fertRuns.map((f) => (
+                      <tr key={f.id}>
+                        <td>{f.plot_name || f.plot_id}</td>
+                        <td>{f.recipe_name}</td>
+                        <td>
+                          {f.target_ec_ds_m} / {f.observed_ec_ds_m ?? '—'}
+                        </td>
+                        <td>{f.concentrate_kg} kg</td>
+                        <td>
+                          <StatusBadge
+                            status={f.ec_deviation_status === 'optimal' ? 'active' : 'warning'}
+                            label={f.ec_deviation_status.replaceAll('_', ' ')}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </div>

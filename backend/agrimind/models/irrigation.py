@@ -206,3 +206,50 @@ class PumpEnergyTelemetry(TimestampMixin, db.Model):
             "energy_cost_inr": float(self.energy_cost_inr),
             "recorded_at": self.recorded_at.isoformat() if self.recorded_at else None,
         }
+
+
+class FertigationRecipeRun(TimestampMixin, db.Model):
+    """EC/pH target-controlled fertigation concentrate dosing and injection run."""
+
+    __tablename__ = "fertigation_recipe_runs"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="CASCADE"), nullable=False, index=True)
+    fertilizer_item_id = db.Column(
+        BIGINT_PK, db.ForeignKey("fertilizer_inventory_items.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    recipe_name = db.Column(db.String(120), nullable=False)
+    crop_stage = db.Column(db.String(40), nullable=False, default="vegetative")
+    target_ec_ds_m = db.Column(db.Numeric(5, 2), nullable=False)
+    target_ph = db.Column(db.Numeric(4, 2), nullable=False)
+    observed_ec_ds_m = db.Column(db.Numeric(5, 2), nullable=True)
+    observed_ph = db.Column(db.Numeric(4, 2), nullable=True)
+    tank_volume_liters = db.Column(db.Numeric(10, 2), nullable=False)
+    concentrate_kg = db.Column(db.Numeric(8, 2), nullable=False)
+    dilution_ratio_str = db.Column(db.String(40), nullable=False, default="1:100")
+    ec_deviation_status = db.Column(db.String(30), nullable=False, default="optimal", index=True)
+    injected_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    plot = db.relationship("FarmPlot", foreign_keys=[plot_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "plot_id": self.plot_id,
+            "plot_name": self.plot.name if self.plot else None,
+            "recipe_name": self.recipe_name,
+            "crop_stage": self.crop_stage,
+            "target_ec_ds_m": float(self.target_ec_ds_m),
+            "target_ph": float(self.target_ph),
+            "observed_ec_ds_m": float(self.observed_ec_ds_m) if self.observed_ec_ds_m is not None else None,
+            "observed_ph": float(self.observed_ph) if self.observed_ph is not None else None,
+            "tank_volume_liters": float(self.tank_volume_liters),
+            "concentrate_kg": float(self.concentrate_kg),
+            "dilution_ratio_str": self.dilution_ratio_str,
+            "ec_deviation_status": self.ec_deviation_status,
+            "injected_at": self.injected_at.isoformat() if self.injected_at else None,
+        }

@@ -16,6 +16,7 @@ from agrimind.schemas.irrigation_schemas import (
 )
 from agrimind.services.crop_water_service import CropWaterEngine
 from agrimind.services.irrigation_service import (
+    FertigationService,
     IrrigationScheduleService,
     PumpTelemetryService,
     WaterConsumptionService,
@@ -240,3 +241,20 @@ def get_pump_efficiency():
     user = get_current_user()
     summary = PumpTelemetryService.get_efficiency_summary(user, farm_id=_parse_int_arg("farm_id"))
     return jsonify({"status": "ok", "data": summary}), 200
+
+
+@irrigation_bp.get("/fertigation-runs")
+@permissions_required("irrigation:read")
+def list_fertigation_runs():
+    user = get_current_user()
+    items = FertigationService.list_runs(user, plot_id=_parse_int_arg("plot_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@irrigation_bp.post("/fertigation-runs")
+@permissions_required("irrigation:manage")
+def create_fertigation_run():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    rec = FertigationService.create_run(user, body)
+    return jsonify({"status": "ok", "data": rec}), 201
