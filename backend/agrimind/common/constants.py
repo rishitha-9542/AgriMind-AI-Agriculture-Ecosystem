@@ -337,6 +337,18 @@ NOTIFICATION_CATEGORIES = (
     "system",
 )
 DIGEST_FREQUENCIES = ("realtime", "daily", "weekly")
+AUTOMATION_TRIGGERS = (
+    "weather_advisory",
+    "disease_outbreak",
+    "low_inventory",
+    "loan_maturing",
+    "cold_chain_excursion",
+)
+AUTOMATION_ACTIONS = (
+    "create_notification",
+    "schedule_scouting_mission",
+    "pause_irrigation_schedule",
+)
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

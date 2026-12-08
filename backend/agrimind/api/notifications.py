@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 
 from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.services.notification_service import NotificationService
+from agrimind.services.workflow_automation_service import WorkflowAutomationService
 
 notifications_bp = Blueprint("notifications", __name__)
 
@@ -87,3 +88,60 @@ def update_preferences():
     user = get_current_user()
     payload = request.get_json(silent=True) or {}
     return jsonify({"status": "ok", "data": NotificationService.update_preferences(user, payload)}), 200
+
+
+@notifications_bp.get("/automation-rules")
+@permissions_required("notifications:read")
+def list_automation_rules():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": {"items": WorkflowAutomationService.list_rules(user)}}), 200
+
+
+@notifications_bp.post("/automation-rules")
+@permissions_required("notifications:manage")
+def create_automation_rule():
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    return jsonify({"status": "ok", "data": WorkflowAutomationService.create_rule(user, payload)}), 201
+
+
+@notifications_bp.patch("/automation-rules/<int:rule_id>")
+@permissions_required("notifications:manage")
+def update_automation_rule(rule_id: int):
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    return jsonify({"status": "ok", "data": WorkflowAutomationService.update_rule(user, rule_id, payload)}), 200
+
+
+@notifications_bp.delete("/automation-rules/<int:rule_id>")
+@permissions_required("notifications:manage")
+def delete_automation_rule(rule_id: int):
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": WorkflowAutomationService.delete_rule(user, rule_id)}), 200
+
+
+@notifications_bp.post("/automation-rules/<int:rule_id>/evaluate")
+@permissions_required("notifications:manage")
+def evaluate_automation_rule(rule_id: int):
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    dry_run = bool(payload.get("dry_run", False))
+    return jsonify({"status": "ok", "data": WorkflowAutomationService.evaluate_rule(user, rule_id, dry_run=dry_run)}), 200
+
+
+@notifications_bp.post("/automation-rules/evaluate-all")
+@permissions_required("notifications:manage")
+def evaluate_all_automation_rules():
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    dry_run = bool(payload.get("dry_run", False))
+    return jsonify({"status": "ok", "data": WorkflowAutomationService.evaluate_all_active(user, dry_run=dry_run)}), 200
+
+
+@notifications_bp.get("/automation-rules/executions")
+@permissions_required("notifications:read")
+def list_automation_executions():
+    user = get_current_user()
+    page = max(1, int(request.args.get("page", 1)))
+    per_page = min(100, max(1, int(request.args.get("per_page", 20))))
+    return jsonify({"status": "ok", "data": WorkflowAutomationService.list_executions(user, page, per_page)}), 200

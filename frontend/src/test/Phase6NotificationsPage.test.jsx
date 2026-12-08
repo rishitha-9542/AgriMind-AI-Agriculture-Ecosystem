@@ -21,6 +21,34 @@ describe('Phase 6 Notifications Page', () => {
   it('renders alerts and syncs cross-module alerts', async () => {
     const user = userEvent.setup();
     apiClient.get.mockImplementation((url) => {
+      if (url.startsWith('/notifications/automation-rules/executions')) {
+        return Promise.resolve({
+          data: {
+            data: {
+              items: [{ id: 10, rule_id: 7, rule_name: 'Rain Pause Guard', status: 'executed', result_summary: 'Paused 1 schedule.' }],
+            },
+          },
+        });
+      }
+      if (url.startsWith('/notifications/automation-rules')) {
+        return Promise.resolve({
+          data: {
+            data: {
+              items: [
+                {
+                  id: 7,
+                  name: 'Rain Pause Guard',
+                  trigger_type: 'weather_advisory',
+                  action_type: 'pause_irrigation_schedule',
+                  cooldown_minutes: 60,
+                  trigger_count: 1,
+                  is_active: true,
+                },
+              ],
+            },
+          },
+        });
+      }
       if (url.startsWith('/notifications/digest')) {
         return Promise.resolve({ data: { data: { unread_total: 1, priority_items: [] } } });
       }
@@ -74,6 +102,11 @@ describe('Phase 6 Notifications Page', () => {
     await user.click(screen.getByRole('button', { name: /Sync Live Alerts/i }));
     await waitFor(() => {
       expect(apiClient.post).toHaveBeenCalledWith('/notifications/sync-alerts', {});
+    });
+
+    await user.click(screen.getByRole('button', { name: /Automation Studio/i }));
+    await waitFor(() => {
+      expect(screen.getAllByText('Rain Pause Guard').length).toBeGreaterThanOrEqual(1);
     });
   });
 });
