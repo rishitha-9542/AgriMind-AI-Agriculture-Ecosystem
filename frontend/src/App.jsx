@@ -6,6 +6,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import ForgotResetPasswordPage from './pages/auth/ForgotResetPasswordPage';
 import DashboardPage from './pages/dashboard/DashboardPage';
+import MobileFieldHubPage from './pages/dashboard/MobileFieldHubPage';
 import FarmsPage from './pages/farms/FarmsPage';
 import FarmDetailPage from './pages/farms/FarmDetailPage';
 import PlotsPage from './pages/farms/PlotsPage';
@@ -52,6 +53,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/field-mode" element={<MobileFieldHubPage />} />
               <Route path="/farms" element={<FarmsPage />} />
               <Route path="/farms/:farmId" element={<FarmDetailPage />} />
               <Route path="/plots" element={<PlotsPage />} />
