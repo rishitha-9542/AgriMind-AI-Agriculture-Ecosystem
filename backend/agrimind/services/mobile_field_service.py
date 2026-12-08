@@ -202,6 +202,37 @@ class MobileFieldService:
                     pass
 
             item_payload = dict(raw.get("payload") or {})
+            expected_plot_ts = raw.get("expected_plot_updated_at")
+            has_conflict = False
+            if plot and expected_plot_ts and plot.updated_at:
+                try:
+                    expected_dt = datetime.fromisoformat(str(expected_plot_ts).replace("Z", "+00:00")).replace(tzinfo=None)
+                    if plot.updated_at.replace(tzinfo=None) > expected_dt:
+                        has_conflict = True
+                except ValueError:
+                    pass
+
+            if has_conflict:
+                cap = FieldQuickCapture(
+                    batch_id=batch.id,
+                    user_id=user.id,
+                    farm_id=farm.id,
+                    plot_id=plot.id,
+                    offline_client_id=client_id,
+                    capture_type=capture_type,
+                    captured_at=captured_at,
+                    latitude=raw.get("latitude"),
+                    longitude=raw.get("longitude"),
+                    payload_json=item_payload,
+                    sync_status="conflict_pending",
+                    notes=f"Stale plot snapshot: server updated at {plot.updated_at.isoformat()} after offline capture.",
+                )
+                db.session.add(cap)
+                db.session.flush()
+                batch.failed_items_count += 1
+                results.append(cap.to_dict())
+                continue
+
             try:
                 target_type, target_id, note = MobileFieldService._apply_capture(user, farm, plot, capture_type, item_payload)
                 cap = FieldQuickCapture(
@@ -252,3 +283,42 @@ class MobileFieldService:
     def list_batches(user) -> list[dict]:
         rows = MobileFieldSyncBatch.query.filter_by(user_id=user.id).order_by(MobileFieldSyncBatch.id.desc()).limit(25).all()
         return [b.to_dict() for b in rows]
+
+    @staticmethod
+    def resolve_capture_conflict(user, capture_id: int, resolution: str) -> dict:
+        cap = db.session.get(FieldQuickCapture, capture_id)
+        if not cap:
+            raise ApiError("Offline capture not found.", status_code=404, code="NOT_FOUND")
+        role_name = str(getattr(user.role, "name", user.role) or "")
+        if cap.user_id != user.id and role_name not in {"admin", "super_admin"}:
+            raise ApiError("You do not have permission to resolve this capture conflict.", status_code=403, code="FORBIDDEN")
+        if cap.sync_status != "conflict_pending":
+            raise ApiError("Only pending offline conflicts can be resolved.", status_code=400, code="NO_PENDING_CONFLICT")
+
+        choice = str(resolution or "").strip().lower()
+        if choice not in {"accept_client", "keep_server"}:
+            raise ApiError("resolution must be 'accept_client' or 'keep_server'.", status_code=400, code="VALIDATION_ERROR")
+
+        if choice == "accept_client":
+            farm = db.session.get(Farm, cap.farm_id)
+            plot = db.session.get(FarmPlot, cap.plot_id) if cap.plot_id else None
+            target_type, target_id, note = MobileFieldService._apply_capture(
+                user, farm, plot, cap.capture_type, dict(cap.payload_json or {})
+            )
+            cap.target_entity_type = target_type
+            cap.target_entity_id = target_id
+            cap.sync_status = "conflict_resolved_client"
+            cap.notes = f"Resolved (client override): {note}"[:300]
+        else:
+            cap.sync_status = "conflict_kept_server"
+            cap.notes = "Resolved conflict by keeping newer server record."
+
+        AuditService.log(
+            "mobile.offline_conflict_resolved",
+            "field_quick_capture",
+            entity_id=str(cap.id),
+            actor=user,
+            details={"resolution": choice, "sync_status": cap.sync_status},
+        )
+        db.session.commit()
+        return cap.to_dict()
