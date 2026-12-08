@@ -24,6 +24,7 @@ import {
   Repeat,
   ScanSearch,
   ShieldCheck,
+  Smartphone,
   Sprout,
   Stethoscope,
   Store,
@@ -62,6 +63,7 @@ export default function AppLayout() {
 
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, show: true },
+    { to: '/field-mode', label: 'Mobile Field Hub', icon: Smartphone, show: true },
     {
       to: '/farms',
       label: 'Farms',
@@ -241,6 +243,33 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <nav className="mobile-bottom-nav" aria-label="Mobile quick dock">
+        <NavLink to="/dashboard" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
+          <LayoutDashboard size={18} />
+          <span>Home</span>
+        </NavLink>
+        <NavLink to="/field-mode" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
+          <Smartphone size={18} />
+          <span>Field Hub</span>
+        </NavLink>
+        <NavLink to="/farms" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
+          <Tractor size={18} />
+          <span>Farms</span>
+        </NavLink>
+        {hasPermission('weather:read') && (
+          <NavLink to="/weather" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
+            <CloudSun size={18} />
+            <span>Weather</span>
+          </NavLink>
+        )}
+        {hasPermission('notifications:read') && (
+          <NavLink to="/notifications" className={({ isActive }) => `mobile-dock-link ${isActive ? 'active' : ''}`}>
+            <Bell size={18} />
+            <span>Alerts</span>
+          </NavLink>
+        )}
+      </nav>
     </div>
   );
 }

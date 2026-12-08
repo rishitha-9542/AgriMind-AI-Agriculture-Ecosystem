@@ -52,6 +52,7 @@ from agrimind.models.notifications import Notification, NotificationPreference
 from agrimind.models.workflow_automation import AutomationExecutionLog, AutomationRule
 from agrimind.models.enterprise_ops import GeneratedReportRun, OrganizationQuota, ReportDefinition
 from agrimind.models.enterprise_governance import DataQualityCheckRun, SlaBreachIncident
+from agrimind.models.mobile_field import FieldQuickCapture, MobileFieldSyncBatch
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -161,4 +162,6 @@ __all__ = [
     "OrganizationQuota",
     "DataQualityCheckRun",
     "SlaBreachIncident",
+    "MobileFieldSyncBatch",
+    "FieldQuickCapture",
 ]
