@@ -44,6 +44,7 @@ export default function EnterpriseReportsPage() {
   const [qualityRuns, setQualityRuns] = useState([]);
   const [incidents, setIncidents] = useState([]);
   const [complianceBundle, setComplianceBundle] = useState(null);
+  const [usageSnapshots, setUsageSnapshots] = useState([]);
 
   const [newDef, setNewDef] = useState({
     title: '',
@@ -67,17 +68,19 @@ export default function EnterpriseReportsPage() {
     setLoading(true);
     setError('');
     try {
-      const [defRes, runRes, quotaRes, qualRes, incRes] = await Promise.all([
+      const [defRes, runRes, quotaRes, qualRes, incRes, meterRes] = await Promise.all([
         apiClient.get('/reports/definitions'),
         apiClient.get('/reports/runs'),
         apiClient.get('/reports/quotas'),
         apiClient.get('/reports/governance/diagnostics'),
         apiClient.get('/reports/governance/incidents'),
+        Promise.resolve(apiClient.get('/reports/quotas/usage-snapshots')).catch(() => null),
       ]);
       setDefinitions(defRes.data?.data?.items || []);
       setRuns(runRes.data?.data?.items || []);
       setQualityRuns(qualRes.data?.data?.items || []);
       setIncidents(incRes.data?.data?.items || []);
+      setUsageSnapshots(meterRes?.data?.data?.items || []);
       const qd = quotaRes.data?.data || null;
       setQuotaData(qd);
       if (qd?.quota) {
@@ -208,6 +211,23 @@ export default function EnterpriseReportsPage() {
       setComplianceBundle(res.data?.data || null);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to fetch compliance bundle.'));
+    }
+  };
+
+  const handleCaptureUsageSnapshot = async () => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post('/reports/quotas/meter', {});
+      const snap = res.data?.data;
+      if (snap) {
+        setUsageSnapshots((prev) => [snap, ...prev]);
+        setStatusMessage(
+          `Captured metering snapshot ${snap.snapshot_code} (Peak quota utilization ${snap.peak_utilization_pct}%).`
+        );
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to capture tenant metering snapshot.'));
     }
   };
 
@@ -458,11 +478,48 @@ export default function EnterpriseReportsPage() {
               />
             </label>
             {canManage && (
-              <button type="submit" className="btn btn-primary">
-                Update Tenant Quotas
-              </button>
+              <div className="btn-row">
+                <button type="submit" className="btn btn-primary">
+                  Update Tenant Quotas
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={handleCaptureUsageSnapshot}>
+                  Capture Tenant Usage Snapshot
+                </button>
+              </div>
             )}
           </form>
+
+          <div style={{ marginTop: '1rem' }}>
+            <h4>Metering &amp; Quota Utilization Snapshots ({usageSnapshots.length})</h4>
+            {usageSnapshots.length === 0 ? (
+              <p className="muted-sm">No usage metering snapshots captured yet.</p>
+            ) : (
+              <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Snapshot</th>
+                      <th>Tier</th>
+                      <th>Resources (Farms/Plots/IoT)</th>
+                      <th>Storage Est.</th>
+                      <th>Peak Utilization</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {usageSnapshots.map((s) => (
+                      <tr key={s.id}>
+                        <td><strong>{s.snapshot_code}</strong></td>
+                        <td>{s.tier_name}</td>
+                        <td>{s.farms_count} / {s.plots_count} / {s.iot_devices_count}</td>
+                        <td>{s.storage_estimate_mb} MB</td>
+                        <td>{s.peak_utilization_pct}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <div className="two-col-grid">

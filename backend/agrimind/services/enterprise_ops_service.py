@@ -326,3 +326,71 @@ class EnterpriseOpsService:
                 writer.writerow([k, v])
         filename = f"agrimind_{run.report_domain}_run_{run.id}.csv"
         return filename, buf.getvalue()
+
+    @staticmethod
+    def list_usage_snapshots(limit: int = 20) -> list[dict]:
+        from agrimind.models.enterprise_metering import TenantUsageSnapshot
+
+        rows = (
+            TenantUsageSnapshot.query.order_by(
+                TenantUsageSnapshot.captured_at.desc(),
+                TenantUsageSnapshot.id.desc(),
+            )
+            .limit(max(1, min(100, int(limit))))
+            .all()
+        )
+        return [r.to_dict() for r in rows]
+
+    @staticmethod
+    def capture_usage_snapshot(user: User) -> dict:
+        import secrets
+        from agrimind.models.ai_records import CropRecommendation, DiseaseDetection
+        from agrimind.models.enterprise_metering import TenantUsageSnapshot
+
+        quota = EnterpriseOpsService._ensure_quota()
+        farms_cnt = Farm.query.count()
+        plots_cnt = FarmPlot.query.count()
+        iot_cnt = IotDevice.query.count()
+        users_cnt = User.query.count()
+        ai_rec_cnt = CropRecommendation.query.count()
+        dis_cnt = DiseaseDetection.query.count()
+        readings_cnt = IotSensorReading.query.count()
+        audit_cnt = AuditLog.query.count()
+
+        storage_mb = round((readings_cnt * 0.002) + (audit_cnt * 0.0015) + (dis_cnt * 0.25) + 1.5, 2)
+        ratios = {
+            "farms": round((farms_cnt / quota.max_farms) * 100.0, 2) if quota.max_farms > 0 else 0.0,
+            "plots": round((plots_cnt / quota.max_plots) * 100.0, 2) if quota.max_plots > 0 else 0.0,
+            "iot_devices": round((iot_cnt / quota.max_iot_devices) * 100.0, 2) if quota.max_iot_devices > 0 else 0.0,
+            "users": round((users_cnt / quota.max_users) * 100.0, 2) if quota.max_users > 0 else 0.0,
+        }
+        breached = [k for k, pct in ratios.items() if pct > 100.0]
+        peak_pct = max(ratios.values()) if ratios else 0.0
+
+        snap = TenantUsageSnapshot(
+            quota_id=quota.id,
+            captured_by_id=user.id,
+            snapshot_code=f"METER-{secrets.token_hex(4).upper()}",
+            tier_name=quota.tier_name,
+            farms_count=farms_cnt,
+            plots_count=plots_cnt,
+            iot_devices_count=iot_cnt,
+            users_count=users_cnt,
+            ai_recommendations_count=ai_rec_cnt,
+            disease_detections_count=dis_cnt,
+            storage_estimate_mb=storage_mb,
+            peak_utilization_pct=peak_pct,
+            breached_limits_json=breached,
+            captured_at=utcnow(),
+        )
+        db.session.add(snap)
+        db.session.flush()
+        AuditService.log(
+            "enterprise.usage_snapshot_captured",
+            "tenant_usage_snapshot",
+            entity_id=str(snap.id),
+            actor=user,
+            details={"snapshot_code": snap.snapshot_code, "peak_utilization_pct": peak_pct, "breached": breached},
+        )
+        db.session.commit()
+        return snap.to_dict()

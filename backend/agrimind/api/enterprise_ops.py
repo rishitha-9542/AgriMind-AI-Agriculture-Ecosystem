@@ -73,6 +73,21 @@ def update_quotas():
     return jsonify({"status": "ok", "data": EnterpriseOpsService.update_quota(user, payload)}), 200
 
 
+@enterprise_ops_bp.post("/quotas/meter")
+@permissions_required("reports:manage")
+def capture_quota_usage_snapshot():
+    user = get_current_user()
+    return jsonify({"status": "ok", "data": EnterpriseOpsService.capture_usage_snapshot(user)}), 201
+
+
+@enterprise_ops_bp.get("/quotas/usage-snapshots")
+@permissions_required("reports:read")
+def list_quota_usage_snapshots():
+    raw_limit = request.args.get("limit")
+    limit = int(raw_limit) if raw_limit and raw_limit.isdigit() else 20
+    return jsonify({"status": "ok", "data": {"items": EnterpriseOpsService.list_usage_snapshots(limit=limit)}}), 200
+
+
 @enterprise_ops_bp.post("/governance/diagnostics")
 @permissions_required("reports:manage")
 def run_governance_diagnostics():

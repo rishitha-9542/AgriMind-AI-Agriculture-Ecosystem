@@ -68,6 +68,7 @@ from agrimind.models.supply_contracts_settlement import CooperativePoolSettlemen
 from agrimind.models.notifications import Notification, NotificationPreference
 from agrimind.models.workflow_automation import AutomationExecutionLog, AutomationRule
 from agrimind.models.enterprise_ops import GeneratedReportRun, OrganizationQuota, ReportDefinition
+from agrimind.models.enterprise_metering import TenantUsageSnapshot
 from agrimind.models.enterprise_governance import DataQualityCheckRun, SlaBreachIncident
 from agrimind.models.mobile_field import FieldQuickCapture, MobileFieldSyncBatch
 from agrimind.models.carbon_ledger import CarbonCreditBatch, CarbonPracticeLog
@@ -198,6 +199,7 @@ __all__ = [
     "ReportDefinition",
     "GeneratedReportRun",
     "OrganizationQuota",
+    "TenantUsageSnapshot",
     "DataQualityCheckRun",
     "SlaBreachIncident",
     "MobileFieldSyncBatch",
