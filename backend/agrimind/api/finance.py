@@ -251,6 +251,32 @@ def delete_cashflow_forecast(forecast_id: int):
     return jsonify({"status": "ok", "data": {"deleted": True, "id": forecast_id}}), 200
 
 
+@finance_bp.get("/forecasts/<int:forecast_id>/hedge-plans")
+@permissions_required("finance:read")
+def list_cashflow_hedge_plans(forecast_id: int):
+    user = get_current_user()
+    items = CashflowForecastService.list_hedge_plans(user, forecast_id)
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@finance_bp.post("/forecasts/<int:forecast_id>/hedge-plans")
+@permissions_required("finance:manage")
+def create_cashflow_hedge_plan(forecast_id: int):
+    from marshmallow import Schema, fields, validate
+
+    class HedgePlanSchema(Schema):
+        crop_name = fields.Str(required=True, validate=validate.Length(min=2, max=100))
+        hedge_ratio_pct = fields.Float(load_default=50.0)
+        forward_lock_price_per_kg = fields.Float(required=True)
+        expected_spot_price_per_kg = fields.Float(required=True)
+        spot_volatility_pct = fields.Float(load_default=14.0)
+
+    user = get_current_user()
+    payload = HedgePlanSchema().load(request.get_json(silent=True) or {})
+    record = CashflowForecastService.create_hedge_plan(user, forecast_id, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
 @finance_bp.get("/insurance/policies")
 @permissions_required("finance:read")
 def list_insurance_policies():

@@ -220,3 +220,84 @@ class CashflowForecastService:
         FarmService._ensure_farm_write_access(user, forecast.farm)
         db.session.delete(forecast)
         db.session.commit()
+
+    @staticmethod
+    def list_hedge_plans(user: User, forecast_id: int) -> list[dict]:
+        from agrimind.models.finance_hedging import CashflowHedgePlan
+
+        forecast = db.session.get(FinancialForecast, forecast_id)
+        if not forecast:
+            raise ApiError("Financial forecast not found.", status_code=404, code="FORECAST_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, forecast.farm)
+        rows = CashflowHedgePlan.query.filter_by(forecast_id=forecast.id).order_by(CashflowHedgePlan.created_at.desc()).all()
+        return [row.to_dict() for row in rows]
+
+    @staticmethod
+    def create_hedge_plan(user: User, forecast_id: int, payload: dict) -> dict:
+        import secrets
+        from agrimind.models.finance_hedging import CashflowHedgePlan
+
+        forecast = db.session.get(FinancialForecast, forecast_id)
+        if not forecast:
+            raise ApiError("Financial forecast not found.", status_code=404, code="FORECAST_NOT_FOUND")
+        FarmService._ensure_farm_write_access(user, forecast.farm)
+
+        hedge_ratio_pct = float(payload.get("hedge_ratio_pct", 50.0))
+        fwd_price = float(payload["forward_lock_price_per_kg"])
+        spot_price = float(payload["expected_spot_price_per_kg"])
+        vol_pct = float(payload.get("spot_volatility_pct", 14.0))
+
+        if hedge_ratio_pct < 0 or hedge_ratio_pct > 100:
+            raise ApiError("hedge_ratio_pct must be between 0 and 100.", status_code=400, code="INVALID_HEDGE_RATIO")
+        if fwd_price <= 0 or spot_price <= 0:
+            raise ApiError("Forward and spot prices must be positive.", status_code=400, code="INVALID_PRICE")
+        if vol_pct < 0 or vol_pct > 80:
+            raise ApiError("spot_volatility_pct must be between 0 and 80.", status_code=400, code="INVALID_VOLATILITY")
+
+        series = list(forecast.monthly_projections_json or [])
+        total_inflow = sum(float(r.get("projected_inflow", 0.0)) for r in series)
+        total_outflow = sum(float(r.get("operating_outflow", 0.0)) + float(r.get("loan_emi_outflow", 0.0)) for r in series)
+        opening = float(forecast.opening_cash_balance)
+
+        # 95% one-tailed Gaussian price downside shock: spot_p5 = spot * (1 - 1.645 * sigma)
+        spot_p5 = spot_price * max(0.25, 1.0 - (1.645 * (vol_pct / 100.0)))
+        unhedged_ratio = spot_p5 / spot_price
+        h_weight = hedge_ratio_pct / 100.0
+        hedged_ratio = (h_weight * (fwd_price / spot_price)) + ((1.0 - h_weight) * unhedged_ratio)
+
+        unhedged_floor = round(opening + (total_inflow * unhedged_ratio) - total_outflow, 2)
+        hedged_floor = round(opening + (total_inflow * hedged_ratio) - total_outflow, 2)
+        gain = round(hedged_floor - unhedged_floor, 2)
+
+        if gain > 0 and unhedged_floor < 15000.0:
+            action = "increase_forward_hedge"
+        elif gain >= 0:
+            action = "maintain_balanced_hedge"
+        else:
+            action = "hold_spot_exposure"
+
+        plan = CashflowHedgePlan(
+            forecast_id=forecast.id,
+            created_by_id=user.id,
+            plan_code=f"HEDGE-{secrets.token_hex(4).upper()}",
+            crop_name=str(payload["crop_name"]).strip(),
+            hedge_ratio_pct=round(hedge_ratio_pct, 2),
+            forward_lock_price_per_kg=round(fwd_price, 2),
+            expected_spot_price_per_kg=round(spot_price, 2),
+            spot_volatility_pct=round(vol_pct, 2),
+            unhedged_var95_floor=unhedged_floor,
+            hedged_var95_floor=hedged_floor,
+            downside_protection_gain=gain,
+            recommended_action=action,
+        )
+        db.session.add(plan)
+        db.session.flush()
+        AuditService.log(
+            action="finance.cashflow_hedge_plan_created",
+            entity_type="cashflow_hedge_plan",
+            entity_id=plan.id,
+            actor=user,
+            details={"forecast_id": forecast.id, "plan_code": plan.plan_code, "downside_protection_gain": gain},
+        )
+        db.session.commit()
+        return plan.to_dict()

@@ -91,6 +91,14 @@ export default function CashflowForecastPage() {
     price_shock_pct: -8,
     input_cost_shock_pct: 12,
   });
+  const [hedgePlans, setHedgePlans] = useState([]);
+  const [hedgeForm, setHedgeForm] = useState({
+    crop_name: 'Soybean',
+    hedge_ratio_pct: 60,
+    forward_lock_price_per_kg: 52,
+    expected_spot_price_per_kg: 54,
+    spot_volatility_pct: 18,
+  });
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -127,6 +135,41 @@ export default function CashflowForecastPage() {
       loadWorkspace();
     }
   }, [authLoading, selectedFarmId]);
+
+  useEffect(() => {
+    if (!activeForecast?.id) {
+      setHedgePlans([]);
+      return;
+    }
+    Promise.resolve(financeForecastApi.listHedgePlans?.(activeForecast.id))
+      .then((rows) => setHedgePlans(Array.isArray(rows) ? rows : []))
+      .catch(() => setHedgePlans([]));
+  }, [activeForecast?.id]);
+
+  const handleRunHedgePlan = async (e) => {
+    e.preventDefault();
+    if (!activeForecast) return;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const plan = await financeForecastApi.createHedgePlan(activeForecast.id, {
+        crop_name: hedgeForm.crop_name,
+        hedge_ratio_pct: Number(hedgeForm.hedge_ratio_pct),
+        forward_lock_price_per_kg: Number(hedgeForm.forward_lock_price_per_kg),
+        expected_spot_price_per_kg: Number(hedgeForm.expected_spot_price_per_kg),
+        spot_volatility_pct: Number(hedgeForm.spot_volatility_pct),
+      });
+      setHedgePlans((prev) => [plan, ...prev]);
+      setSuccess(
+        `VaR-95% Hedge Plan ${plan.plan_code}: Downside protection gain ₹${Number(plan.downside_protection_gain).toLocaleString()}.`
+      );
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to simulate VaR-95% hedge plan.'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -379,6 +422,90 @@ export default function CashflowForecastPage() {
                       Yield {s.yield_shock_pct}% · Price {s.price_shock_pct}% · Cost {s.input_cost_shock_pct}% → Ending: ₹
                       {Number(s.projected_ending_balance).toLocaleString()} (Min Cash: ₹
                       {Number(s.min_cash_balance).toLocaleString()})
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeForecast && (
+        <div className="split-grid" style={{ marginTop: '1rem' }}>
+          {canManage && (
+            <form className="card" onSubmit={handleRunHedgePlan}>
+              <h3>Spot vs Forward VaR-95% Hedge Simulator</h3>
+              <div className="form-grid">
+                <label>
+                  Crop *
+                  <input
+                    required
+                    value={hedgeForm.crop_name}
+                    onChange={(e) => setHedgeForm({ ...hedgeForm, crop_name: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Hedge Ratio (%)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={hedgeForm.hedge_ratio_pct}
+                    onChange={(e) => setHedgeForm({ ...hedgeForm, hedge_ratio_pct: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Forward Lock Price (₹/kg)
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={hedgeForm.forward_lock_price_per_kg}
+                    onChange={(e) => setHedgeForm({ ...hedgeForm, forward_lock_price_per_kg: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Expected Spot Price (₹/kg)
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={hedgeForm.expected_spot_price_per_kg}
+                    onChange={(e) => setHedgeForm({ ...hedgeForm, expected_spot_price_per_kg: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Spot Volatility (%)
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={hedgeForm.spot_volatility_pct}
+                    onChange={(e) => setHedgeForm({ ...hedgeForm, spot_volatility_pct: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="form-actions">
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  Simulate VaR-95% Hedge
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="card">
+            <h3>Saved Hedge Protection Plans ({hedgePlans.length})</h3>
+            {hedgePlans.length === 0 ? (
+              <p className="muted">No VaR-95% forward hedge plans simulated yet.</p>
+            ) : (
+              <div className="list-stack">
+                {hedgePlans.map((hp) => (
+                  <div key={hp.id} className="list-item">
+                    <strong>
+                      <code>{hp.plan_code}</code> · {hp.crop_name} ({hp.hedge_ratio_pct}% Hedged)
+                    </strong>
+                    <div className="muted-sm">
+                      Unhedged VaR-95: ₹{Number(hp.unhedged_var95_floor).toLocaleString()} → Hedged Floor: ₹
+                      {Number(hp.hedged_var95_floor).toLocaleString()} · Protection Gain: +₹
+                      {Number(hp.downside_protection_gain).toLocaleString()} ({hp.recommended_action})
                     </div>
                   </div>
                 ))}
