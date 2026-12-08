@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, Grid2x2, LandPlot, ShieldCheck, Sprout, Tractor, Users } from 'lucide-react';
 import apiClient, { extractErrorMessage } from '../../api/client';
+import { buildExecutivePulseCsv, formatPhase6ActionPriority, phase6InsightsApi } from '../../api/phase6Insights';
 import { ErrorAlert, LoadingState, StatCard, StatusBadge } from '../../components/common/UiComponents';
 import { useAuth } from '../../context/AuthContext';
 
@@ -15,6 +16,7 @@ const ROLE_GUIDANCE = {
 export default function DashboardPage() {
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
+  const [insights, setInsights] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -31,6 +33,14 @@ export default function DashboardPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    phase6InsightsApi
+      .fetchExecutiveInsights()
+      .then((data) => {
+        if (active && data && Array.isArray(data.recommendations)) {
+          setInsights(data);
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -212,6 +222,91 @@ export default function DashboardPage() {
                 <Link to="/logistics" className="btn btn-secondary btn-sm">Logistics</Link>
                 <Link to="/analytics" className="btn btn-primary btn-sm">Analytics</Link>
               </div>
+            </section>
+          )}
+
+          {summary.phase6_kpis && (
+            <section className="card">
+              <div className="card-header">
+                <h2>
+                  <ShieldCheck size={18} /> Phase 6 Smart Precision, Climate & Sustainability Pulse
+                </h2>
+                <div className="btn-row">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const csv = buildExecutivePulseCsv(summary.phase6_kpis, insights);
+                      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                      const url = window.URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.setAttribute('download', 'agrimind_phase6_executive_pulse.csv');
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      window.URL.revokeObjectURL(url);
+                    }}
+                  >
+                    Export Pulse CSV
+                  </button>
+                  <Link to="/field-mode" className="text-link">
+                    Open Mobile Field Hub
+                  </Link>
+                </div>
+              </div>
+              <div className="stats-grid" style={{ marginBottom: '0.9rem' }}>
+                <StatCard
+                  title="IoT Telemetry Nodes"
+                  value={summary.phase6_kpis.iot_devices_total}
+                  subtitle={`${summary.phase6_kpis.iot_online_count} online • ${summary.phase6_kpis.active_weather_advisories} weather alerts`}
+                />
+                <StatCard
+                  title="Field Ops & Quality"
+                  value={summary.phase6_kpis.open_field_tasks}
+                  subtitle={`Open work orders • ${summary.phase6_kpis.quality_pass_rate_pct}% assay pass`}
+                />
+                <StatCard
+                  title="Carbon Sequestered"
+                  value={`${summary.phase6_kpis.carbon_net_tco2e} tCO2e`}
+                  subtitle={`${summary.phase6_kpis.crop_rotation_plans} rotation plans • ${summary.phase6_kpis.vra_prescriptions} VRA maps`}
+                />
+                <StatCard
+                  title="Supply & Protection"
+                  value={summary.phase6_kpis.storage_lots_total}
+                  subtitle={`Storage lots • ${summary.phase6_kpis.open_forward_contracts} contracts • ${summary.phase6_kpis.active_insurance_policies} policies`}
+                />
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <Link to="/iot" className="btn btn-secondary btn-sm">IoT Hub</Link>
+                <Link to="/weather" className="btn btn-secondary btn-sm">Weather & Climate</Link>
+                <Link to="/ai/crop-rotation" className="btn btn-secondary btn-sm">Crop Rotation</Link>
+                <Link to="/precision-ag" className="btn btn-secondary btn-sm">Precision VRA</Link>
+                <Link to="/sustainability/carbon" className="btn btn-secondary btn-sm">Carbon Ledger</Link>
+                <Link to="/operations/tasks" className="btn btn-secondary btn-sm">Field Calendar</Link>
+                <Link to="/marketplace/quality" className="btn btn-secondary btn-sm">Quality Assays</Link>
+                <Link to="/notifications" className="btn btn-primary btn-sm">
+                  Notifications ({summary.phase6_kpis.unread_notifications})
+                </Link>
+              </div>
+              {insights?.recommendations?.length > 0 && (
+                <div className="list-stack" style={{ marginTop: '0.9rem' }}>
+                  {insights.recommendations.map((rec, idx) => (
+                    <div key={`${rec.domain}-${idx}`} className="list-row-card">
+                      <div className="list-row-main">
+                        <div className="btn-row">
+                          <StatusBadge status={formatPhase6ActionPriority(rec.priority)} label={rec.priority} />
+                          <strong>{rec.domain}</strong>
+                        </div>
+                        <span className="muted">{rec.action}</span>
+                      </div>
+                      <Link to={rec.route} className="btn btn-secondary btn-sm">
+                        Open
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           )}
 
