@@ -290,3 +290,26 @@ Completed Batch B (`10` feature PRs `#66`–`#75`), adding **7 reversible Alembi
   - `frontend_src`: `20,444`
   - `total_production_loc`: **`52,214`** (Phase 7 `50,000+` production LOC milestone achieved genuinely with zero duplication/filler).
 - **Live MySQL 8.0 Remaining Blocker:** Host MySQL (`127.0.0.1:3306`, `MySQL80` Windows service) is `Running`, while `backend/.env` still lacks `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, and `JWT_SECRET_KEY`. Live MySQL backup, migrations (`0001`–`20261208_0060`), and live MySQL CRUD/RBAC tests remain blocked until valid credentials are populated in `backend/.env`.
+
+---
+
+## Phase 7C Milestone — Finance, Marketplace & Enterprise (PRs #76–#85 Merged to `main`)
+
+### Verified Metrics Snapshot (As of Batch C Completion)
+- **Production LOC (`measure_repo_metrics.py`):** **54,331 LOC** (`backend_app_py`: 26,513 | `database_models_and_migrations`: 9,932 | `ml_py`: 2,046 | `frontend_src`: 21,014)
+- **Phase 7 Progress:** **30 / 40 Phase 7 PRs** (`PRs #56–#85` merged cleanly; total PRs merged >= 85)
+- **Alembic Schema Migrations:** Revisions `0001` through `20261208_0066` (**115** core application tables verified in `verify_mysql_schema.py` & SQLite head upgrade)
+
+### Merged Batch C Pull Requests
+1. **PR #76 (`b35f1d4`):** APMC Mandi price volatility analytics (`CV%`, price spread, trend) & forward hedging recommendations (`/marketplace/mandi/volatility`, `ForwardContractsPage.jsx`).
+2. **PR #77 (`cd47feb`):** FPO Cooperative Pool Pro-Rata Payout Settlements (`CooperativePoolSettlement`, migration `20261208_0061`) automatically posting member farm income entries in `FinanceTransaction`.
+3. **PR #78 (`35be523`):** Marketplace HSN/GST Tax Invoice Generator (`MarketplaceTaxInvoice`, migration `20261208_0062`) with CGST/SGST vs IGST split and `MarketplacePage.jsx` invoice ledger.
+4. **PR #79 (`42be603`):** 0–1000 Farm Creditworthiness & Bankability Scoring Engine (`FarmCreditScoreReport`, migration `20261208_0063`) combining income stability, loan repayments, forward contracts, and crop insurance.
+5. **PR #80 (`0b29e9c`):** Farm-Wide Parametric Crop Insurance Trigger Audit (`POST /finance/insurance/farms/<id>/parametric-audit`) evaluating rainfall deficits, severe weather advisories, and microclimate heatwave/frost events with idempotent auto-claim filing.
+6. **PR #81 (`71697e4`):** Cashflow VaR-95% Spot vs Forward Hedging Simulator (`CashflowHedgePlan`, migration `20261208_0064`) integrated into `CashflowForecastPage.jsx`.
+7. **PR #82 (`fbd8318`):** Enterprise Tenant Usage Metering & Quota Utilization Snapshots (`TenantUsageSnapshot`, migration `20261208_0065`) on `EnterpriseReportsPage.jsx`.
+8. **PR #83 (`bda9551`):** Unified Cross-Domain ESG, Grain Assay & Governance Compliance Bundle (`GET /reports/governance/unified-bundle` & CSV-injection-sanitized `.csv` exporter).
+9. **PR #84 (`68c3e5c`):** Carbon Credit Batch Tranche Allocations & Buyer Registry Transfers (`CarbonCreditTransfer`, migration `20261208_0066`) with SHA-256 certificate hashing and finance ledger revenue posting.
+10. **PR #85:** Phase 7C schema parity (`115` tables through `20261208_0066`), end-to-end integration test suite (`test_phase7c_commerce_enterprise_suite.py`), and `DEVELOPMENT_PROGRESS.md` update.
+
+- **Live MySQL 8.0 Remaining Blocker:** Host MySQL (`127.0.0.1:3306`, `MySQL80` Windows service) is `Running`, while `backend/.env` still lacks `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, and `JWT_SECRET_KEY`. Live MySQL backup, migrations (`0001`–`20261208_0066`), and live MySQL CRUD/RBAC tests remain blocked until valid credentials are configured in `backend/.env`.
