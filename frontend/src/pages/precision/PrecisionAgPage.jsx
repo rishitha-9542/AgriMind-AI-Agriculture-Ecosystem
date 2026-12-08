@@ -87,8 +87,25 @@ export default function PrecisionAgPage() {
   const [selectedPlotId, setSelectedPlotId] = useState('');
   const [zones, setZones] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
+  const [missions, setMissions] = useState([]);
+  const [scoutingAnalytics, setScoutingAnalytics] = useState(null);
   const [selectedZone, setSelectedZone] = useState(null);
   const [vraResult, setVraResult] = useState(null);
+
+  const [missionForm, setMissionForm] = useState({
+    title: 'Weekly Aphid & Canopy Uniformity Walk',
+    target_focus: 'pest_infestation',
+    scheduled_date: '2026-12-08',
+    priority: 'normal',
+  });
+  const [obsForm, setObsForm] = useState({
+    mission_id: '',
+    zone_id: '',
+    category: 'pest',
+    severity_score: 3,
+    affected_area_pct: 15,
+    recommended_intervention: 'Spot spray neem 1500 ppm on southern row edge.',
+  });
 
   const [zoneForm, setZoneForm] = useState({
     zone_code: 'Z-NORTH',
@@ -120,12 +137,19 @@ export default function PrecisionAgPage() {
         setSelectedPlotId(activePlotId);
       }
 
-      const [zRes, rxRes] = await Promise.all([
+      const [zRes, rxRes, missRes, scoutStats] = await Promise.all([
         precisionApi.listZones(activePlotId ? { plot_id: activePlotId } : {}),
         precisionApi.listPrescriptions(activePlotId ? { plot_id: activePlotId } : {}),
+        precisionApi.listMissions(activePlotId ? { plot_id: activePlotId } : {}),
+        precisionApi.getScoutingAnalytics(),
       ]);
       setZones(zRes || []);
       setPrescriptions(rxRes || []);
+      setMissions(missRes || []);
+      setScoutingAnalytics(scoutStats || null);
+      if (missRes?.length && !obsForm.mission_id) {
+        setObsForm((prev) => ({ ...prev, mission_id: String(missRes[0].id) }));
+      }
       if (zRes?.length && !selectedZone) {
         setSelectedZone(zRes[0]);
       }
@@ -246,6 +270,65 @@ export default function PrecisionAgPage() {
     }
   };
 
+  const handleCreateMission = async (e) => {
+    e.preventDefault();
+    if (!selectedPlotId) return;
+    setBusy(true);
+    setError('');
+    try {
+      const m = await precisionApi.createMission({
+        plot_id: Number(selectedPlotId),
+        ...missionForm,
+      });
+      setSuccess(`Scouting mission ${m.mission_code} scheduled.`);
+      setObsForm((prev) => ({ ...prev, mission_id: String(m.id) }));
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to schedule scouting mission.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddObservation = async (e) => {
+    e.preventDefault();
+    if (!obsForm.mission_id) return;
+    setBusy(true);
+    setError('');
+    try {
+      await precisionApi.addObservation(obsForm.mission_id, {
+        zone_id: obsForm.zone_id ? Number(obsForm.zone_id) : null,
+        category: obsForm.category,
+        severity_score: Number(obsForm.severity_score),
+        affected_area_pct: Number(obsForm.affected_area_pct),
+        recommended_intervention: obsForm.recommended_intervention,
+      });
+      setSuccess('Geotagged field observation logged.');
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to log scouting observation.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMissionAction = async (missionId, action) => {
+    setBusy(true);
+    setError('');
+    try {
+      if (action === 'submit') {
+        await precisionApi.submitMission(missionId, 'Field walk completed; recommendations attached.');
+      } else {
+        await precisionApi.signoffMission(missionId, 'Verified by agronomist.');
+      }
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to update mission status.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (loading && plots.length === 0) {
     return <LoadingState message="Loading Precision Agriculture Spatial Hub..." />;
   }
@@ -313,6 +396,13 @@ export default function PrecisionAgPage() {
           onClick={() => setActiveTab('prescriptions')}
         >
           Variable-Rate Prescriptions ({prescriptions.length})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'scouting' ? 'active' : ''}`}
+          onClick={() => setActiveTab('scouting')}
+        >
+          Field Scouting Missions ({missions.length})
         </button>
       </div>
 
@@ -489,6 +579,176 @@ export default function PrecisionAgPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'scouting' && (
+        <div className="split-grid">
+          <div className="card">
+            <h3>Scouting Missions & Signoff</h3>
+            {scoutingAnalytics && (
+              <p className="muted-sm" style={{ marginBottom: '0.6rem' }}>
+                Total Missions: <strong>{scoutingAnalytics.total_missions}</strong> · Signed Off:{' '}
+                <strong>{scoutingAnalytics.signed_off_missions}</strong> · Mean Severity:{' '}
+                <strong>{scoutingAnalytics.mean_severity_score}/5</strong>
+              </p>
+            )}
+            <div className="list-stack">
+              {missions.map((m) => (
+                <div key={m.id} className="list-item">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong>
+                      {m.title} (<code>{m.mission_code}</code>)
+                    </strong>
+                    <StatusBadge status={m.status} />
+                  </div>
+                  <p className="muted-sm">
+                    Date: {m.scheduled_date} · Priority: {m.priority} · Findings: {m.observations_count} (Max Sev{' '}
+                    {m.max_severity_score}/5)
+                  </p>
+                  {canManage && m.status !== 'signed_off' && (
+                    <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem' }}>
+                      {m.status !== 'submitted' && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleMissionAction(m.id, 'submit')}
+                        >
+                          Submit Findings
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => handleMissionAction(m.id, 'signoff')}
+                      >
+                        Sign Off
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {canManage && (
+            <div className="card">
+              <form onSubmit={handleCreateMission} style={{ marginBottom: '1.25rem' }}>
+                <h3>Schedule Scouting Walk</h3>
+                <div className="form-grid">
+                  <label>
+                    Mission Title *
+                    <input
+                      required
+                      value={missionForm.title}
+                      onChange={(e) => setMissionForm({ ...missionForm, title: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Focus Area
+                    <select
+                      value={missionForm.target_focus}
+                      onChange={(e) => setMissionForm({ ...missionForm, target_focus: e.target.value })}
+                    >
+                      <option value="pest_infestation">Pest Infestation</option>
+                      <option value="weed_pressure">Weed Pressure</option>
+                      <option value="emergence_count">Emergence Count</option>
+                      <option value="irrigation_uniformity">Irrigation Uniformity</option>
+                      <option value="nutrient_deficiency">Nutrient Deficiency</option>
+                    </select>
+                  </label>
+                  <label>
+                    Scheduled Date
+                    <input
+                      type="date"
+                      value={missionForm.scheduled_date}
+                      onChange={(e) => setMissionForm({ ...missionForm, scheduled_date: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Priority
+                    <select
+                      value={missionForm.priority}
+                      onChange={(e) => setMissionForm({ ...missionForm, priority: e.target.value })}
+                    >
+                      <option value="low">Low</option>
+                      <option value="normal">Normal</option>
+                      <option value="high">High</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn-primary" disabled={busy || !selectedPlotId}>
+                    Create Mission
+                  </button>
+                </div>
+              </form>
+
+              {missions.length > 0 && (
+                <form onSubmit={handleAddObservation}>
+                  <h3>Log Zone Observation Point</h3>
+                  <div className="form-grid">
+                    <label>
+                      Mission
+                      <select
+                        value={obsForm.mission_id}
+                        onChange={(e) => setObsForm({ ...obsForm, mission_id: e.target.value })}
+                      >
+                        {missions.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.mission_code} — {m.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Sub-Zone
+                      <select
+                        value={obsForm.zone_id}
+                        onChange={(e) => setObsForm({ ...obsForm, zone_id: e.target.value })}
+                      >
+                        <option value="">Entire Plot</option>
+                        {zones.map((z) => (
+                          <option key={z.id} value={z.id}>
+                            {z.zone_code} — {z.zone_name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Category
+                      <select
+                        value={obsForm.category}
+                        onChange={(e) => setObsForm({ ...obsForm, category: e.target.value })}
+                      >
+                        <option value="pest">Pest</option>
+                        <option value="weed">Weed</option>
+                        <option value="disease">Disease</option>
+                        <option value="moisture">Moisture</option>
+                        <option value="crop_stand">Crop Stand</option>
+                      </select>
+                    </label>
+                    <label>
+                      Severity (1-5)
+                      <input
+                        type="number"
+                        min="1"
+                        max="5"
+                        value={obsForm.severity_score}
+                        onChange={(e) => setObsForm({ ...obsForm, severity_score: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn-secondary" disabled={busy}>
+                      Add Observation Point
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
