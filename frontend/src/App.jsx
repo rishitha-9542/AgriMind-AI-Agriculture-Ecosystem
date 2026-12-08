@@ -25,6 +25,7 @@ import InventoryManagementPage from './pages/inventory/InventoryManagementPage';
 import EquipmentManagementPage from './pages/equipment/EquipmentManagementPage';
 import MarketplacePage from './pages/marketplace/MarketplacePage';
 import FinancePage from './pages/finance/FinancePage';
+import CashflowForecastPage from './pages/finance/CashflowForecastPage';
 import SchemesPage from './pages/schemes/SchemesPage';
 import ConsultationsPage from './pages/consultations/ConsultationsPage';
 import CommunityPage from './pages/community/CommunityPage';
@@ -75,6 +76,7 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="finance:read" />}>
                 <Route path="/finance" element={<FinancePage />} />
+                <Route path="/finance/forecast" element={<CashflowForecastPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="schemes:read" />}>
                 <Route path="/schemes" element={<SchemesPage />} />
