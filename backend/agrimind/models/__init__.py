@@ -21,6 +21,7 @@ from agrimind.models.finance_credit import FarmLoan, FarmLoanRepayment
 from agrimind.models.farm import Farm, FarmPlot, PlotHistory
 from agrimind.models.soil import SoilLabReport, SoilTest
 from agrimind.models.irrigation import (
+    FertigationRecipeRun,
     IrrigationSchedule,
     PumpEnergyTelemetry,
     WaterConsumptionLog,
@@ -112,6 +113,7 @@ __all__ = [
     "WaterConsumptionLog",
     "WaterSourceBudget",
     "PumpEnergyTelemetry",
+    "FertigationRecipeRun",
     "SeedInventoryItem",
     "SeedStockTransaction",
     "FertilizerInventoryItem",

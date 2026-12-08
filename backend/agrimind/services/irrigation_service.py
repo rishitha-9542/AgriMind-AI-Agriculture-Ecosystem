@@ -9,6 +9,7 @@ from agrimind.extensions import db
 from agrimind.models.base import utcnow
 from agrimind.models.iot import IotSensorReading
 from agrimind.models.irrigation import (
+    FertigationRecipeRun,
     IrrigationSchedule,
     PumpEnergyTelemetry,
     WaterConsumptionLog,
@@ -618,3 +619,98 @@ class PumpTelemetryService:
             "cavitation_alerts": sum(1 for r in rows if r["cavitation_alert"]),
             "total_energy_cost_inr": round(sum(r["energy_cost_inr"] for r in rows), 2),
         }
+
+
+class FertigationService:
+    """Computes EC/pH-calibrated fertilizer dosing recipes and logs injection runs."""
+
+    @staticmethod
+    def create_run(user: User, payload: dict) -> dict:
+        plot_id = payload.get("plot_id")
+        if not isinstance(plot_id, int) or plot_id < 1:
+            raise ApiError("Valid plot_id is required.", status_code=400, code="INVALID_PLOT")
+        plot = PlotRepository.get_by_id(plot_id)
+        if not plot:
+            raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
+        IrrigationScheduleService._ensure_write_access(user, plot.farm)
+
+        target_ec = float(payload.get("target_ec_ds_m") or 1.8)
+        target_ph = float(payload.get("target_ph") or 6.2)
+        tank_liters = float(payload.get("tank_volume_liters") or 500.0)
+        if target_ec <= 0 or target_ec > 8.0 or target_ph < 4.0 or target_ph > 9.0 or tank_liters <= 0:
+            raise ApiError("Invalid EC, pH, or tank volume.", status_code=400, code="INVALID_FERTIGATION")
+
+        latest_iot = (
+            IotSensorReading.query.filter_by(plot_id=plot.id)
+            .order_by(IotSensorReading.recorded_at.desc(), IotSensorReading.id.desc())
+            .first()
+        )
+        obs_ec = payload.get("observed_ec_ds_m")
+        if obs_ec is None and latest_iot and latest_iot.soil_ec_ds_m is not None:
+            obs_ec = float(latest_iot.soil_ec_ds_m)
+        obs_ph = payload.get("observed_ph")
+        if obs_ph is None and latest_iot and latest_iot.soil_ph is not None:
+            obs_ph = float(latest_iot.soil_ph)
+
+        concentrate_kg = round(tank_liters * target_ec * 0.00065, 2)
+        if obs_ec is not None:
+            diff = float(obs_ec) - target_ec
+            if diff > 0.6:
+                ec_status = "flush_required"
+            elif abs(diff) > 0.35:
+                ec_status = "adjust_dilution"
+            else:
+                ec_status = "optimal"
+        else:
+            ec_status = "optimal"
+
+        run = FertigationRecipeRun(
+            farm_id=plot.farm_id,
+            plot_id=plot.id,
+            fertilizer_item_id=payload.get("fertilizer_item_id"),
+            created_by_id=user.id,
+            recipe_name=str(payload.get("recipe_name") or "NPK 19-19-19 Drip Recipe").strip()[:120],
+            crop_stage=str(payload.get("crop_stage") or "vegetative").strip()[:40],
+            target_ec_ds_m=target_ec,
+            target_ph=target_ph,
+            observed_ec_ds_m=float(obs_ec) if obs_ec is not None else None,
+            observed_ph=float(obs_ph) if obs_ph is not None else None,
+            tank_volume_liters=tank_liters,
+            concentrate_kg=concentrate_kg,
+            dilution_ratio_str=str(payload.get("dilution_ratio_str") or "1:100")[:40],
+            ec_deviation_status=ec_status,
+            injected_at=utcnow(),
+        )
+        db.session.add(run)
+        db.session.flush()
+        AuditService.log(
+            action="irrigation.fertigation_injected",
+            entity_type="fertigation_recipe_run",
+            entity_id=run.id,
+            actor=user,
+            details={"plot_id": plot.id, "concentrate_kg": concentrate_kg, "ec_deviation_status": ec_status},
+        )
+        db.session.commit()
+        return run.to_dict()
+
+    @staticmethod
+    def list_runs(user: User, plot_id: int | None = None) -> list[dict]:
+        from agrimind.services.iot_service import IotService
+
+        query = FertigationRecipeRun.query
+        if plot_id is not None:
+            plot = PlotRepository.get_by_id(plot_id)
+            if not plot:
+                raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
+            FarmService._ensure_farm_read_access(user, plot.farm)
+            query = query.filter(FertigationRecipeRun.plot_id == plot_id)
+        else:
+            accessible = IotService._accessible_farm_ids(user)
+            if accessible is not None:
+                if not accessible:
+                    return []
+                query = query.filter(FertigationRecipeRun.farm_id.in_(accessible))
+        return [
+            r.to_dict()
+            for r in query.order_by(FertigationRecipeRun.injected_at.desc(), FertigationRecipeRun.id.desc()).limit(40).all()
+        ]
