@@ -154,3 +154,20 @@ def get_scouting_analytics():
     user = get_current_user()
     data = FieldScoutingService.get_scouting_analytics(user, farm_id=_parse_int_arg("farm_id"))
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@precision_bp.post("/prescriptions/<int:rx_id>/applications")
+@permissions_required("precision:manage")
+def log_vra_application(rx_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    rec = PrecisionAgService.log_vra_application(user, rx_id, body)
+    return jsonify({"status": "ok", "data": rec}), 201
+
+
+@precision_bp.get("/applications")
+@permissions_required("precision:read")
+def list_vra_applications():
+    user = get_current_user()
+    items = PrecisionAgService.list_vra_applications(user, plot_id=_parse_int_arg("plot_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200

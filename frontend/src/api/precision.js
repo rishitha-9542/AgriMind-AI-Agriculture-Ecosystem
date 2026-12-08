@@ -25,4 +25,8 @@ export const precisionApi = {
       .then((r) => r.data.data),
   getScoutingAnalytics: (params = {}) =>
     apiClient.get('/precision/scouting/analytics', { params }).then((r) => r.data.data),
+  logApplication: (rxId, payload) =>
+    apiClient.post(`/precision/prescriptions/${rxId}/applications`, payload).then((r) => r.data.data),
+  listApplications: (params = {}) =>
+    apiClient.get('/precision/applications', { params }).then((r) => r.data.data.items),
 };

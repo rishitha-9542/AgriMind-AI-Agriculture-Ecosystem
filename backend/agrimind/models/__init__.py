@@ -49,7 +49,7 @@ from agrimind.models.weather import MicroclimateThresholdEvent, WeatherAdvisory,
 from agrimind.models.climate_resilience import ClimateContingencyPlan, ClimateRiskAssessment
 from agrimind.models.crop_rotation import CropRotationPlan, CropRotationSeason
 from agrimind.models.disease_intelligence import DiseaseOutbreakAlert, PreventiveSprayProtocol
-from agrimind.models.precision_ag import PlotGeoZone, VariableRatePrescription
+from agrimind.models.precision_ag import PlotGeoZone, PrecisionApplicationLog, VariableRatePrescription
 from agrimind.models.field_scouting import ScoutingMission, ScoutingObservation
 from agrimind.models.finance_forecast import FinancialForecast, ForecastScenario
 from agrimind.models.crop_insurance import CropInsurancePolicy, InsuranceClaim
@@ -167,6 +167,7 @@ __all__ = [
     "PreventiveSprayProtocol",
     "PlotGeoZone",
     "VariableRatePrescription",
+    "PrecisionApplicationLog",
     "ScoutingMission",
     "ScoutingObservation",
     "FinancialForecast",

@@ -1,7 +1,7 @@
 """Phase 6 Precision Agriculture Geospatial Management Zones & Variable-Rate Prescription ORM models."""
 
 from agrimind.extensions import db
-from agrimind.models.base import BIGINT_PK, TimestampMixin
+from agrimind.models.base import BIGINT_PK, TimestampMixin, utcnow
 
 
 class PlotGeoZone(TimestampMixin, db.Model):
@@ -116,4 +116,46 @@ class VariableRatePrescription(TimestampMixin, db.Model):
             "rationale": self.rationale,
             "applied_at": self.applied_at.isoformat() if self.applied_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class PrecisionApplicationLog(TimestampMixin, db.Model):
+    """Closed-loop as-applied telemetry log for a spatially targeted VRA prescription."""
+
+    __tablename__ = "precision_application_logs"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    prescription_id = db.Column(
+        BIGINT_PK, db.ForeignKey("variable_rate_prescriptions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="CASCADE"), nullable=False, index=True)
+    zone_id = db.Column(BIGINT_PK, db.ForeignKey("plot_geo_zones.id", ondelete="CASCADE"), nullable=False, index=True)
+    applied_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    planned_quantity = db.Column(db.Numeric(12, 2), nullable=False)
+    actual_quantity = db.Column(db.Numeric(12, 2), nullable=False)
+    variance_pct = db.Column(db.Numeric(6, 2), nullable=False, default=0.0)
+    applicator_speed_kmh = db.Column(db.Numeric(5, 2), nullable=False, default=6.5)
+    swath_accuracy_m = db.Column(db.Numeric(5, 2), nullable=False, default=0.4)
+    gps_track_status = db.Column(db.String(30), nullable=False, default="verified", index=True)
+    applied_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    prescription = db.relationship("VariableRatePrescription", foreign_keys=[prescription_id])
+    zone = db.relationship("PlotGeoZone", foreign_keys=[zone_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "prescription_id": self.prescription_id,
+            "farm_id": self.farm_id,
+            "plot_id": self.plot_id,
+            "zone_id": self.zone_id,
+            "zone_code": self.zone.zone_code if self.zone else None,
+            "planned_quantity": float(self.planned_quantity),
+            "actual_quantity": float(self.actual_quantity),
+            "variance_pct": float(self.variance_pct),
+            "applicator_speed_kmh": float(self.applicator_speed_kmh),
+            "swath_accuracy_m": float(self.swath_accuracy_m),
+            "gps_track_status": self.gps_track_status,
+            "applied_at": self.applied_at.isoformat() if self.applied_at else None,
         }
