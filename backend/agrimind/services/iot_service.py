@@ -11,7 +11,7 @@ from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
 from agrimind.models.farm import Farm, FarmPlot
-from agrimind.models.iot import IotAlertRule, IotDevice, IotSensorReading
+from agrimind.models.iot import IotAlertRule, IotDevice, IotDeviceCalibrationLog, IotSensorReading
 from agrimind.models.user import User
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
 from agrimind.services.audit_service import AuditService
@@ -704,6 +704,71 @@ class IotService:
             "weak_signal_count": sum(1 for d in devices if d.signal_dbm is not None and d.signal_dbm < -85),
             "avg_battery_pct": round(sum(batteries) / len(batteries), 1) if batteries else None,
         }
+
+    @staticmethod
+    def record_calibration(user: User, device_id: int, payload: dict) -> dict:
+        device = db.session.get(IotDevice, device_id)
+        if not device:
+            raise ApiError("IoT device not found.", status_code=404, code="DEVICE_NOT_FOUND")
+        FarmService._ensure_farm_write_access(user, device.farm)
+
+        ref_val = payload.get("reference_reading")
+        meas_val = payload.get("measured_reading")
+        if ref_val is None or meas_val is None:
+            raise ApiError(
+                "Both reference_reading and measured_reading are required.",
+                status_code=400,
+                code="INVALID_CALIBRATION",
+            )
+        ref_f = float(ref_val)
+        meas_f = float(meas_val)
+        computed_offset = round(ref_f - meas_f, 3)
+        if abs(computed_offset) > 50.0:
+            raise ApiError("Calibration offset exceeds safe +/-50 bounds.", status_code=400, code="OFFSET_OUT_OF_RANGE")
+
+        prev_offset = float(device.calibration_offset or 0.0)
+        metric_name = str(payload.get("metric_name") or "soil_moisture_pct").strip()[:50]
+        device.calibration_offset = computed_offset
+
+        log = IotDeviceCalibrationLog(
+            device_id=device.id,
+            farm_id=device.farm_id,
+            calibrated_by_id=user.id,
+            metric_name=metric_name,
+            reference_reading=ref_f,
+            measured_reading=meas_f,
+            computed_offset=computed_offset,
+            previous_offset=prev_offset,
+            notes=str(payload["notes"]).strip()[:300] if payload.get("notes") else None,
+            calibrated_at=utcnow(),
+        )
+        db.session.add(log)
+        db.session.flush()
+        AuditService.log(
+            action="iot.device_calibrated",
+            entity_type="iot_device_calibration_log",
+            entity_id=log.id,
+            actor=user,
+            details={"device_id": device.id, "previous_offset": prev_offset, "computed_offset": computed_offset},
+        )
+        db.session.commit()
+        data = log.to_dict()
+        data["device_calibration_offset"] = float(device.calibration_offset)
+        return data
+
+    @staticmethod
+    def list_calibrations(user: User, device_id: int) -> list[dict]:
+        device = db.session.get(IotDevice, device_id)
+        if not device:
+            raise ApiError("IoT device not found.", status_code=404, code="DEVICE_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, device.farm)
+        rows = (
+            IotDeviceCalibrationLog.query.filter_by(device_id=device.id)
+            .order_by(IotDeviceCalibrationLog.calibrated_at.desc(), IotDeviceCalibrationLog.id.desc())
+            .limit(20)
+            .all()
+        )
+        return [r.to_dict() for r in rows]
 
 
 def _raise_farm_missing():

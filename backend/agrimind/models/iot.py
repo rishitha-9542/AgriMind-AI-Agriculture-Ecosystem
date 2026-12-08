@@ -177,3 +177,43 @@ class IotAlertRule(TimestampMixin, db.Model):
             "last_triggered_at": self.last_triggered_at.isoformat() if self.last_triggered_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class IotDeviceCalibrationLog(TimestampMixin, db.Model):
+    """Audit-tracked sensor probe calibration & reference offset record."""
+
+    __tablename__ = "iot_device_calibration_logs"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    device_id = db.Column(BIGINT_PK, db.ForeignKey("iot_devices.id", ondelete="CASCADE"), nullable=False, index=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    calibrated_by_id = db.Column(
+        BIGINT_PK, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    metric_name = db.Column(db.String(50), nullable=False, default="soil_moisture_pct")
+    reference_reading = db.Column(db.Numeric(10, 3), nullable=False)
+    measured_reading = db.Column(db.Numeric(10, 3), nullable=False)
+    computed_offset = db.Column(db.Numeric(8, 3), nullable=False)
+    previous_offset = db.Column(db.Numeric(8, 3), nullable=False, default=0)
+    notes = db.Column(db.String(300), nullable=True)
+    calibrated_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    device = db.relationship("IotDevice", foreign_keys=[device_id])
+    calibrated_by = db.relationship("User", foreign_keys=[calibrated_by_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "device_id": self.device_id,
+            "device_uid": self.device.device_uid if self.device else None,
+            "farm_id": self.farm_id,
+            "calibrated_by_id": self.calibrated_by_id,
+            "calibrated_by_name": self.calibrated_by.full_name if self.calibrated_by else None,
+            "metric_name": self.metric_name,
+            "reference_reading": float(self.reference_reading),
+            "measured_reading": float(self.measured_reading),
+            "computed_offset": float(self.computed_offset),
+            "previous_offset": float(self.previous_offset),
+            "notes": self.notes,
+            "calibrated_at": self.calibrated_at.isoformat() if self.calibrated_at else None,
+        }

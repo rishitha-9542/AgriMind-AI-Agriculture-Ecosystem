@@ -29,4 +29,8 @@ export const iotApi = {
     apiClient.post('/iot/devices/heartbeat-sweep', payload).then((r) => r.data.data),
   ingestBatch: (payload) =>
     apiClient.post('/iot/telemetry/batch', payload).then((r) => r.data.data),
+  listCalibrations: (deviceId) =>
+    apiClient.get(`/iot/devices/${deviceId}/calibrations`).then((r) => r.data.data.items),
+  recordCalibration: (deviceId, payload) =>
+    apiClient.post(`/iot/devices/${deviceId}/calibrations`, payload).then((r) => r.data.data),
 };
