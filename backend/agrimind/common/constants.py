@@ -59,6 +59,8 @@ ROLE_DEFINITIONS = {
             "carbon:manage",
             "operations:read",
             "operations:manage",
+            "quality:read",
+            "quality:manage",
         ],
     },
     "farmer": {
@@ -107,6 +109,8 @@ ROLE_DEFINITIONS = {
             "carbon:manage",
             "operations:read",
             "operations:manage",
+            "quality:read",
+            "quality:manage",
         ],
     },
     "agronomist": {
@@ -147,6 +151,8 @@ ROLE_DEFINITIONS = {
             "carbon:manage",
             "operations:read",
             "operations:manage",
+            "quality:read",
+            "quality:manage",
         ],
     },
     "field_officer": {
@@ -195,6 +201,8 @@ ROLE_DEFINITIONS = {
             "carbon:manage",
             "operations:read",
             "operations:manage",
+            "quality:read",
+            "quality:manage",
         ],
     },
 }
@@ -403,6 +411,8 @@ FIELD_TASK_TYPES = (
 )
 FIELD_TASK_STATUSES = ("scheduled", "in_progress", "completed", "overdue", "cancelled")
 FIELD_TASK_PRIORITIES = ("low", "normal", "high", "urgent")
+ASSAY_STANDARDS = ("AGMARK", "FSSAI", "ISO-22000", "Export-GlobalGAP")
+MILLING_PROCESS_TYPES = ("cleaned_graded", "milled_polished", "cold_sorted")
 IRRIGATION_TYPES = ("Drip", "Sprinkler", "Flood", "Rainfed", "Canal", "Borewell", "Manual")
 PLOT_STATUSES = ("active", "preparing", "fallow", "harvested")
 OWNERSHIP_TYPES = ("owned", "leased", "cooperative")

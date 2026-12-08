@@ -28,6 +28,7 @@ import EquipmentManagementPage from './pages/equipment/EquipmentManagementPage';
 import MarketplacePage from './pages/marketplace/MarketplacePage';
 import TraceabilityPage from './pages/marketplace/TraceabilityPage';
 import ForwardContractsPage from './pages/marketplace/ForwardContractsPage';
+import QualityAssayPage from './pages/marketplace/QualityAssayPage';
 import FinancePage from './pages/finance/FinancePage';
 import CashflowForecastPage from './pages/finance/CashflowForecastPage';
 import CropInsurancePage from './pages/finance/CropInsurancePage';
@@ -122,6 +123,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="operations:read" />}>
                 <Route path="/operations/tasks" element={<FieldOperationsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="quality:read" />}>
+                <Route path="/marketplace/quality" element={<QualityAssayPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>
