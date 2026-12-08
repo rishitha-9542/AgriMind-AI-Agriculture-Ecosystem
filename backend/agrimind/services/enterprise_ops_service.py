@@ -314,16 +314,20 @@ class EnterpriseOpsService:
             raise ApiError("Generated report run not found.", status_code=404, code="NOT_FOUND")
         rows = run.snapshot_rows_json or []
         buf = io.StringIO()
+        from agrimind.common.security import sanitize_csv_cell
+
         if rows:
             fieldnames = list(rows[0].keys())
             writer = csv.DictWriter(buf, fieldnames=fieldnames)
             writer.writeheader()
-            writer.writerows(rows)
+            writer.writerows(
+                [{k: sanitize_csv_cell(v) for k, v in row.items()} for row in rows]
+            )
         else:
             writer = csv.writer(buf)
             writer.writerow(["metric", "value"])
             for k, v in (run.summary_metrics_json or {}).items():
-                writer.writerow([k, v])
+                writer.writerow([sanitize_csv_cell(k), sanitize_csv_cell(v)])
         filename = f"agrimind_{run.report_domain}_run_{run.id}.csv"
         return filename, buf.getvalue()
 

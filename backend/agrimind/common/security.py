@@ -150,3 +150,24 @@ def save_lab_report_file(file_storage: FileStorage) -> tuple[str, str, str, int]
     stored_filename = f"{uuid.uuid4().hex}.{ext}"
     (target_dir / stored_filename).write_bytes(raw_bytes)
     return stored_filename, original_name, mime_type, len(raw_bytes)
+
+
+def sanitize_csv_cell(value: object) -> str:
+    """Neutralize spreadsheet formula-injection prefixes (=, +, -, @, tab, CR) in CSV cells."""
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{text}"
+    return text
+
+
+def resolve_safe_upload_path(base_dir: str | Path, subdir: str, filename: str) -> Path:
+    """Resolve an upload artifact path while strictly preventing directory traversal escapes."""
+    clean_name = str(filename or "")
+    if not clean_name or "\x00" in clean_name or "/" in clean_name or "\\" in clean_name or clean_name in {".", ".."}:
+        raise ApiError("Invalid file path reference.", status_code=400, code="INVALID_FILE_PATH")
+
+    root = (Path(base_dir) / subdir).resolve()
+    candidate = (root / clean_name).resolve()
+    if not candidate.is_relative_to(root):
+        raise ApiError("Directory traversal attempt blocked.", status_code=403, code="PATH_TRAVERSAL_BLOCKED")
+    return candidate

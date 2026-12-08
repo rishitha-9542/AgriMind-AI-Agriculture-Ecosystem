@@ -294,10 +294,9 @@ class EnterpriseGovernanceService:
 
     @staticmethod
     def _sanitize_csv_cell(value: object) -> str:
-        text = "" if value is None else str(value)
-        if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
-            return f"'{text}"
-        return text
+        from agrimind.common.security import sanitize_csv_cell
+
+        return sanitize_csv_cell(value)
 
     @staticmethod
     def unified_compliance_export(user) -> dict:
