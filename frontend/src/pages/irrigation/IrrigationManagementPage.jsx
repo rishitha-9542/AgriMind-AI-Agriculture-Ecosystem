@@ -67,6 +67,7 @@ export default function IrrigationManagementPage() {
 
   const [calcForm, setCalcForm] = useState(INITIAL_CALC);
   const [calcResult, setCalcResult] = useState(null);
+  const [smartSyncResult, setSmartSyncResult] = useState(null);
 
   const [schedulesData, setSchedulesData] = useState({ items: [], pagination: null });
   const [schedPage, setSchedPage] = useState(1);
@@ -169,6 +170,28 @@ export default function IrrigationManagementPage() {
       setCalcResult(res.data.data);
     } catch (err) {
       setError(extractErrorMessage(err, 'Unable to compute crop water requirement.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSmartSensorSync = async () => {
+    if (!calcForm.plot_id) {
+      setError('Select a plot first to run Smart IoT + Weather Sync.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await apiClient.post('/irrigation/smart-adjust', { plot_id: Number(calcForm.plot_id) });
+      const data = res.data.data;
+      setSmartSyncResult(data);
+      if (data.water_requirement) {
+        setCalcResult(data.water_requirement);
+      }
+      setSuccess(`Smart Sensor & ET0 Sync ready: decision '${data.decision.replaceAll('_', ' ')}'.`);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to run Smart IoT + Weather irrigation sync.'));
     } finally {
       setSubmitting(false);
     }
@@ -434,10 +457,34 @@ export default function IrrigationManagementPage() {
                 />
               </label>
             </div>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Computing...' : 'Calculate Water Requirement'}
-            </button>
+            <div className="header-actions">
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? 'Computing...' : 'Calculate Water Requirement'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleSmartSensorSync}
+                disabled={submitting || !calcForm.plot_id}
+              >
+                Run Live IoT + Weather Sync
+              </button>
+            </div>
           </form>
+
+          {smartSyncResult && (
+            <div className="card-inset" style={{ marginTop: '0.75rem' }}>
+              <strong>Smart Sensor &amp; ET0 Bridge Decision:</strong>{' '}
+              <StatusBadge
+                status={smartSyncResult.decision === 'boost_deficit' ? 'warning' : smartSyncResult.decision === 'defer_wet_or_rain' ? 'active' : 'optimal'}
+                label={smartSyncResult.decision.replaceAll('_', ' ')}
+              />
+              <p className="muted-sm" style={{ marginTop: '0.35rem' }}>
+                Soil Moisture: {smartSyncResult.telemetry_used?.soil_moisture_pct ?? 'N/A'}% · Observed Rainfall:{' '}
+                {smartSyncResult.telemetry_used?.rainfall_mm_day ?? 0} mm/day
+              </p>
+            </div>
+          )}
 
           {calcResult && (
             <div className="page-stack card-inset">

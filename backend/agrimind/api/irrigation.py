@@ -196,3 +196,18 @@ def calculate_crop_water_requirement():
     payload = crop_water_schema.load(request.get_json(silent=True) or {})
     data = CropWaterEngine.calculate(user, payload)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@irrigation_bp.post("/smart-adjust")
+@permissions_required("irrigation:read")
+def compute_smart_irrigation_adjustment():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    plot_id = body.get("plot_id")
+    if not isinstance(plot_id, int) or plot_id < 1:
+        raise ApiError("Valid plot_id is required.", status_code=400, code="INVALID_PLOT")
+    apply_id = body.get("apply_to_schedule_id")
+    if apply_id is not None and (not isinstance(apply_id, int) or apply_id < 1):
+        raise ApiError("Invalid apply_to_schedule_id.", status_code=400, code="INVALID_SCHEDULE")
+    data = IrrigationScheduleService.compute_smart_adjustment(user, plot_id, apply_to_schedule_id=apply_id)
+    return jsonify({"status": "ok", "data": data}), 200
