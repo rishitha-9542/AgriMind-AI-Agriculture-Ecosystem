@@ -145,6 +145,19 @@ export default function MobileFieldHubPage() {
     }
   };
 
+  const handleResolveConflict = async (captureId, resolution) => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post(`/dashboard/mobile-captures/${captureId}/resolve-conflict`, { resolution });
+      const resolved = res.data?.data;
+      setStatusMessage(`Conflict #${captureId} resolved (${resolved?.sync_status || resolution}).`);
+      await loadSummary();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to resolve offline sync conflict.'));
+    }
+  };
+
   const filteredPlots = (summary.plots || []).filter(
     (p) => !form.farm_id || String(p.farm_id) === String(form.farm_id)
   );
@@ -321,10 +334,31 @@ export default function MobileFieldHubPage() {
                 {(summary.recent_captures || []).map((cap) => (
                   <div key={cap.id} className="list-row-card">
                     <div>
-                      <StatusBadge status="completed" label={cap.sync_status} />{' '}
+                      <StatusBadge
+                        status={cap.sync_status === 'conflict_pending' ? 'warning' : 'completed'}
+                        label={cap.sync_status}
+                      />{' '}
                       <strong>{cap.capture_type}</strong>
                       <p className="muted">{cap.notes}</p>
                     </div>
+                    {cap.sync_status === 'conflict_pending' && (
+                      <div className="btn-row">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleResolveConflict(cap.id, 'accept_client')}
+                        >
+                          Apply Client Override
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleResolveConflict(cap.id, 'keep_server')}
+                        >
+                          Keep Server State
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

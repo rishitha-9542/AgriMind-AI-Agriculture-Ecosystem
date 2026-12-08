@@ -49,6 +49,15 @@ def list_mobile_batches():
     return jsonify({"status": "ok", "data": {"items": MobileFieldService.list_batches(user)}}), 200
 
 
+@dashboard_bp.post("/mobile-captures/<int:capture_id>/resolve-conflict")
+@any_permission_required("dashboard:admin", "dashboard:farmer", "dashboard:agronomist", "dashboard:field_officer")
+def resolve_mobile_capture_conflict(capture_id: int):
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    rec = MobileFieldService.resolve_capture_conflict(user, capture_id, payload.get("resolution", ""))
+    return jsonify({"status": "ok", "data": rec}), 200
+
+
 @dashboard_bp.get("/executive-pulse")
 @any_permission_required("dashboard:admin", "dashboard:farmer", "dashboard:agronomist", "dashboard:field_officer")
 def get_executive_pulse():
