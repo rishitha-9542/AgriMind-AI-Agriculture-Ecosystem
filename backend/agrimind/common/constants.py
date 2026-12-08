@@ -51,6 +51,8 @@ ROLE_DEFINITIONS = {
             "weather:manage",
             "precision:read",
             "precision:manage",
+            "notifications:read",
+            "notifications:manage",
         ],
     },
     "farmer": {
@@ -93,6 +95,8 @@ ROLE_DEFINITIONS = {
             "weather:manage",
             "precision:read",
             "precision:manage",
+            "notifications:read",
+            "notifications:manage",
         ],
     },
     "agronomist": {
@@ -127,6 +131,8 @@ ROLE_DEFINITIONS = {
             "weather:manage",
             "precision:read",
             "precision:manage",
+            "notifications:read",
+            "notifications:manage",
         ],
     },
     "field_officer": {
@@ -169,6 +175,8 @@ ROLE_DEFINITIONS = {
             "weather:manage",
             "precision:read",
             "precision:manage",
+            "notifications:read",
+            "notifications:manage",
         ],
     },
 }
@@ -316,6 +324,19 @@ PRECISION_VRA_INPUTS = (
     "seed_rate",
     "micronutrient_zn",
 )
+NOTIFICATION_SEVERITIES = ("info", "warning", "critical")
+NOTIFICATION_CHANNELS = ("in_app", "digest", "sms", "email")
+NOTIFICATION_CATEGORIES = (
+    "weather",
+    "iot",
+    "disease",
+    "inventory",
+    "cold_chain",
+    "finance",
+    "automation",
+    "system",
+)
+DIGEST_FREQUENCIES = ("realtime", "daily", "weekly")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
   BarChart3,
+  Bell,
   CloudSun,
   Compass,
   Cpu,
@@ -35,12 +36,28 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import apiClient from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 
 export default function AppLayout() {
   const { user, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (!hasPermission('notifications:read')) return undefined;
+    apiClient
+      .get('/notifications/unread-summary')
+      .then((res) => {
+        if (active) setUnreadCount(res.data?.data?.unread_count || 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [hasPermission]);
 
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, show: true },
@@ -95,6 +112,7 @@ export default function AppLayout() {
     { to: '/iot', label: 'IoT Sensors', icon: Radio, show: hasPermission('iot:read') },
     { to: '/weather', label: 'Weather & Climate', icon: CloudSun, show: hasPermission('weather:read') },
     { to: '/precision-ag', label: 'Precision Ag', icon: Compass, show: hasPermission('precision:read') },
+    { to: '/notifications', label: 'Notifications', icon: Bell, show: hasPermission('notifications:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
@@ -199,6 +217,12 @@ export default function AppLayout() {
           </div>
 
           <div className="topbar-user">
+            {hasPermission('notifications:read') && (
+              <NavLink to="/notifications" className="btn btn-secondary btn-sm" aria-label="Notification inbox">
+                <Bell size={16} />
+                {unreadCount > 0 && <span className="role-pill">{unreadCount}</span>}
+              </NavLink>
+            )}
             {user?.profile?.profile_image_url ? (
               <img src={user.profile.profile_image_url} alt={user.full_name} className="avatar-img" />
             ) : (

@@ -37,6 +37,7 @@ import AnalyticsPage from './pages/analytics/AnalyticsPage';
 import IotTelemetryPage from './pages/iot/IotTelemetryPage';
 import WeatherClimatePage from './pages/weather/WeatherClimatePage';
 import PrecisionAgPage from './pages/precision/PrecisionAgPage';
+import NotificationsPage from './pages/notifications/NotificationsPage';
 
 export default function App() {
   return (
@@ -107,6 +108,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="precision:read" />}>
                 <Route path="/precision-ag" element={<PrecisionAgPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
+                <Route path="/notifications" element={<NotificationsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="users:read" />}>

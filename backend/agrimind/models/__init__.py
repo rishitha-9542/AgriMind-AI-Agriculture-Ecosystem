@@ -48,6 +48,7 @@ from agrimind.models.supply_contracts import (
     ForwardContract,
     MandiPriceBenchmark,
 )
+from agrimind.models.notifications import Notification, NotificationPreference
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -148,4 +149,6 @@ __all__ = [
     "ForwardContract",
     "CooperativePoolOffer",
     "MandiPriceBenchmark",
+    "Notification",
+    "NotificationPreference",
 ]
