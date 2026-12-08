@@ -166,3 +166,37 @@ class AgronomicAnomalyFlag(TimestampMixin, db.Model):
             "summary": self.summary,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class ModelDriftReport(TimestampMixin, db.Model):
+    """Production PSI & prediction confidence drift evaluation report per ML model."""
+
+    __tablename__ = "model_drift_reports"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    ml_model_id = db.Column(BIGINT_PK, db.ForeignKey("ml_models.id", ondelete="CASCADE"), nullable=False, index=True)
+    evaluated_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    task_type = db.Column(db.String(50), nullable=False, index=True)
+    sample_size = db.Column(db.Integer, nullable=False, default=0)
+    overall_psi = db.Column(db.Numeric(6, 4), nullable=False, default=0.0)
+    avg_confidence = db.Column(db.Numeric(5, 4), nullable=False, default=0.0)
+    drift_status = db.Column(db.String(30), nullable=False, default="stable", index=True)
+    retraining_recommended = db.Column(db.Boolean, nullable=False, default=False)
+    report_details_json = db.Column(db.JSON, nullable=False, default=dict)
+
+    ml_model = db.relationship("MLModel", foreign_keys=[ml_model_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "ml_model_id": self.ml_model_id,
+            "model_version": self.ml_model.version if self.ml_model else None,
+            "task_type": self.task_type,
+            "sample_size": self.sample_size,
+            "overall_psi": float(self.overall_psi),
+            "avg_confidence": float(self.avg_confidence),
+            "drift_status": self.drift_status,
+            "retraining_recommended": self.retraining_recommended,
+            "report_details": self.report_details_json or {},
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

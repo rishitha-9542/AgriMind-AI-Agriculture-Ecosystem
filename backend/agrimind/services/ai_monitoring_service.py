@@ -5,12 +5,13 @@ from pathlib import Path
 from agrimind.common.constants import AI_TASK_TYPES
 from agrimind.common.errors import ApiError
 from agrimind.extensions import db
-from agrimind.models.ai_monitoring import MLModelHealthSnapshot
+from agrimind.models.ai_monitoring import MLModelHealthSnapshot, ModelDriftReport
 from agrimind.models.ai_records import CropRecommendation, DiseaseDetection, MLModel
 from agrimind.models.base import utcnow
 from agrimind.repositories.ai_repository import AIModelRepository
 from agrimind.services.ai_registry_service import AIModelRegistryService
 from agrimind.services.audit_service import AuditService
+from ml.inference.drift_detector import evaluate_model_drift
 
 
 class AiMonitoringService:
@@ -117,3 +118,74 @@ class AiMonitoringService:
         )
         db.session.commit()
         return activated
+
+    @staticmethod
+    def evaluate_drift(actor, model_id: int) -> dict:
+        model_obj = AIModelRepository.get_by_id(model_id)
+        if not model_obj:
+            raise ApiError("Registered AI model not found.", status_code=404, code="MODEL_NOT_FOUND")
+
+        if model_obj.task_type == "crop_recommendation":
+            records = (
+                CropRecommendation.query.filter(
+                    (CropRecommendation.ml_model_id == model_obj.id)
+                    | (CropRecommendation.model_version == model_obj.version)
+                )
+                .order_by(CropRecommendation.created_at.desc())
+                .limit(200)
+                .all()
+            )
+            crop_samples = [
+                {
+                    "nitrogen": float(r.nitrogen),
+                    "phosphorus": float(r.phosphorus),
+                    "potassium": float(r.potassium),
+                    "ph": float(r.ph),
+                    "temperature_c": float(r.temperature_c),
+                    "humidity_pct": float(r.humidity_pct),
+                    "rainfall_mm": float(r.rainfall_mm),
+                }
+                for r in records
+            ]
+        else:
+            records = (
+                DiseaseDetection.query.filter(
+                    (DiseaseDetection.ml_model_id == model_obj.id)
+                    | (DiseaseDetection.model_version == model_obj.version)
+                )
+                .order_by(DiseaseDetection.created_at.desc())
+                .limit(200)
+                .all()
+            )
+            crop_samples = None
+
+        confs = [float(r.confidence_score) for r in records]
+        drift = evaluate_model_drift(model_obj.task_type, crop_samples=crop_samples, confidences=confs)
+
+        report = ModelDriftReport(
+            ml_model_id=model_obj.id,
+            evaluated_by_id=actor.id,
+            task_type=model_obj.task_type,
+            sample_size=drift["sample_size"],
+            overall_psi=drift["overall_psi"],
+            avg_confidence=drift["avg_confidence"],
+            drift_status=drift["drift_status"],
+            retraining_recommended=drift["retraining_recommended"],
+            report_details_json={"feature_psi": drift["feature_psi"], "model_version": model_obj.version},
+        )
+        db.session.add(report)
+        db.session.flush()
+        AuditService.log(
+            action="ai.model_drift_evaluated",
+            entity_type="model_drift_report",
+            entity_id=report.id,
+            actor=actor,
+            details={"ml_model_id": model_obj.id, "drift_status": drift["drift_status"], "overall_psi": drift["overall_psi"]},
+        )
+        db.session.commit()
+        return report.to_dict()
+
+    @staticmethod
+    def list_drift_reports() -> list[dict]:
+        rows = ModelDriftReport.query.order_by(ModelDriftReport.created_at.desc(), ModelDriftReport.id.desc()).limit(25).all()
+        return [r.to_dict() for r in rows]

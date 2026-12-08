@@ -92,6 +92,19 @@ def rollback_ai_model():
     return jsonify({"status": "ok", "data": AiMonitoringService.rollback_to_standby(actor, str(body.get("task_type") or ""))}), 200
 
 
+@ai_bp.post("/models/<int:model_id>/drift-check")
+@permissions_required("ai:models_manage")
+def run_model_drift_check(model_id: int):
+    actor = get_current_user()
+    return jsonify({"status": "ok", "data": AiMonitoringService.evaluate_drift(actor, model_id)}), 201
+
+
+@ai_bp.get("/models/drift-reports")
+@permissions_required("ai:models_manage")
+def list_model_drift_reports():
+    return jsonify({"status": "ok", "data": {"items": AiMonitoringService.list_drift_reports()}}), 200
+
+
 @ai_bp.post("/crop-recommend")
 @permissions_required("ai:predict")
 def recommend_crop():

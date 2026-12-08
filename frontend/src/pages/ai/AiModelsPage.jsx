@@ -7,6 +7,7 @@ export default function AiModelsPage() {
   const [statusMap, setStatusMap] = useState({});
   const [models, setModels] = useState([]);
   const [monitoring, setMonitoring] = useState({ snapshots: [], rollback_candidates: {} });
+  const [driftReports, setDriftReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
@@ -15,14 +16,16 @@ export default function AiModelsPage() {
   const loadRegistry = useCallback(async () => {
     setLoading(true);
     try {
-      const [statusRes, modelsRes, monRes] = await Promise.all([
+      const [statusRes, modelsRes, monRes, driftRes] = await Promise.all([
         apiClient.get('/ai/models/status'),
         apiClient.get('/ai/models'),
         apiClient.get('/ai/models/monitoring').catch(() => ({ data: { data: { snapshots: [], rollback_candidates: {} } } })),
+        Promise.resolve(apiClient.get('/ai/models/drift-reports')).catch(() => ({ data: { data: { items: [] } } })),
       ]);
       setStatusMap(statusRes.data.data || {});
       setModels(modelsRes.data.data || []);
       setMonitoring(monRes.data?.data || { snapshots: [], rollback_candidates: {} });
+      setDriftReports(driftRes?.data?.data?.items || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load AI model registry.'));
     } finally {
@@ -81,6 +84,19 @@ export default function AiModelsPage() {
     try {
       const res = await apiClient.post('/ai/models/rollback', { task_type: taskType });
       setSuccess(`Rolled back ${taskType} to ${res.data?.data?.version}.`);
+      loadRegistry();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  const handleRunDriftCheck = async (model) => {
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiClient.post(`/ai/models/${model.id}/drift-check`, {});
+      const rep = res.data?.data;
+      setSuccess(`Drift evaluation for ${model.version}: ${rep?.drift_status} (PSI: ${rep?.overall_psi}).`);
       loadRegistry();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -176,6 +192,13 @@ export default function AiModelsPage() {
                         >
                           Snapshot Health
                         </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleRunDriftCheck(m)}
+                        >
+                          Check Drift
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -223,6 +246,38 @@ export default function AiModelsPage() {
                   <p className="muted-sm">
                     Traffic: {s.predictions_total} • Avg Conf: {(s.avg_confidence * 100).toFixed(1)}% • Low Conf Rate:{' '}
                     {s.low_confidence_rate_pct}%
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="card-header">
+          <h2>Feature &amp; Prediction Drift (PSI)</h2>
+        </div>
+        {driftReports.length === 0 ? (
+          <p className="muted">No drift evaluations recorded yet.</p>
+        ) : (
+          <div className="list-stack">
+            {driftReports.map((d) => (
+              <div key={d.id} className="list-row-card">
+                <div className="list-row-main">
+                  <div className="btn-row">
+                    <StatusBadge
+                      status={d.drift_status === 'stable' ? 'optimal' : d.drift_status === 'significant_drift' ? 'critical' : 'warning'}
+                      label={d.drift_status}
+                    />
+                    <strong>
+                      {d.task_type} <code>{d.model_version}</code>
+                    </strong>
+                    {d.retraining_recommended && <StatusBadge status="warning" label="Retrain Advised" />}
+                  </div>
+                  <p className="muted-sm">
+                    Samples: {d.sample_size} • Overall PSI: {d.overall_psi} • Avg Confidence:{' '}
+                    {(d.avg_confidence * 100).toFixed(1)}%
                   </p>
                 </div>
               </div>
