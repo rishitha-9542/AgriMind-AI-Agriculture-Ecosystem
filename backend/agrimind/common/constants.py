@@ -53,6 +53,8 @@ ROLE_DEFINITIONS = {
             "precision:manage",
             "notifications:read",
             "notifications:manage",
+            "reports:read",
+            "reports:manage",
         ],
     },
     "farmer": {
@@ -349,6 +351,14 @@ AUTOMATION_ACTIONS = (
     "schedule_scouting_mission",
     "pause_irrigation_schedule",
 )
+REPORT_DOMAINS = (
+    "executive_summary",
+    "farm_compliance",
+    "financial_audit",
+    "iot_reliability",
+    "quota_utilization",
+)
+REPORT_CADENCES = ("on_demand", "daily", "weekly", "monthly")
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

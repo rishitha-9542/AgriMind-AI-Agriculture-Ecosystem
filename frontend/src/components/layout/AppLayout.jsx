@@ -8,6 +8,7 @@ import {
   Compass,
   Cpu,
   Droplets,
+  FileSpreadsheet,
   FlaskConical,
   Grid2x2,
   Handshake,
@@ -120,6 +121,7 @@ export default function AppLayout() {
     { to: '/admin/roles', label: 'Roles & RBAC', icon: ShieldCheck, show: hasPermission('roles:read') },
     { to: '/admin/audit-logs', label: 'Audit Logs', icon: Activity, show: hasPermission('audit:read') },
     { to: '/admin/ai-models', label: 'AI Models', icon: Cpu, show: hasPermission('ai:models_manage') },
+    { to: '/admin/reports', label: 'Enterprise Reports', icon: FileSpreadsheet, show: hasPermission('reports:read') },
   ].filter((item) => item.show);
 
   const handleLogout = async () => {

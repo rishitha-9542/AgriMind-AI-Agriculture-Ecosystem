@@ -12,6 +12,7 @@ from agrimind.api.auth import auth_bp
 from agrimind.api.community import community_bp
 from agrimind.api.consultations import consultations_bp
 from agrimind.api.dashboard import dashboard_bp
+from agrimind.api.enterprise_ops import enterprise_ops_bp
 from agrimind.api.equipment import equipment_bp
 from agrimind.api.farms import farms_bp
 from agrimind.api.finance import finance_bp
@@ -125,5 +126,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(weather_bp, url_prefix="/api/v1/weather")
     app.register_blueprint(precision_bp, url_prefix="/api/v1/precision")
     app.register_blueprint(notifications_bp, url_prefix="/api/v1/notifications")
+    app.register_blueprint(enterprise_ops_bp, url_prefix="/api/v1/reports")
 
     return app
