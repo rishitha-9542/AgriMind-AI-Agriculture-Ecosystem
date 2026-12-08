@@ -47,6 +47,8 @@ ROLE_DEFINITIONS = {
             "analytics:read",
             "iot:read",
             "iot:manage",
+            "weather:read",
+            "weather:manage",
         ],
     },
     "farmer": {
@@ -85,6 +87,8 @@ ROLE_DEFINITIONS = {
             "analytics:read",
             "iot:read",
             "iot:manage",
+            "weather:read",
+            "weather:manage",
         ],
     },
     "agronomist": {
@@ -115,6 +119,8 @@ ROLE_DEFINITIONS = {
             "logistics:read",
             "analytics:read",
             "iot:read",
+            "weather:read",
+            "weather:manage",
         ],
     },
     "field_officer": {
@@ -153,6 +159,8 @@ ROLE_DEFINITIONS = {
             "analytics:read",
             "iot:read",
             "iot:manage",
+            "weather:read",
+            "weather:manage",
         ],
     },
 }
@@ -280,6 +288,17 @@ IOT_METRIC_KEYS = (
 )
 IOT_RULE_OPERATORS = ("gt", "gte", "lt", "lte", "outside_range")
 IOT_SEVERITIES = ("info", "warning", "critical")
+
+WEATHER_RECORD_KINDS = ("observed", "forecast")
+WEATHER_SPRAY_STATUSES = ("optimal", "caution", "unsafe")
+WEATHER_ADVISORY_TYPES = (
+    "frost_warning",
+    "heatwave_alert",
+    "heavy_rain_drainage",
+    "spray_drift_hazard",
+    "high_evapotranspiration",
+    "drought_watch",
+)
 
 SELF_REGISTER_ROLES = ("farmer", "agronomist", "field_officer")
 ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())

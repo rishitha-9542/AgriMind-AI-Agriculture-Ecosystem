@@ -464,10 +464,10 @@ export default function IotTelemetryPage() {
       )}
 
       <div className="stats-grid">
-        <StatCard label="Registered Nodes" value={devicesData.pagination?.total ?? devicesData.items.length} icon={Cpu} />
-        <StatCard label="Online Nodes" value={onlineCount} icon={Radio} tone="success" />
-        <StatCard label="Low Battery (<20%)" value={lowBatteryCount} icon={Activity} tone="warning" />
-        <StatCard label="Anomalies (Recent)" value={anomalyCount} icon={AlertTriangle} tone="danger" />
+        <StatCard title="Registered Nodes" value={devicesData.pagination?.total ?? devicesData.items.length} icon={Cpu} />
+        <StatCard title="Online Nodes" value={onlineCount} icon={Radio} />
+        <StatCard title="Low Battery (<20%)" value={lowBatteryCount} icon={Activity} />
+        <StatCard title="Anomalies (Recent)" value={anomalyCount} icon={AlertTriangle} />
       </div>
 
       {showRegisterForm && canManage && (
