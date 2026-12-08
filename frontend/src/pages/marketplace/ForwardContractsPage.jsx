@@ -22,6 +22,7 @@ export default function ForwardContractsPage() {
   const [contracts, setContracts] = useState([]);
   const [pools, setPools] = useState([]);
   const [benchmarks, setBenchmarks] = useState([]);
+  const [volatility, setVolatility] = useState(null);
 
   const [contractForm, setContractForm] = useState({
     crop_name: 'Soybean',
@@ -498,7 +499,33 @@ export default function ForwardContractsPage() {
           )}
 
           <div className="card">
-            <h3>Mandi Spot Price Ticker</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+              <h3>Mandi Spot Price Ticker</h3>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={async () => {
+                  try {
+                    const res = await supplyChainApi.getMandiVolatility(mandiForm.crop_name || 'Soybean');
+                    setVolatility(res);
+                  } catch (err) {
+                    setError(extractErrorMessage(err, 'Failed to compute mandi price volatility.'));
+                  }
+                }}
+              >
+                Analyze Price Volatility
+              </button>
+            </div>
+            {volatility && volatility.sample_count > 0 && (
+              <div className="card-inset" style={{ marginBottom: '0.75rem' }}>
+                <strong>
+                  {volatility.crop_name} Volatility ({volatility.sample_count} samples):
+                </strong>{' '}
+                CV {volatility.cv_volatility_pct}% · Spread {volatility.spread_pct}% · Trend:{' '}
+                <StatusBadge status={volatility.trend_direction === 'falling' ? 'warning' : 'optimal'} label={volatility.trend_direction} /> ·{' '}
+                Signal: <strong>{volatility.hedging_signal.replaceAll('_', ' ')}</strong>
+              </div>
+            )}
             <div className="table-wrap">
               <table>
                 <thead>

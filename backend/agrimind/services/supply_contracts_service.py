@@ -243,3 +243,50 @@ class SupplyContractsService:
             "offered_price_per_kg": offered_price_per_kg,
             "parity_premium_pct": premium_pct,
         }
+
+    @staticmethod
+    def get_mandi_volatility_analytics(crop_name: str) -> dict:
+        import statistics
+
+        rows = (
+            MandiPriceBenchmark.query.filter(MandiPriceBenchmark.crop_name.ilike(f"%{crop_name.strip()}%"))
+            .order_by(MandiPriceBenchmark.price_date.asc(), MandiPriceBenchmark.id.asc())
+            .all()
+        )
+        if not rows:
+            return {
+                "crop_name": crop_name,
+                "sample_count": 0,
+                "latest_modal_per_kg": None,
+                "mean_modal_per_kg": None,
+                "spread_pct": 0.0,
+                "cv_volatility_pct": 0.0,
+                "trend_direction": "flat",
+                "hedging_signal": "insufficient_data",
+            }
+
+        modals_kg = [round(float(r.modal_price_quintal) / 100.0, 2) for r in rows]
+        mean_val = round(sum(modals_kg) / len(modals_kg), 2)
+        stdev_val = statistics.pstdev(modals_kg) if len(modals_kg) >= 2 else 0.0
+        cv_pct = round((stdev_val / max(0.01, mean_val)) * 100.0, 2)
+        spread_pct = round(((max(modals_kg) - min(modals_kg)) / max(0.01, mean_val)) * 100.0, 2)
+
+        if len(modals_kg) >= 2:
+            delta = modals_kg[-1] - modals_kg[0]
+            trend = "rising" if delta > mean_val * 0.02 else ("falling" if delta < -mean_val * 0.02 else "flat")
+        else:
+            trend = "flat"
+
+        signal = "lock_forward_contract" if (cv_pct >= 6.0 or trend == "falling") else "spot_hold_favorable"
+        return {
+            "crop_name": crop_name,
+            "sample_count": len(rows),
+            "latest_modal_per_kg": modals_kg[-1],
+            "mean_modal_per_kg": mean_val,
+            "min_modal_per_kg": min(modals_kg),
+            "max_modal_per_kg": max(modals_kg),
+            "spread_pct": spread_pct,
+            "cv_volatility_pct": cv_pct,
+            "trend_direction": trend,
+            "hedging_signal": signal,
+        }

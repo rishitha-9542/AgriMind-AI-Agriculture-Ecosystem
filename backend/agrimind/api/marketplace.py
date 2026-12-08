@@ -351,3 +351,13 @@ def get_mandi_parity():
         raise ApiError("crop_name and offered_price_per_kg are required.", status_code=400, code="INVALID_PARAMS")
     data = SupplyContractsService.get_contract_parity(crop, price)
     return jsonify({"status": "ok", "data": data}), 200
+
+
+@marketplace_bp.get("/mandi/volatility")
+@permissions_required("marketplace:read")
+def get_mandi_volatility():
+    crop = (request.args.get("crop_name") or "").strip()
+    if not crop:
+        raise ApiError("crop_name is required.", status_code=400, code="INVALID_PARAMS")
+    data = SupplyContractsService.get_mandi_volatility_analytics(crop)
+    return jsonify({"status": "ok", "data": data}), 200
