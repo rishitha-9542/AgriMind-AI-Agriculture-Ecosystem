@@ -14,6 +14,7 @@ from agrimind.schemas.disease_intelligence_schemas import (
     OutbreakAlertCreateSchema,
     SprayProtocolGenerateSchema,
 )
+from agrimind.services.ai_monitoring_service import AiMonitoringService
 from agrimind.services.ai_prediction_service import AIPredictionService
 from agrimind.services.ai_registry_service import AIModelRegistryService
 from agrimind.services.crop_rotation_service import CropRotationService
@@ -65,6 +66,27 @@ def activate_model(model_id: int):
     actor = get_current_user()
     model = AIModelRegistryService.activate_model(actor, model_id)
     return jsonify({"status": "ok", "data": model}), 200
+
+
+@ai_bp.get("/models/monitoring")
+@permissions_required("ai:models_manage")
+def get_model_monitoring():
+    return jsonify({"status": "ok", "data": AiMonitoringService.get_monitoring_overview()}), 200
+
+
+@ai_bp.post("/models/<int:model_id>/health-snapshot")
+@permissions_required("ai:models_manage")
+def capture_model_health_snapshot(model_id: int):
+    actor = get_current_user()
+    return jsonify({"status": "ok", "data": AiMonitoringService.capture_health_snapshot(actor, model_id)}), 201
+
+
+@ai_bp.post("/models/rollback")
+@permissions_required("ai:models_manage")
+def rollback_ai_model():
+    actor = get_current_user()
+    body = request.get_json(silent=True) or {}
+    return jsonify({"status": "ok", "data": AiMonitoringService.rollback_to_standby(actor, str(body.get("task_type") or ""))}), 200
 
 
 @ai_bp.post("/crop-recommend")

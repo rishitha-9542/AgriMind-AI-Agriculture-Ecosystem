@@ -6,6 +6,7 @@ import { ErrorAlert, LoadingState, StatusBadge, SuccessAlert } from '../../compo
 export default function AiModelsPage() {
   const [statusMap, setStatusMap] = useState({});
   const [models, setModels] = useState([]);
+  const [monitoring, setMonitoring] = useState({ snapshots: [], rollback_candidates: {} });
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
@@ -14,12 +15,14 @@ export default function AiModelsPage() {
   const loadRegistry = useCallback(async () => {
     setLoading(true);
     try {
-      const [statusRes, modelsRes] = await Promise.all([
+      const [statusRes, modelsRes, monRes] = await Promise.all([
         apiClient.get('/ai/models/status'),
         apiClient.get('/ai/models'),
+        apiClient.get('/ai/models/monitoring').catch(() => ({ data: { data: { snapshots: [], rollback_candidates: {} } } })),
       ]);
       setStatusMap(statusRes.data.data || {});
       setModels(modelsRes.data.data || []);
+      setMonitoring(monRes.data?.data || { snapshots: [], rollback_candidates: {} });
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load AI model registry.'));
     } finally {
@@ -53,6 +56,31 @@ export default function AiModelsPage() {
     try {
       await apiClient.patch(`/ai/models/${model.id}/activate`);
       setSuccess(`Activated ${model.task_type} ${model.version}.`);
+      loadRegistry();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  const handleCaptureSnapshot = async (model) => {
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiClient.post(`/ai/models/${model.id}/health-snapshot`, {});
+      const snap = res.data?.data;
+      setSuccess(`Snapshot captured for ${model.version}: ${snap?.health_status} (${snap?.predictions_total} predictions).`);
+      loadRegistry();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  const handleRollback = async (taskType) => {
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiClient.post('/ai/models/rollback', { task_type: taskType });
+      setSuccess(`Rolled back ${taskType} to ${res.data?.data?.version}.`);
       loadRegistry();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -132,19 +160,73 @@ export default function AiModelsPage() {
                       <StatusBadge status={m.is_active ? 'active' : 'inactive'} label={m.is_active ? 'Active' : 'Standby'} />
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={m.is_active || !m.artifact_exists}
-                        onClick={() => handleActivate(m)}
-                      >
-                        Activate
-                      </button>
+                      <div className="btn-row">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={m.is_active || !m.artifact_exists}
+                          onClick={() => handleActivate(m)}
+                        >
+                          Activate
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleCaptureSnapshot(m)}
+                        >
+                          Snapshot Health
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="card-header">
+          <h2>Production Health Snapshots & Rollback</h2>
+          <div className="btn-row">
+            {Object.entries(monitoring.rollback_candidates || {}).map(([taskType, list]) =>
+              list.length > 0 ? (
+                <button
+                  key={taskType}
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => handleRollback(taskType)}
+                >
+                  Rollback {taskType.replace('_', ' ')}
+                </button>
+              ) : null
+            )}
+          </div>
+        </div>
+        {(monitoring.snapshots || []).length === 0 ? (
+          <p className="muted">No health snapshots captured yet.</p>
+        ) : (
+          <div className="list-stack">
+            {monitoring.snapshots.map((s) => (
+              <div key={s.id} className="list-row-card">
+                <div className="list-row-main">
+                  <div className="btn-row">
+                    <StatusBadge
+                      status={s.health_status === 'healthy' ? 'optimal' : s.health_status === 'degraded' ? 'critical' : 'info'}
+                      label={s.health_status}
+                    />
+                    <strong>
+                      {s.task_type} <code>{s.model_version}</code>
+                    </strong>
+                  </div>
+                  <p className="muted-sm">
+                    Traffic: {s.predictions_total} • Avg Conf: {(s.avg_confidence * 100).toFixed(1)}% • Low Conf Rate:{' '}
+                    {s.low_confidence_rate_pct}%
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </section>
