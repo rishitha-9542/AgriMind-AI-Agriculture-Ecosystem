@@ -14,6 +14,7 @@ import {
   Handshake,
   Landmark,
   LayoutDashboard,
+  Leaf,
   LogOut,
   Menu,
   MessageSquare,
@@ -115,6 +116,7 @@ export default function AppLayout() {
     { to: '/iot', label: 'IoT Sensors', icon: Radio, show: hasPermission('iot:read') },
     { to: '/weather', label: 'Weather & Climate', icon: CloudSun, show: hasPermission('weather:read') },
     { to: '/precision-ag', label: 'Precision Ag', icon: Compass, show: hasPermission('precision:read') },
+    { to: '/sustainability/carbon', label: 'Carbon & Regen', icon: Leaf, show: hasPermission('carbon:read') },
     { to: '/notifications', label: 'Notifications', icon: Bell, show: hasPermission('notifications:read') },
   ].filter((item) => item.show);
 
