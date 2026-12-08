@@ -67,6 +67,7 @@ from agrimind.models.supply_contracts import (
 from agrimind.models.supply_contracts_settlement import CooperativePoolSettlement
 from agrimind.models.notifications import Notification, NotificationPreference
 from agrimind.models.workflow_automation import AutomationExecutionLog, AutomationRule
+from agrimind.models.workflow_webhook import AutomationWebhookDelivery
 from agrimind.models.enterprise_ops import GeneratedReportRun, OrganizationQuota, ReportDefinition
 from agrimind.models.enterprise_metering import TenantUsageSnapshot
 from agrimind.models.enterprise_governance import DataQualityCheckRun, SlaBreachIncident
@@ -197,6 +198,7 @@ __all__ = [
     "NotificationPreference",
     "AutomationRule",
     "AutomationExecutionLog",
+    "AutomationWebhookDelivery",
     "ReportDefinition",
     "GeneratedReportRun",
     "OrganizationQuota",

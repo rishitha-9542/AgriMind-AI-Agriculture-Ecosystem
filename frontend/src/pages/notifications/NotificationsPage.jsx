@@ -39,6 +39,8 @@ export default function NotificationsPage() {
   const [farms, setFarms] = useState([]);
   const [rules, setRules] = useState([]);
   const [executions, setExecutions] = useState([]);
+  const [webhooks, setWebhooks] = useState([]);
+  const [webhookUrl, setWebhookUrl] = useState('https://hooks.agrimind.example/alerts');
   const [newRule, setNewRule] = useState({
     name: '',
     farm_id: '',
@@ -83,13 +85,14 @@ export default function NotificationsPage() {
       if (unreadOnly) params.set('unread_only', 'true');
       const qs = params.toString() ? `?${params.toString()}` : '';
 
-      const [inboxRes, digestRes, prefRes, farmRes, rulesRes, execRes] = await Promise.all([
+      const [inboxRes, digestRes, prefRes, farmRes, rulesRes, execRes, webhookRes] = await Promise.all([
         apiClient.get(`/notifications${qs}`),
         apiClient.get('/notifications/digest'),
         apiClient.get('/notifications/preferences'),
         apiClient.get('/farms'),
         apiClient.get('/notifications/automation-rules'),
         apiClient.get('/notifications/automation-rules/executions'),
+        Promise.resolve(apiClient.get('/notifications/automation-webhooks')).catch(() => null),
       ]);
 
       const inboxData = inboxRes.data?.data || {};
@@ -110,6 +113,7 @@ export default function NotificationsPage() {
       setFarms(farmRes.data?.data?.items || []);
       setRules(rulesRes.data?.data?.items || []);
       setExecutions(execRes.data?.data?.items || []);
+      setWebhooks(webhookRes?.data?.data?.items || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load notification center.'));
     } finally {
@@ -251,6 +255,24 @@ export default function NotificationsPage() {
       await loadInbox();
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to create automation rule.'));
+    }
+  };
+
+  const handleDispatchWebhook = async (ruleId) => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post(`/notifications/automation-rules/${ruleId}/dispatch-webhook`, {
+        target_url: webhookUrl,
+        event_context: { source: 'dashboard_manual_dispatch' },
+      });
+      const rec = res.data?.data;
+      if (rec) {
+        setWebhooks((prev) => [rec, ...prev]);
+        setStatusMessage(`Signed webhook ${rec.delivery_uid} queued (SHA-256 ${rec.payload_sha256.slice(0, 10)}...).`);
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to sign & queue automation webhook.'));
     }
   };
 
@@ -689,12 +711,44 @@ export default function NotificationsPage() {
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleToggleRule(r)}>
                           {r.is_active ? 'Pause' : 'Enable'}
                         </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleDispatchWebhook(r.id)}
+                        >
+                          Sign Webhook
+                        </button>
                       </div>
                     )}
                   </div>
                 ))}
               </div>
             )}
+
+            <div style={{ marginTop: 16 }}>
+              <label>
+                Webhook Endpoint URL (HMAC-SHA256 Signed)
+                <input
+                  aria-label="Webhook Endpoint URL"
+                  value={webhookUrl}
+                  onChange={(e) => setWebhookUrl(e.target.value)}
+                />
+              </label>
+              {webhooks.length > 0 && (
+                <div className="list-stack" style={{ marginTop: 10 }}>
+                  {webhooks.slice(0, 5).map((wh) => (
+                    <div key={wh.id} className="list-row-card">
+                      <div>
+                        <strong>{wh.delivery_uid}</strong> · <code>{wh.target_url}</code>
+                        <div className="muted-sm">
+                          Digest: <code>{String(wh.payload_sha256 || '').slice(0, 14)}…</code> · {wh.status}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <h4 style={{ marginTop: 20 }}>Recent Rule Executions ({executions.length})</h4>
             <div className="list-stack">

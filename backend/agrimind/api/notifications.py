@@ -145,3 +145,45 @@ def list_automation_executions():
     page = max(1, int(request.args.get("page", 1)))
     per_page = min(100, max(1, int(request.args.get("per_page", 20))))
     return jsonify({"status": "ok", "data": WorkflowAutomationService.list_executions(user, page, per_page)}), 200
+
+
+@notifications_bp.post("/automation-rules/<int:rule_id>/dispatch-webhook")
+@permissions_required("notifications:manage")
+def dispatch_automation_webhook(rule_id: int):
+    user = get_current_user()
+    payload = request.get_json(silent=True) or {}
+    rec = WorkflowAutomationService.dispatch_signed_webhook(
+        user,
+        rule_id=rule_id,
+        target_url=payload.get("target_url", ""),
+        event_context=payload.get("event_context"),
+    )
+    return jsonify({"status": "ok", "data": rec}), 201
+
+
+@notifications_bp.get("/automation-webhooks")
+@permissions_required("notifications:read")
+def list_automation_webhooks():
+    user = get_current_user()
+    raw_rule = request.args.get("rule_id")
+    rule_id = int(raw_rule) if raw_rule and raw_rule.isdigit() else None
+    return jsonify({"status": "ok", "data": {"items": WorkflowAutomationService.list_webhook_deliveries(user, rule_id)}}), 200
+
+
+@notifications_bp.post("/automation-webhooks/verify")
+@permissions_required("notifications:read")
+def verify_automation_webhook():
+    import json
+    from flask import current_app
+
+    payload = request.get_json(silent=True) or {}
+    secret = str(current_app.config.get("WEBHOOK_SIGNING_SECRET") or current_app.config["SECRET_KEY"])
+    raw_body = payload.get("canonical_payload")
+    if raw_body is None and isinstance(payload.get("payload"), dict):
+        raw_body = json.dumps(payload["payload"], sort_keys=True, separators=(",", ":"))
+    res = WorkflowAutomationService.verify_webhook_signature(
+        secret=secret,
+        canonical_payload=str(raw_body or ""),
+        signature_header=str(payload.get("signature_header") or ""),
+    )
+    return jsonify({"status": "ok", "data": res}), 200
