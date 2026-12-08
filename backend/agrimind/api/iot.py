@@ -103,6 +103,50 @@ def ingest_hardware_webhook():
     return jsonify({"status": "ok", "data": record}), 201
 
 
+@iot_bp.post("/telemetry/batch")
+@permissions_required("iot:manage")
+def ingest_telemetry_batch():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    packets = [telemetry_schema.load(p) for p in (body.get("packets") or [])]
+    data = IotService.ingest_batch_telemetry(
+        user=user,
+        device_id=body.get("device_id"),
+        device_uid=body.get("device_uid"),
+        packets=packets,
+    )
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@iot_bp.post("/ingest/batch")
+def ingest_hardware_batch_webhook():
+    body = request.get_json(silent=True) or {}
+    packets = [telemetry_schema.load(p) for p in (body.get("packets") or [])]
+    raw_key = request.headers.get("X-Device-Key")
+    data = IotService.ingest_hardware_batch(raw_key, body.get("device_uid"), packets)
+    return jsonify({"status": "ok", "data": data}), 201
+
+
+@iot_bp.post("/devices/heartbeat-sweep")
+@permissions_required("iot:manage")
+def run_iot_heartbeat_sweep():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    farm_id = body.get("farm_id")
+    if farm_id is not None and (not isinstance(farm_id, int) or farm_id < 1):
+        raise ApiError("Valid farm_id is required.", status_code=400, code="INVALID_FARM")
+    data = IotService.heartbeat_sweep(user, farm_id=farm_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@iot_bp.get("/devices/fleet-health")
+@permissions_required("iot:read")
+def get_iot_fleet_health():
+    user = get_current_user()
+    data = IotService.get_fleet_health(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": data}), 200
+
+
 @iot_bp.get("/readings")
 @permissions_required("iot:read")
 def list_readings():

@@ -572,6 +572,139 @@ class IotService:
         db.session.delete(rule)
         db.session.commit()
 
+    @staticmethod
+    def ingest_batch_telemetry(user: User, device_id: int | None, device_uid: str | None, packets: list[dict]) -> dict:
+        if not packets or not isinstance(packets, list) or len(packets) > 50:
+            raise ApiError("Provide between 1 and 50 telemetry packets.", status_code=400, code="INVALID_BATCH")
+
+        device = None
+        if device_id:
+            device = db.session.get(IotDevice, device_id)
+        elif device_uid:
+            device = IotDevice.query.filter_by(device_uid=device_uid.strip()).first()
+        if not device:
+            raise ApiError("IoT device not found.", status_code=404, code="DEVICE_NOT_FOUND")
+        FarmService._ensure_farm_write_access(user, device.farm)
+
+        items = [IotService._persist_reading(device, pkt) for pkt in packets]
+        anomaly_cnt = sum(1 for it in items if it.get("is_anomaly"))
+        AuditService.log(
+            action="iot.telemetry_batch_ingested",
+            entity_type="iot_device",
+            entity_id=device.id,
+            actor=user,
+            details={"count": len(items), "anomalies": anomaly_cnt},
+        )
+        db.session.commit()
+        return {"device_id": device.id, "ingested_count": len(items), "anomaly_count": anomaly_cnt, "items": items}
+
+    @staticmethod
+    def ingest_hardware_batch(raw_device_key: str | None, device_uid: str | None, packets: list[dict]) -> dict:
+        uid = (device_uid or "").strip()
+        if not raw_device_key or not uid:
+            raise ApiError("Missing X-Device-Key header or device_uid.", status_code=401, code="INVALID_DEVICE_AUTH")
+        if not packets or not isinstance(packets, list) or len(packets) > 50:
+            raise ApiError("Provide between 1 and 50 telemetry packets.", status_code=400, code="INVALID_BATCH")
+
+        device = IotDevice.query.filter_by(device_uid=uid).first()
+        if not device or not secrets.compare_digest(device.api_key_hash, _hash_device_key(raw_device_key)):
+            raise ApiError("Invalid IoT device credentials.", status_code=401, code="INVALID_DEVICE_AUTH")
+
+        items = [IotService._persist_reading(device, pkt) for pkt in packets]
+        return {
+            "device_id": device.id,
+            "device_uid": device.device_uid,
+            "ingested_count": len(items),
+            "anomaly_count": sum(1 for it in items if it.get("is_anomaly")),
+            "items": items,
+        }
+
+    @staticmethod
+    def heartbeat_sweep(user: User, farm_id: int | None = None) -> dict:
+        now = utcnow()
+        query = IotDevice.query.filter(IotDevice.status == "online")
+        if farm_id is not None:
+            farm = db.session.get(Farm, farm_id)
+            if not farm:
+                _raise_farm_missing()
+            FarmService._ensure_farm_write_access(user, farm)
+            query = query.filter(IotDevice.farm_id == farm_id)
+        else:
+            accessible = IotService._accessible_farm_ids(user)
+            if accessible is not None:
+                if not accessible:
+                    return {"checked_count": 0, "marked_offline_count": 0, "offline_device_uids": []}
+                query = query.filter(IotDevice.farm_id.in_(accessible))
+
+        devices = query.all()
+        offline_uids: list[str] = []
+        for dev in devices:
+            threshold_sec = max(180, int(dev.sampling_interval_sec or 900) * 3)
+            ref_time = dev.last_seen_at or dev.created_at
+            if ref_time and (now - ref_time).total_seconds() > threshold_sec:
+                dev.status = "offline"
+                offline_uids.append(dev.device_uid)
+
+        if offline_uids:
+            AuditService.log(
+                action="iot.heartbeat_sweep",
+                entity_type="farm",
+                entity_id=farm_id or 0,
+                actor=user,
+                details={"marked_offline_count": len(offline_uids), "offline_device_uids": offline_uids},
+            )
+            db.session.commit()
+
+        return {
+            "checked_count": len(devices),
+            "marked_offline_count": len(offline_uids),
+            "offline_device_uids": offline_uids,
+        }
+
+    @staticmethod
+    def get_fleet_health(user: User, farm_id: int | None = None) -> dict:
+        query = IotDevice.query
+        if farm_id is not None:
+            farm = db.session.get(Farm, farm_id)
+            if not farm:
+                _raise_farm_missing()
+            FarmService._ensure_farm_read_access(user, farm)
+            query = query.filter(IotDevice.farm_id == farm_id)
+        else:
+            accessible = IotService._accessible_farm_ids(user)
+            if accessible is not None:
+                if not accessible:
+                    return {
+                        "total_devices": 0,
+                        "online_count": 0,
+                        "offline_count": 0,
+                        "stale_online_count": 0,
+                        "low_battery_count": 0,
+                        "weak_signal_count": 0,
+                        "avg_battery_pct": None,
+                    }
+                query = query.filter(IotDevice.farm_id.in_(accessible))
+
+        devices = query.all()
+        now = utcnow()
+        batteries = [float(d.battery_pct) for d in devices if d.battery_pct is not None]
+        stale_online = sum(
+            1
+            for d in devices
+            if d.status == "online"
+            and (d.last_seen_at or d.created_at)
+            and (now - (d.last_seen_at or d.created_at)).total_seconds() > max(180, int(d.sampling_interval_sec or 900) * 3)
+        )
+        return {
+            "total_devices": len(devices),
+            "online_count": sum(1 for d in devices if d.status == "online"),
+            "offline_count": sum(1 for d in devices if d.status == "offline"),
+            "stale_online_count": stale_online,
+            "low_battery_count": sum(1 for d in devices if d.battery_pct is not None and float(d.battery_pct) < 20.0),
+            "weak_signal_count": sum(1 for d in devices if d.signal_dbm is not None and d.signal_dbm < -85),
+            "avg_battery_pct": round(sum(batteries) / len(batteries), 1) if batteries else None,
+        }
+
 
 def _raise_farm_missing():
     raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
