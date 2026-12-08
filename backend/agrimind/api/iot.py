@@ -147,6 +147,23 @@ def get_iot_fleet_health():
     return jsonify({"status": "ok", "data": data}), 200
 
 
+@iot_bp.get("/devices/<int:device_id>/calibrations")
+@permissions_required("iot:read")
+def list_device_calibrations(device_id: int):
+    user = get_current_user()
+    items = IotService.list_calibrations(user, device_id)
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@iot_bp.post("/devices/<int:device_id>/calibrations")
+@permissions_required("iot:manage")
+def create_device_calibration(device_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    record = IotService.record_calibration(user, device_id, body)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
 @iot_bp.get("/readings")
 @permissions_required("iot:read")
 def list_readings():

@@ -124,6 +124,8 @@ export default function IotTelemetryPage() {
   const [fleetHealth, setFleetHealth] = useState(null);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [analytics, setAnalytics] = useState(null);
+  const [calibrations, setCalibrations] = useState([]);
+  const [calForm, setCalForm] = useState({ reference_reading: 45.0, measured_reading: 42.5, notes: '' });
   const [anomaliesOnly, setAnomaliesOnly] = useState(false);
 
   const [showRegisterForm, setShowRegisterForm] = useState(false);
@@ -144,8 +146,12 @@ export default function IotTelemetryPage() {
       return;
     }
     try {
-      const data = await iotApi.getDeviceAnalytics(device.id, 24);
+      const [data, calList] = await Promise.all([
+        iotApi.getDeviceAnalytics(device.id, 24),
+        Promise.resolve(iotApi.listCalibrations?.(device.id)).catch(() => []),
+      ]);
       setAnalytics(data);
+      setCalibrations(calList || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load device telemetry analytics.'));
     }
@@ -319,6 +325,28 @@ export default function IotTelemetryPage() {
       await loadWorkspace(1);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to delete threshold rule.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRecordCalibration = async (e) => {
+    e.preventDefault();
+    if (!selectedDevice) return;
+    setBusy(true);
+    setError('');
+    try {
+      const rec = await iotApi.recordCalibration(selectedDevice.id, {
+        reference_reading: Number(calForm.reference_reading),
+        measured_reading: Number(calForm.measured_reading),
+        notes: calForm.notes || undefined,
+      });
+      setSuccess(`Calibrated ${selectedDevice.name}: applied offset ${rec.computed_offset}.`);
+      setCalForm((prev) => ({ ...prev, notes: '' }));
+      await loadAnalytics(selectedDevice);
+      await loadWorkspace(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to save probe calibration.'));
     } finally {
       setBusy(false);
     }
@@ -746,6 +774,56 @@ export default function IotTelemetryPage() {
                       </button>
                     </div>
                   </form>
+                )}
+
+                {canManage && (
+                  <form onSubmit={handleRecordCalibration} style={{ marginTop: '1rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem' }}>
+                    <h4>Probe Calibration &amp; Offset Log (Current Offset: {selectedDevice.calibration_offset ?? 0})</h4>
+                    <div className="form-grid">
+                      <label>
+                        Reference Lab Reading
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={calForm.reference_reading}
+                          onChange={(e) => setCalForm({ ...calForm, reference_reading: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Raw Probe Reading
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={calForm.measured_reading}
+                          onChange={(e) => setCalForm({ ...calForm, measured_reading: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Calibration Notes
+                        <input
+                          type="text"
+                          placeholder="e.g. Lab gravimetric check"
+                          value={calForm.notes}
+                          onChange={(e) => setCalForm({ ...calForm, notes: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                    <div className="form-actions">
+                      <button type="submit" className="btn btn-secondary btn-sm" disabled={busy}>
+                        Apply Calibration
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {calibrations.length > 0 && (
+                  <div className="muted-sm" style={{ marginTop: '0.6rem' }}>
+                    <strong>Recent Calibrations:</strong>{' '}
+                    {calibrations
+                      .slice(0, 3)
+                      .map((c) => `Offset ${c.computed_offset} (ref ${c.reference_reading} vs ${c.measured_reading})`)
+                      .join(' · ')}
+                  </div>
                 )}
               </>
             )}

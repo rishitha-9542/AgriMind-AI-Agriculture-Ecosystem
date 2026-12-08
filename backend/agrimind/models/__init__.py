@@ -32,7 +32,7 @@ from agrimind.models.schemes import GovernmentScheme, SchemeApplication
 from agrimind.models.schemes_extras import SchemeBookmark, SchemeDocumentCheck
 from agrimind.models.logistics import LogisticsShipment, LogisticsVehicle, ShipmentCheckpoint
 from agrimind.models.logistics_alerts import ColdChainAlert
-from agrimind.models.iot import IotAlertRule, IotDevice, IotSensorReading
+from agrimind.models.iot import IotAlertRule, IotDevice, IotDeviceCalibrationLog, IotSensorReading
 from agrimind.models.iot_automation import IotAutomationExecution, IotAutomationTrigger
 from agrimind.models.weather import WeatherAdvisory, WeatherObservation
 from agrimind.models.climate_resilience import ClimateContingencyPlan, ClimateRiskAssessment
@@ -140,6 +140,7 @@ __all__ = [
     "IotDevice",
     "IotSensorReading",
     "IotAlertRule",
+    "IotDeviceCalibrationLog",
     "IotAutomationTrigger",
     "IotAutomationExecution",
     "WeatherObservation",
