@@ -33,4 +33,8 @@ export const iotApi = {
     apiClient.get(`/iot/devices/${deviceId}/calibrations`).then((r) => r.data.data.items),
   recordCalibration: (deviceId, payload) =>
     apiClient.post(`/iot/devices/${deviceId}/calibrations`, payload).then((r) => r.data.data),
+  listRuleAlerts: (params = {}) =>
+    apiClient.get('/iot/rule-alerts', { params }).then((r) => r.data.data.items),
+  updateRuleAlertStatus: (alertId, status) =>
+    apiClient.post(`/iot/rule-alerts/${alertId}/status`, { status }).then((r) => r.data.data),
 };

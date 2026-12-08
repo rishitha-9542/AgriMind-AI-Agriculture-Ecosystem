@@ -118,6 +118,7 @@ export default function IotTelemetryPage() {
   const [devicesData, setDevicesData] = useState({ items: [], pagination: null });
   const [readingsData, setReadingsData] = useState({ items: [], pagination: null });
   const [rules, setRules] = useState([]);
+  const [ruleAlerts, setRuleAlerts] = useState([]);
   const [automations, setAutomations] = useState([]);
   const [automationExecutions, setAutomationExecutions] = useState([]);
   const [automationSummary, setAutomationSummary] = useState(null);
@@ -165,7 +166,7 @@ export default function IotTelemetryPage() {
         const params = { page, per_page: 12 };
         if (selectedFarmId) params.farm_id = selectedFarmId;
 
-        const [farmsRes, devicesRes, readingsRes, rulesRes, autosRes, autoExecRes, autoSummaryRes, healthRes] = await Promise.all([
+        const [farmsRes, devicesRes, readingsRes, rulesRes, autosRes, autoExecRes, autoSummaryRes, healthRes, ruleAlertsRes] = await Promise.all([
           apiClient.get('/farms', { params: { per_page: 50 } }).then((r) => r.data.data.items || []),
           iotApi.listDevices(params),
           iotApi.listReadings({ ...params, anomalies_only: anomaliesOnly ? 'true' : undefined }),
@@ -174,12 +175,14 @@ export default function IotTelemetryPage() {
           iotApi.listAutomationExecutions({ page: 1, per_page: 12, farm_id: selectedFarmId || undefined }),
           iotApi.getAutomationSummary(selectedFarmId ? { farm_id: selectedFarmId } : {}),
           Promise.resolve(iotApi.getFleetHealth?.(selectedFarmId ? { farm_id: selectedFarmId } : {})).catch(() => null),
+          Promise.resolve(iotApi.listRuleAlerts?.(selectedFarmId ? { farm_id: selectedFarmId } : {})).catch(() => []),
         ]);
 
         setFarms(farmsRes);
         setDevicesData(devicesRes);
         setReadingsData(readingsRes);
         setRules(rulesRes || []);
+        setRuleAlerts(ruleAlertsRes || []);
         setAutomations(autosRes || []);
         setAutomationExecutions(autoExecRes?.items || []);
         setAutomationSummary(autoSummaryRes || null);
@@ -325,6 +328,20 @@ export default function IotTelemetryPage() {
       await loadWorkspace(1);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to delete threshold rule.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRuleAlertStatus = async (alertId, status) => {
+    setBusy(true);
+    setError('');
+    try {
+      await iotApi.updateRuleAlertStatus(alertId, status);
+      setSuccess(`IoT alert marked ${status}.`);
+      await loadWorkspace(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to update rule alert status.'));
     } finally {
       setBusy(false);
     }
@@ -1010,6 +1027,47 @@ export default function IotTelemetryPage() {
                           aria-label={`Delete rule ${rule.name}`}
                         >
                           <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h4 style={{ marginTop: '1rem' }}>Triggered Alert Incidents ({ruleAlerts.filter((a) => a.status === 'open').length} Open)</h4>
+            {ruleAlerts.length === 0 ? (
+              <p className="muted-sm">No threshold alert incidents recorded yet.</p>
+            ) : (
+              <div className="list-stack" style={{ marginTop: '0.5rem' }}>
+                {ruleAlerts.slice(0, 8).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="list-item"
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}
+                  >
+                    <div>
+                      <strong>{ev.rule_name || ev.metric_key}</strong>
+                      <div className="muted-sm">{ev.message}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                      <StatusBadge status={ev.status === 'resolved' ? 'active' : ev.severity} label={ev.status} />
+                      {canManage && ev.status === 'open' && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleRuleAlertStatus(ev.id, 'acknowledged')}
+                        >
+                          Acknowledge
+                        </button>
+                      )}
+                      {canManage && ev.status !== 'resolved' && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleRuleAlertStatus(ev.id, 'resolved')}
+                        >
+                          Resolve Alert
                         </button>
                       )}
                     </div>
