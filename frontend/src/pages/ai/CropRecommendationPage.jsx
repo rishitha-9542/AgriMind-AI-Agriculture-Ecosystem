@@ -33,6 +33,11 @@ export default function CropRecommendationPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [fbRating, setFbRating] = useState(5);
+  const [fbStatus, setFbStatus] = useState('adopted');
+  const [fbCrop, setFbCrop] = useState('');
+  const [fbSaving, setFbSaving] = useState(false);
+  const [accuracySummary, setAccuracySummary] = useState(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -62,6 +67,10 @@ export default function CropRecommendationPage() {
         params: { page: targetPage, per_page: 10 },
       });
       setHistory(res.data.data);
+      const sumRes = await apiClient.get('/ai/feedback/accuracy-summary').catch(() => null);
+      if (sumRes?.data?.data) {
+        setAccuracySummary(sumRes.data.data);
+      }
     } catch {
       // Handled gracefully if history permission unavailable
     }
@@ -114,6 +123,7 @@ export default function CropRecommendationPage() {
       if (exp) {
         setResult((prev) => ({
           ...(prev || {}),
+          id: exp.recommendation_id,
           recommended_crop: exp.recommended_crop,
           confidence_score: exp.confidence_score,
           model_version: exp.model_version,
@@ -123,6 +133,28 @@ export default function CropRecommendationPage() {
       }
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load feature explanation.'));
+    }
+  };
+
+  const handleSubmitFeedback = async (e) => {
+    e.preventDefault();
+    if (!result?.id) return;
+    setFbSaving(true);
+    setError('');
+    try {
+      await apiClient.post('/ai/feedback', {
+        recommendation_id: result.id,
+        rating_1_to_5: Number(fbRating),
+        adoption_status: fbStatus,
+        actual_crop_grown: fbCrop || undefined,
+      });
+      setSuccess('Outcome feedback recorded. Thank you for calibrating AgriMind accuracy.');
+      setFbCrop('');
+      loadHistory(page);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to save recommendation feedback.'));
+    } finally {
+      setFbSaving(false);
     }
   };
 
@@ -389,6 +421,53 @@ export default function CropRecommendationPage() {
                     </table>
                   </div>
                 </div>
+              )}
+
+              {result.id && canPredict && (
+                <form className="card" style={{ padding: '0.75rem', marginTop: '0.75rem' }} onSubmit={handleSubmitFeedback}>
+                  <strong>Outcome Feedback Loop</strong>
+                  {accuracySummary && accuracySummary.total_feedback > 0 && (
+                    <p className="muted-sm">
+                      Verified feedback: {accuracySummary.total_feedback} | Avg rating: {accuracySummary.avg_rating}/5 | Adoption:{' '}
+                      {accuracySummary.adoption_rate_pct}%
+                    </p>
+                  )}
+                  <div className="form-row-2" style={{ marginTop: '0.5rem' }}>
+                    <label>
+                      Rating
+                      <select value={fbRating} onChange={(e) => setFbRating(Number(e.target.value))}>
+                        {[5, 4, 3, 2, 1].map((n) => (
+                          <option key={n} value={n}>
+                            {n} / 5
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Adoption
+                      <select value={fbStatus} onChange={(e) => setFbStatus(e.target.value)}>
+                        <option value="adopted">Adopted</option>
+                        <option value="partially_adopted">Partially Adopted</option>
+                        <option value="skipped">Skipped</option>
+                        <option value="inaccurate">Inaccurate</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="form-row-2" style={{ marginTop: '0.5rem', alignItems: 'end' }}>
+                    <label>
+                      Actual Crop Grown
+                      <input
+                        type="text"
+                        placeholder={result.recommended_crop}
+                        value={fbCrop}
+                        onChange={(e) => setFbCrop(e.target.value)}
+                      />
+                    </label>
+                    <button type="submit" className="btn btn-secondary btn-sm" disabled={fbSaving}>
+                      {fbSaving ? 'Saving...' : 'Submit Feedback'}
+                    </button>
+                  </div>
+                </form>
               )}
             </div>
           )}
