@@ -290,3 +290,146 @@ class SupplyContractsService:
             "trend_direction": trend,
             "hedging_signal": signal,
         }
+
+    @staticmethod
+    def list_pool_settlements(pool_id: int | None = None) -> list[dict]:
+        from agrimind.models.supply_contracts_settlement import CooperativePoolSettlement
+
+        query = CooperativePoolSettlement.query.order_by(CooperativePoolSettlement.settled_at.desc())
+        if pool_id is not None:
+            query = query.filter(CooperativePoolSettlement.pool_id == int(pool_id))
+        return [row.to_dict() for row in query.all()]
+
+    @staticmethod
+    def settle_pool(
+        user: User,
+        pool_id: int,
+        buyer_name: str,
+        final_price_per_kg: float,
+        commission_pct: float = 2.5,
+    ) -> dict:
+        from datetime import UTC, datetime
+        from agrimind.models.finance import FinanceTransaction
+        from agrimind.models.supply_contracts_settlement import CooperativePoolSettlement
+
+        pool = db.session.get(CooperativePoolOffer, pool_id)
+        if not pool:
+            raise ApiError("Cooperative pool not found.", status_code=404, code="POOL_NOT_FOUND")
+        if pool.status not in {"collecting", "locked_buyer"}:
+            raise ApiError("Cooperative pool has already been settled or closed.", status_code=400, code="POOL_ALREADY_SETTLED")
+
+        role_name = str(getattr(user.role, "name", user.role) or "")
+        if pool.coordinator_id != user.id and role_name not in {"admin", "super_admin"}:
+            raise ApiError(
+                "Only the pool coordinator or an administrator can settle FPO payouts.",
+                status_code=403,
+                code="FORBIDDEN",
+            )
+
+        members = list(pool.members_json or [])
+        if not members:
+            raise ApiError("Cannot settle an empty cooperative pool.", status_code=400, code="EMPTY_POOL")
+
+        final_price = float(final_price_per_kg)
+        if final_price <= 0:
+            raise ApiError("Final settlement price must be positive.", status_code=400, code="INVALID_PRICE")
+        if final_price < float(pool.floor_price_per_kg):
+            raise ApiError(
+                f"Final price ₹{final_price}/kg is below guaranteed floor price ₹{pool.floor_price_per_kg}/kg.",
+                status_code=400,
+                code="BELOW_FLOOR_PRICE",
+            )
+        fee_pct = float(commission_pct)
+        if fee_pct < 0 or fee_pct > 25:
+            raise ApiError("FPO commission percentage must be between 0 and 25.", status_code=400, code="INVALID_COMMISSION")
+
+        total_kg = round(sum(float(m.get("pledged_kg") or m.get("quantity_kg") or 0.0) for m in members), 2)
+        if total_kg <= 0:
+            raise ApiError("Pooled quantity must be positive.", status_code=400, code="INVALID_QUANTITY")
+
+        gross_proceeds = round(total_kg * final_price, 2)
+        commission_amount = round(gross_proceeds * (fee_pct / 100.0), 2)
+        net_distributable = round(gross_proceeds - commission_amount, 2)
+        settlement_code = f"SETTLE-{secrets.token_hex(4).upper()}"
+        tx_date = datetime.now(UTC).date()
+        clean_buyer = buyer_name.strip()
+
+        member_payouts: list[dict] = []
+        allocated_net = 0.0
+        for idx, member in enumerate(members):
+            pledged_kg = float(member.get("pledged_kg") or member.get("quantity_kg") or 0.0)
+            share_ratio = pledged_kg / total_kg
+            gross_payout = round(gross_proceeds * share_ratio, 2)
+            if idx == len(members) - 1:
+                net_payout = round(net_distributable - allocated_net, 2)
+            else:
+                net_payout = round(net_distributable * share_ratio, 2)
+                allocated_net = round(allocated_net + net_payout, 2)
+
+            ledger_code = f"FIN-{secrets.token_hex(5).upper()}"
+            tx = FinanceTransaction(
+                farm_id=int(member["farm_id"]),
+                plot_id=None,
+                recorded_by_id=user.id,
+                ledger_code=ledger_code,
+                entry_type="income",
+                category="cooperative_pool_payout",
+                crop_name=pool.crop_name,
+                season=None,
+                transaction_date=tx_date,
+                amount=net_payout,
+                payment_method="bank_transfer",
+                counterparty=clean_buyer,
+                reference_no=settlement_code,
+                description=f"FPO Pool {pool.pool_code} settlement ({round(share_ratio * 100.0, 2)}% share)",
+            )
+            db.session.add(tx)
+            db.session.flush()
+            member_payouts.append(
+                {
+                    "farmer_id": member.get("farmer_id"),
+                    "farmer_name": member.get("farmer_name"),
+                    "farm_id": member.get("farm_id"),
+                    "farm_name": member.get("farm_name"),
+                    "pledged_kg": round(pledged_kg, 2),
+                    "share_pct": round(share_ratio * 100.0, 2),
+                    "gross_payout": gross_payout,
+                    "net_payout": net_payout,
+                    "finance_transaction_id": tx.id,
+                    "ledger_code": ledger_code,
+                }
+            )
+
+        settlement = CooperativePoolSettlement(
+            pool_id=pool.id,
+            settled_by_id=user.id,
+            settlement_code=settlement_code,
+            buyer_name=clean_buyer,
+            final_price_per_kg=round(final_price, 2),
+            total_quantity_kg=total_kg,
+            gross_proceeds=gross_proceeds,
+            commission_pct=round(fee_pct, 2),
+            commission_amount=commission_amount,
+            net_distributable_amount=net_distributable,
+            member_payouts_json=member_payouts,
+            settled_at=datetime.now(UTC),
+        )
+        db.session.add(settlement)
+        pool.status = "settled"
+        db.session.flush()
+
+        AuditService.log(
+            action="marketplace.coop_pool_settled",
+            entity_type="cooperative_pool_offer",
+            entity_id=pool.id,
+            actor=user,
+            details={
+                "settlement_code": settlement_code,
+                "buyer_name": clean_buyer,
+                "final_price_per_kg": round(final_price, 2),
+                "net_distributable_amount": net_distributable,
+                "member_count": len(member_payouts),
+            },
+        )
+        db.session.commit()
+        return settlement.to_dict()

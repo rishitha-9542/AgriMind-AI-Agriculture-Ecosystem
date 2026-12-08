@@ -26,4 +26,10 @@ export const supplyChainApi = {
   addBenchmark: (payload) => apiClient.post('/marketplace/mandi-benchmarks', payload).then((r) => r.data.data),
   getMandiVolatility: (cropName) =>
     apiClient.get('/marketplace/mandi/volatility', { params: { crop_name: cropName } }).then((r) => r.data.data),
+  listPoolSettlements: (poolId) =>
+    apiClient
+      .get('/marketplace/pools/settlements', { params: poolId ? { pool_id: poolId } : {} })
+      .then((r) => r.data.data.items),
+  settlePool: (poolId, payload) =>
+    apiClient.post(`/marketplace/pools/${poolId}/settle`, payload).then((r) => r.data.data),
 };

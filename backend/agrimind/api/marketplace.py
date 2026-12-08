@@ -313,6 +313,37 @@ def create_coop_pool():
     return jsonify({"status": "ok", "data": record}), 201
 
 
+@marketplace_bp.get("/pools/settlements")
+@permissions_required("marketplace:read")
+def list_coop_pool_settlements():
+    raw_pool = request.args.get("pool_id")
+    pool_id = int(raw_pool) if raw_pool and raw_pool.isdigit() else None
+    items = SupplyContractsService.list_pool_settlements(pool_id=pool_id)
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@marketplace_bp.post("/pools/<int:pool_id>/settle")
+@permissions_required("marketplace:sell")
+def settle_coop_pool(pool_id: int):
+    from marshmallow import Schema, fields, validate
+
+    class PoolSettleSchema(Schema):
+        buyer_name = fields.Str(required=True, validate=validate.Length(min=2, max=160))
+        final_price_per_kg = fields.Float(required=True)
+        commission_pct = fields.Float(load_default=2.5)
+
+    user = get_current_user()
+    payload = PoolSettleSchema().load(request.get_json(silent=True) or {})
+    record = SupplyContractsService.settle_pool(
+        user=user,
+        pool_id=pool_id,
+        buyer_name=payload["buyer_name"],
+        final_price_per_kg=payload["final_price_per_kg"],
+        commission_pct=payload["commission_pct"],
+    )
+    return jsonify({"status": "ok", "data": record}), 201
+
+
 @marketplace_bp.post("/pools/<int:pool_id>/pledge")
 @permissions_required("marketplace:sell")
 def pledge_coop_pool(pool_id: int):

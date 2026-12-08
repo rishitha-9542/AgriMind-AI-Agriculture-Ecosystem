@@ -61,6 +61,7 @@ from agrimind.models.supply_contracts import (
     ForwardContract,
     MandiPriceBenchmark,
 )
+from agrimind.models.supply_contracts_settlement import CooperativePoolSettlement
 from agrimind.models.notifications import Notification, NotificationPreference
 from agrimind.models.workflow_automation import AutomationExecutionLog, AutomationRule
 from agrimind.models.enterprise_ops import GeneratedReportRun, OrganizationQuota, ReportDefinition
@@ -182,6 +183,7 @@ __all__ = [
     "TraceabilityEvent",
     "ForwardContract",
     "CooperativePoolOffer",
+    "CooperativePoolSettlement",
     "MandiPriceBenchmark",
     "Notification",
     "NotificationPreference",
