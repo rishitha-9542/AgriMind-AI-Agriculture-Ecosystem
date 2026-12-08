@@ -8,7 +8,12 @@ from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
 from agrimind.models.iot import IotSensorReading
-from agrimind.models.irrigation import IrrigationSchedule, WaterConsumptionLog, WaterSourceBudget
+from agrimind.models.irrigation import (
+    IrrigationSchedule,
+    PumpEnergyTelemetry,
+    WaterConsumptionLog,
+    WaterSourceBudget,
+)
 from agrimind.models.weather import WeatherObservation
 from agrimind.models.user import User
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
@@ -507,4 +512,109 @@ class WaterConsumptionService:
             "active_schedules": sum(1 for s in schedules if s.status == "active"),
             "total_schedules": len(schedules),
             "budget_alerts_triggered": alerts_triggered,
+        }
+
+
+RATE_INR_PER_KWH = {"solar": 0.0, "grid": 7.5, "diesel": 22.0}
+
+
+class PumpTelemetryService:
+    """Tracks irrigation pump power, specific energy efficiency, and cavitation/dry-run alerts."""
+
+    @staticmethod
+    def record_telemetry(user: User, payload: dict) -> dict:
+        farm_id = payload.get("farm_id")
+        if not isinstance(farm_id, int) or farm_id < 1:
+            raise ApiError("Valid farm_id is required.", status_code=400, code="INVALID_FARM")
+        farm = FarmRepository.get_by_id(farm_id)
+        if not farm:
+            raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
+        IrrigationScheduleService._ensure_write_access(user, farm)
+
+        runtime = int(payload.get("runtime_minutes") or 0)
+        power_kw = float(payload.get("power_kw") or 0.0)
+        water_liters = float(payload.get("water_pumped_liters") or 0.0)
+        if runtime < 1 or power_kw <= 0 or water_liters < 0:
+            raise ApiError("Valid runtime_minutes, power_kw (>0), and water_pumped_liters (>=0) are required.", status_code=400, code="INVALID_PUMP_METRICS")
+
+        source = str(payload.get("energy_source") or "solar").strip().lower()
+        if source not in RATE_INR_PER_KWH:
+            raise ApiError("energy_source must be solar, grid, or diesel.", status_code=400, code="INVALID_ENERGY_SOURCE")
+
+        energy_kwh = round(power_kw * (runtime / 60.0), 3)
+        specific_energy = round((energy_kwh / (water_liters / 1000.0)), 3) if water_liters >= 50.0 else 9.999
+        cavitation = (water_liters < 100.0 and power_kw >= 2.0 and runtime >= 5) or specific_energy > 2.5
+        cost_inr = round(energy_kwh * RATE_INR_PER_KWH[source], 2)
+
+        rec = PumpEnergyTelemetry(
+            farm_id=farm.id,
+            plot_id=payload.get("plot_id"),
+            device_id=payload.get("device_id"),
+            recorded_by_id=user.id,
+            pump_name=str(payload.get("pump_name") or "Main Borewell Pump").strip()[:100],
+            energy_source=source,
+            runtime_minutes=runtime,
+            power_kw=power_kw,
+            energy_kwh=energy_kwh,
+            water_pumped_liters=water_liters,
+            specific_energy_kwh_per_1000l=specific_energy,
+            cavitation_alert=cavitation,
+            energy_cost_inr=cost_inr,
+            recorded_at=utcnow(),
+        )
+        db.session.add(rec)
+        db.session.flush()
+        AuditService.log(
+            action="irrigation.pump_telemetry_recorded",
+            entity_type="pump_energy_telemetry",
+            entity_id=rec.id,
+            actor=user,
+            details={"energy_kwh": energy_kwh, "cavitation_alert": cavitation},
+        )
+        db.session.commit()
+        return rec.to_dict()
+
+    @staticmethod
+    def list_telemetry(user: User, farm_id: int | None = None) -> list[dict]:
+        from agrimind.services.iot_service import IotService
+
+        query = PumpEnergyTelemetry.query
+        if farm_id is not None:
+            farm = FarmRepository.get_by_id(farm_id)
+            if not farm:
+                raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
+            FarmService._ensure_farm_read_access(user, farm)
+            query = query.filter(PumpEnergyTelemetry.farm_id == farm_id)
+        else:
+            accessible = IotService._accessible_farm_ids(user)
+            if accessible is not None:
+                if not accessible:
+                    return []
+                query = query.filter(PumpEnergyTelemetry.farm_id.in_(accessible))
+        return [r.to_dict() for r in query.order_by(PumpEnergyTelemetry.recorded_at.desc(), PumpEnergyTelemetry.id.desc()).limit(50).all()]
+
+    @staticmethod
+    def get_efficiency_summary(user: User, farm_id: int | None = None) -> dict:
+        rows = PumpTelemetryService.list_telemetry(user, farm_id=farm_id)
+        if not rows:
+            return {
+                "total_runs": 0,
+                "total_energy_kwh": 0.0,
+                "total_water_pumped_liters": 0.0,
+                "avg_specific_energy_kwh_per_1000l": 0.0,
+                "solar_energy_share_pct": 0.0,
+                "cavitation_alerts": 0,
+                "total_energy_cost_inr": 0.0,
+            }
+        tot_kwh = round(sum(r["energy_kwh"] for r in rows), 2)
+        tot_liters = round(sum(r["water_pumped_liters"] for r in rows), 1)
+        solar_kwh = sum(r["energy_kwh"] for r in rows if r["energy_source"] == "solar")
+        return {
+            "total_runs": len(rows),
+            "total_energy_kwh": tot_kwh,
+            "total_water_pumped_liters": tot_liters,
+            "avg_specific_energy_kwh_per_1000l": round(tot_kwh / (tot_liters / 1000.0), 3) if tot_liters > 0 else 0.0,
+            "solar_energy_share_pct": round((solar_kwh / tot_kwh) * 100.0, 1) if tot_kwh > 0 else 0.0,
+            "cavitation_alerts": sum(1 for r in rows if r["cavitation_alert"]),
+            "total_energy_cost_inr": round(sum(r["energy_cost_inr"] for r in rows), 2),
         }
