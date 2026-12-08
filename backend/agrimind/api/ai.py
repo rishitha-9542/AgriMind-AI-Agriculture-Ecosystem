@@ -91,6 +91,14 @@ def list_crop_recommendations():
     return jsonify({"status": "ok", "data": data}), 200
 
 
+@ai_bp.get("/crop-recommendations/<int:rec_id>/explain")
+@permissions_required("ai:history_read")
+def explain_crop_recommendation(rec_id: int):
+    user = get_current_user()
+    data = AIPredictionService.explain_crop_recommendation(user, rec_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
 @ai_bp.post("/disease-detect")
 @permissions_required("ai:predict")
 def detect_disease():

@@ -106,6 +106,26 @@ export default function CropRecommendationPage() {
     }
   };
 
+  const handleLoadExplanation = async (recId) => {
+    setError('');
+    try {
+      const res = await apiClient.get(`/ai/crop-recommendations/${recId}/explain`);
+      const exp = res.data?.data;
+      if (exp) {
+        setResult((prev) => ({
+          ...(prev || {}),
+          recommended_crop: exp.recommended_crop,
+          confidence_score: exp.confidence_score,
+          model_version: exp.model_version,
+          explanation: exp.explanation,
+          top_candidates: prev?.top_candidates || [{ crop: exp.recommended_crop, confidence: exp.confidence_score }],
+        }));
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to load feature explanation.'));
+    }
+  };
+
   if (loading) return <LoadingState message="Loading AI Crop Advisor..." />;
 
   const modelReady = Boolean(modelStatus?.ready);
@@ -332,6 +352,44 @@ export default function CropRecommendationPage() {
                   </table>
                 </div>
               </div>
+
+              {(result.explanation || result.soil_analysis?.explanation) && (
+                <div>
+                  <strong>Explainable Feature Drivers</strong>
+                  <p className="muted-sm">
+                    {(result.explanation || result.soil_analysis?.explanation).summary}
+                  </p>
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Feature</th>
+                          <th>Model Weight</th>
+                          <th>Alignment</th>
+                          <th>Direction</th>
+                          <th>Adjustment Guidance</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {((result.explanation || result.soil_analysis?.explanation).feature_contributions || []).map((c) => (
+                          <tr key={c.feature}>
+                            <td className="capitalize">{c.feature.replace('_', ' ')}</td>
+                            <td>{c.model_importance_pct}%</td>
+                            <td>{c.alignment_score_pct}%</td>
+                            <td>
+                              <StatusBadge
+                                status={c.impact_direction === 'positive' ? 'optimal' : 'warning'}
+                                label={c.impact_direction}
+                              />
+                            </td>
+                            <td className="muted-sm">{c.guidance}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -354,6 +412,7 @@ export default function CropRecommendationPage() {
                     <th>Farm / Plot</th>
                     <th>Model</th>
                     <th>Date</th>
+                    <th>Explain</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -376,6 +435,15 @@ export default function CropRecommendationPage() {
                         <code>{item.model_version}</code>
                       </td>
                       <td className="muted-sm">{new Date(item.created_at).toLocaleString()}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleLoadExplanation(item.id)}
+                        >
+                          Explain
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

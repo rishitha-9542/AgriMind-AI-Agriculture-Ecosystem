@@ -21,7 +21,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ml.inference.crop_predictor import predict_crop_suitability  # noqa: E402
+from ml.inference.crop_predictor import explain_crop_inputs, predict_crop_suitability  # noqa: E402
 from ml.inference.disease_predictor import detect_leaf_disease  # noqa: E402
 from ml.inference.exceptions import InvalidImageError, ModelNotTrainedError  # noqa: E402
 
@@ -75,6 +75,10 @@ class AIPredictionService:
         except ModelNotTrainedError as exc:
             raise ApiError(str(exc), status_code=503, code="MODEL_NOT_TRAINED") from exc
 
+        soil_analysis_payload = dict(prediction["soil_analysis"] or {})
+        if prediction.get("explanation"):
+            soil_analysis_payload["explanation"] = prediction["explanation"]
+
         record = CropRecommendation(
             user_id=user.id,
             farm_id=farm_id,
@@ -90,7 +94,7 @@ class AIPredictionService:
             recommended_crop=prediction["recommended_crop"],
             confidence_score=prediction["confidence_score"],
             top_candidates_json=prediction["top_candidates"],
-            soil_analysis_json=prediction["soil_analysis"],
+            soil_analysis_json=soil_analysis_payload,
             model_version=prediction["model_version"],
         )
         CropRecommendationRepository.create(record)
@@ -108,7 +112,46 @@ class AIPredictionService:
             },
         )
         db.session.commit()
-        return record.to_dict()
+        payload = record.to_dict()
+        payload["explanation"] = soil_analysis_payload.get("explanation")
+        return payload
+
+    @classmethod
+    def explain_crop_recommendation(cls, user: User, recommendation_id: int) -> dict:
+        record = db.session.get(CropRecommendation, recommendation_id)
+        if not record:
+            raise ApiError("Crop recommendation record not found.", status_code=404, code="NOT_FOUND")
+        if user.role != "admin" and record.user_id != user.id:
+            if record.farm_id is None:
+                raise ApiError("Access denied to this recommendation.", status_code=403, code="FORBIDDEN_PERMISSION")
+            farm = FarmRepository.get_by_id(record.farm_id)
+            if not farm:
+                raise ApiError("Access denied to this recommendation.", status_code=403, code="FORBIDDEN_PERMISSION")
+            FarmService._ensure_farm_read_access(user, farm)
+
+        soil_analysis = record.soil_analysis_json or {}
+        explanation = soil_analysis.get("explanation")
+        if not explanation:
+            explanation = explain_crop_inputs(
+                feature_values={
+                    "nitrogen": float(record.nitrogen),
+                    "phosphorus": float(record.phosphorus),
+                    "potassium": float(record.potassium),
+                    "temperature_c": float(record.temperature_c),
+                    "humidity_pct": float(record.humidity_pct),
+                    "ph": float(record.ph),
+                    "rainfall_mm": float(record.rainfall_mm),
+                },
+                soil_analysis=soil_analysis,
+                candidates=record.top_candidates_json or [],
+            )
+        return {
+            "recommendation_id": record.id,
+            "recommended_crop": record.recommended_crop,
+            "confidence_score": float(record.confidence_score),
+            "model_version": record.model_version,
+            "explanation": explanation,
+        }
 
     @classmethod
     def list_crop_recommendations(
