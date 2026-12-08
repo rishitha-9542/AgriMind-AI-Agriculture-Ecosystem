@@ -11,6 +11,11 @@ from agrimind.schemas.iot_schemas import (
     IotDeviceUpdateSchema,
     IotTelemetryIngestSchema,
 )
+from agrimind.schemas.iot_automation_schemas import (
+    IotAutomationTriggerCreateSchema,
+    IotAutomationTriggerUpdateSchema,
+)
+from agrimind.services.iot_automation_service import IotAutomationService
 from agrimind.services.iot_service import IotService
 
 iot_bp = Blueprint("iot", __name__)
@@ -18,6 +23,8 @@ device_create_schema = IotDeviceCreateSchema()
 device_update_schema = IotDeviceUpdateSchema()
 telemetry_schema = IotTelemetryIngestSchema()
 rule_create_schema = IotAlertRuleCreateSchema()
+automation_create_schema = IotAutomationTriggerCreateSchema()
+automation_update_schema = IotAutomationTriggerUpdateSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -162,3 +169,56 @@ def delete_rule(rule_id: int):
     user = get_current_user()
     IotService.delete_rule(user, rule_id)
     return jsonify({"status": "ok", "data": {"deleted": True, "id": rule_id}}), 200
+
+
+@iot_bp.get("/automations")
+@permissions_required("iot:read")
+def list_automations():
+    user = get_current_user()
+    items = IotAutomationService.list_triggers(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@iot_bp.post("/automations")
+@permissions_required("iot:manage")
+def create_automation():
+    user = get_current_user()
+    payload = automation_create_schema.load(request.get_json(silent=True) or {})
+    record = IotAutomationService.create_trigger(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@iot_bp.patch("/automations/<int:trigger_id>")
+@permissions_required("iot:manage")
+def update_automation(trigger_id: int):
+    user = get_current_user()
+    payload = automation_update_schema.load(request.get_json(silent=True) or {})
+    record = IotAutomationService.update_trigger(user, trigger_id, payload)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@iot_bp.post("/automations/<int:trigger_id>/simulate")
+@permissions_required("iot:manage")
+def simulate_automation(trigger_id: int):
+    user = get_current_user()
+    data = IotAutomationService.simulate_trigger(user, trigger_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@iot_bp.get("/automations/executions")
+@permissions_required("iot:read")
+def list_automation_executions():
+    user = get_current_user()
+    page, per_page = get_pagination_params()
+    data = IotAutomationService.list_executions(
+        user, page=page, per_page=per_page, farm_id=_parse_int_arg("farm_id")
+    )
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@iot_bp.get("/automations/summary")
+@permissions_required("iot:read")
+def get_automation_summary():
+    user = get_current_user()
+    data = IotAutomationService.get_summary(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": data}), 200

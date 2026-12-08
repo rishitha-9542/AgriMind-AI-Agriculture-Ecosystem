@@ -70,6 +70,35 @@ describe('Phase 6 IoT Telemetry Hub Page', () => {
       if (url === '/iot/rules') {
         return Promise.resolve({ data: { data: { items: [] } } });
       }
+      if (url === '/iot/automations') {
+        return Promise.resolve({
+          data: {
+            data: {
+              items: [
+                {
+                  id: 5,
+                  name: 'Drip Below 28%',
+                  trigger_metric: 'soil_moisture_pct',
+                  operator: 'lt',
+                  threshold_value: 28,
+                  action_type: 'auto_irrigate',
+                  action_volume_liters: 500,
+                  execution_count: 1,
+                  is_active: true,
+                },
+              ],
+            },
+          },
+        });
+      }
+      if (url === '/iot/automations/executions') {
+        return Promise.resolve({ data: { data: { items: [] } } });
+      }
+      if (url === '/iot/automations/summary') {
+        return Promise.resolve({
+          data: { data: { active_triggers: 1, executed_actions: 1, automated_water_liters: 500 } },
+        });
+      }
       if (url === '/iot/devices/10/analytics') {
         return Promise.resolve({
           data: {

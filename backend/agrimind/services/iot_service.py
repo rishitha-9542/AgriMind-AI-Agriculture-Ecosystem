@@ -345,8 +345,14 @@ class IotService:
             device.status = "online"
 
         db.session.commit()
+
+        from agrimind.services.iot_automation_service import IotAutomationService
+
+        automation_executions = IotAutomationService.evaluate_triggers_for_reading(device, reading)
+
         data = reading.to_dict()
         data["triggered_rules"] = triggered_rules
+        data["automation_executions"] = automation_executions
         return data
 
     @staticmethod

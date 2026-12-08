@@ -33,6 +33,7 @@ from agrimind.models.schemes_extras import SchemeBookmark, SchemeDocumentCheck
 from agrimind.models.logistics import LogisticsShipment, LogisticsVehicle, ShipmentCheckpoint
 from agrimind.models.logistics_alerts import ColdChainAlert
 from agrimind.models.iot import IotAlertRule, IotDevice, IotSensorReading
+from agrimind.models.iot_automation import IotAutomationExecution, IotAutomationTrigger
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -110,4 +111,6 @@ __all__ = [
     "IotDevice",
     "IotSensorReading",
     "IotAlertRule",
+    "IotAutomationTrigger",
+    "IotAutomationExecution",
 ]

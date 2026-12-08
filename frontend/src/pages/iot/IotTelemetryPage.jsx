@@ -47,6 +47,21 @@ const INITIAL_RULE_FORM = {
   cooldown_minutes: 60,
 };
 
+const INITIAL_AUTOMATION_FORM = {
+  farm_id: '',
+  plot_id: '',
+  device_id: '',
+  name: '',
+  trigger_metric: 'soil_moisture_pct',
+  operator: 'lt',
+  threshold_value: 28,
+  action_type: 'auto_irrigate',
+  water_source: 'drip_tank',
+  action_duration_minutes: 30,
+  action_volume_liters: 450,
+  cooldown_minutes: 120,
+};
+
 function MoistureTrendChart({ series }) {
   const points = useMemo(() => {
     const valid = (series || []).filter((s) => s.soil_moisture_pct != null);
@@ -103,6 +118,9 @@ export default function IotTelemetryPage() {
   const [devicesData, setDevicesData] = useState({ items: [], pagination: null });
   const [readingsData, setReadingsData] = useState({ items: [], pagination: null });
   const [rules, setRules] = useState([]);
+  const [automations, setAutomations] = useState([]);
+  const [automationExecutions, setAutomationExecutions] = useState([]);
+  const [automationSummary, setAutomationSummary] = useState(null);
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [anomaliesOnly, setAnomaliesOnly] = useState(false);
@@ -111,6 +129,7 @@ export default function IotTelemetryPage() {
   const [deviceForm, setDeviceForm] = useState(INITIAL_DEVICE_FORM);
   const [telemetryForm, setTelemetryForm] = useState(INITIAL_TELEMETRY_FORM);
   const [ruleForm, setRuleForm] = useState(INITIAL_RULE_FORM);
+  const [automationForm, setAutomationForm] = useState(INITIAL_AUTOMATION_FORM);
   const [issuedKeyBanner, setIssuedKeyBanner] = useState(null);
 
   const [loading, setLoading] = useState(true);
@@ -139,22 +158,29 @@ export default function IotTelemetryPage() {
         const params = { page, per_page: 12 };
         if (selectedFarmId) params.farm_id = selectedFarmId;
 
-        const [farmsRes, devicesRes, readingsRes, rulesRes] = await Promise.all([
+        const [farmsRes, devicesRes, readingsRes, rulesRes, autosRes, autoExecRes, autoSummaryRes] = await Promise.all([
           apiClient.get('/farms', { params: { per_page: 50 } }).then((r) => r.data.data.items || []),
           iotApi.listDevices(params),
           iotApi.listReadings({ ...params, anomalies_only: anomaliesOnly ? 'true' : undefined }),
           iotApi.listRules(selectedFarmId ? { farm_id: selectedFarmId } : {}),
+          iotApi.listAutomations(selectedFarmId ? { farm_id: selectedFarmId } : {}),
+          iotApi.listAutomationExecutions({ page: 1, per_page: 12, farm_id: selectedFarmId || undefined }),
+          iotApi.getAutomationSummary(selectedFarmId ? { farm_id: selectedFarmId } : {}),
         ]);
 
         setFarms(farmsRes);
         setDevicesData(devicesRes);
         setReadingsData(readingsRes);
-        setRules(rulesRes);
+        setRules(rulesRes || []);
+        setAutomations(autosRes || []);
+        setAutomationExecutions(autoExecRes?.items || []);
+        setAutomationSummary(autoSummaryRes || null);
 
         if (farmsRes.length > 0) {
           const defaultFarm = selectedFarmId || String(farmsRes[0].id);
           setDeviceForm((prev) => ({ ...prev, farm_id: prev.farm_id || defaultFarm }));
           setRuleForm((prev) => ({ ...prev, farm_id: prev.farm_id || defaultFarm }));
+          setAutomationForm((prev) => ({ ...prev, farm_id: prev.farm_id || defaultFarm }));
         }
 
         const firstDev = devicesRes.items?.[0] || null;
@@ -306,6 +332,68 @@ export default function IotTelemetryPage() {
       URL.revokeObjectURL(url);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to export telemetry CSV.'));
+    }
+  };
+
+  const handleCreateAutomation = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      await iotApi.createAutomation({
+        farm_id: Number(automationForm.farm_id),
+        plot_id: automationForm.plot_id ? Number(automationForm.plot_id) : null,
+        device_id: automationForm.device_id ? Number(automationForm.device_id) : null,
+        name: automationForm.name,
+        trigger_metric: automationForm.trigger_metric,
+        operator: automationForm.operator,
+        threshold_value: Number(automationForm.threshold_value),
+        action_type: automationForm.action_type,
+        water_source: automationForm.water_source,
+        action_duration_minutes: Number(automationForm.action_duration_minutes),
+        action_volume_liters: Number(automationForm.action_volume_liters),
+        cooldown_minutes: Number(automationForm.cooldown_minutes),
+      });
+      setSuccess('IoT automation trigger created.');
+      setAutomationForm((prev) => ({ ...INITIAL_AUTOMATION_FORM, farm_id: prev.farm_id }));
+      await loadWorkspace(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to create automation trigger.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSimulateAutomation = async (triggerId) => {
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const sim = await iotApi.simulateAutomation(triggerId);
+      setSuccess(
+        sim.would_fire
+          ? `Dry-run MATCHED (observed ${sim.observed_value} vs ${sim.threshold_value}).`
+          : `Dry-run did not fire (observed ${sim.observed_value} vs ${sim.threshold_value}).`
+      );
+      await loadWorkspace(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to simulate automation trigger.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleAutomation = async (trigger) => {
+    setBusy(true);
+    setError('');
+    try {
+      await iotApi.updateAutomation(trigger.id, { is_active: !trigger.is_active });
+      await loadWorkspace(1);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to update automation trigger.'));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -481,6 +569,13 @@ export default function IotTelemetryPage() {
           onClick={() => setActiveTab('rules')}
         >
           Alert Rules ({rules.length})
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'automations' ? 'active' : ''}`}
+          onClick={() => setActiveTab('automations')}
+        >
+          Field Automation ({automations.length})
         </button>
       </div>
 
@@ -809,6 +904,161 @@ export default function IotTelemetryPage() {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'automations' && (
+        <div className="split-grid">
+          {canManage && (
+            <form className="card" onSubmit={handleCreateAutomation}>
+              <h3>Automated Field Trigger (Irrigation Bridge)</h3>
+              <div className="form-grid">
+                <label>
+                  Farm *
+                  <select
+                    required
+                    value={automationForm.farm_id}
+                    onChange={(e) => setAutomationForm({ ...automationForm, farm_id: e.target.value })}
+                  >
+                    <option value="">Select farm</option>
+                    {farms.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Trigger Name *
+                  <input
+                    required
+                    placeholder="Auto Drip Pulse below 28% moisture"
+                    value={automationForm.name}
+                    onChange={(e) => setAutomationForm({ ...automationForm, name: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Device (Optional)
+                  <select
+                    value={automationForm.device_id}
+                    onChange={(e) => setAutomationForm({ ...automationForm, device_id: e.target.value })}
+                  >
+                    <option value="">Any farm device</option>
+                    {devicesData.items.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.device_uid})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Metric & Threshold
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <select
+                      value={automationForm.operator}
+                      onChange={(e) => setAutomationForm({ ...automationForm, operator: e.target.value })}
+                    >
+                      <option value="lt">&lt;</option>
+                      <option value="lte">&lt;=</option>
+                      <option value="gt">&gt;</option>
+                      <option value="gte">&gt;=</option>
+                    </select>
+                    <input
+                      type="number"
+                      step="0.1"
+                      required
+                      value={automationForm.threshold_value}
+                      onChange={(e) => setAutomationForm({ ...automationForm, threshold_value: e.target.value })}
+                    />
+                  </div>
+                </label>
+                <label>
+                  Action Type
+                  <select
+                    value={automationForm.action_type}
+                    onChange={(e) => setAutomationForm({ ...automationForm, action_type: e.target.value })}
+                  >
+                    <option value="auto_irrigate">Auto-Irrigate (Water Log)</option>
+                    <option value="pump_shutoff">Pump Shutoff</option>
+                    <option value="fertilizer_dosing_alert">Fertilizer Dosing Alert</option>
+                    <option value="cold_storage_defrost">Cold Storage Defrost</option>
+                  </select>
+                </label>
+                <label>
+                  Dispatch Volume (Liters)
+                  <input
+                    type="number"
+                    min="0"
+                    value={automationForm.action_volume_liters}
+                    onChange={(e) => setAutomationForm({ ...automationForm, action_volume_liters: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="form-actions">
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  Create Automation Trigger
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="card">
+            <h3>Automation Rules & Execution History</h3>
+            {automationSummary && (
+              <p className="muted-sm" style={{ marginBottom: '0.7rem' }}>
+                Active Triggers: <strong>{automationSummary.active_triggers}</strong> · Executed:{' '}
+                <strong>{automationSummary.executed_actions}</strong> · Auto-Dispatched Water:{' '}
+                <strong>{automationSummary.automated_water_liters} L</strong>
+              </p>
+            )}
+            <div className="list-stack" style={{ marginBottom: '1rem' }}>
+              {automations.map((auto) => (
+                <div
+                  key={auto.id}
+                  className="list-item"
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}
+                >
+                  <div>
+                    <strong>{auto.name}</strong>
+                    <div className="muted-sm">
+                      {auto.trigger_metric} {auto.operator} {auto.threshold_value} → {auto.action_type} (
+                      {auto.action_volume_liters} L) · Runs: {auto.execution_count}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                    <StatusBadge status={auto.is_active ? 'active' : 'paused'} />
+                    {canManage && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleSimulateAutomation(auto.id)}
+                        >
+                          Simulate
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleToggleAutomation(auto)}
+                        >
+                          {auto.is_active ? 'Pause' : 'Enable'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <h4>Recent Executions</h4>
+            <div className="list-stack">
+              {automationExecutions.map((ex) => (
+                <div key={ex.id} className="list-item">
+                  <strong>{ex.trigger_name || ex.action_type}</strong> — <StatusBadge status={ex.status} />
+                  <div className="muted-sm">{ex.summary}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
