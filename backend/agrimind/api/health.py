@@ -1,6 +1,7 @@
 """Health check, liveness, and readiness endpoints."""
 
 from datetime import datetime, timezone
+from pathlib import Path
 import time
 
 from flask import Blueprint, current_app, jsonify
@@ -65,6 +66,11 @@ def readiness_probe():
                 ),
                 503,
             )
+        alembic_rev = None
+        if "alembic_version" in tables:
+            row = db.session.execute(text("SELECT version_num FROM alembic_version LIMIT 1")).fetchone()
+            alembic_rev = row[0] if row else None
+        ml_dir = Path(current_app.config.get("ML_MODELS_DIR", ""))
         return (
             jsonify(
                 {
@@ -73,6 +79,9 @@ def readiness_probe():
                     "database": "ok",
                     "schema_ready": True,
                     "table_count": len(tables),
+                    "alembic_revision": alembic_rev,
+                    "ml_models_dir_exists": ml_dir.is_dir(),
+                    "blueprint_count": len(current_app.blueprints),
                 }
             ),
             200,
