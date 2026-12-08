@@ -232,3 +232,32 @@ Phase 6 expanded AgriMind from `27,422` verified production LOC (`main` @ `399d4
   - `frontend_src`: `18,986`
   - `total_production_loc`: **`47,460`** (**`+20,038` genuine production LOC** over verified `27,422` pre-Phase-6 baseline; target `47,422+` achieved cleanly without duplicated or filler code).
 - **Live MySQL 8.0 Remaining Blocker:** Host MySQL (`127.0.0.1:3306`) service is running, and `backend/.env` is present as an empty placeholder (`HAS_DB_URL: False`, zero secrets logged). Live pre-migration backup (`backup_mysql.py`), live MySQL Alembic upgrades (`20261207_0023`–`20261208_0048`), and live MySQL CRUD/RBAC verification tests remain pending until valid `DATABASE_URL` / `TEST_DATABASE_URL` credentials are supplied in `backend/.env`.
+
+
+## Phase 7A — Batch 1: AI & Agronomy Intelligence (PRs #56–#65, Migrations 0049–0053)
+
+Completed Batch 1 (`10` feature PRs `#56`–`#65`), adding **5 reversible Alembic migrations (`20261208_0049`–`20261208_0053`)** bringing schema coverage to **`102` core tables**:
+
+1. **PR #56 (`feature/phase7a-explainable-crop-recommendations`, merged `d7b94d5`):** Extracted feature importances and per-parameter agronomic alignment explanations (`ml/inference/crop_predictor.py`), persisted explanation JSON (`ai_prediction_service.py`), added `GET /api/v1/ai/crop-recommendations/<id>/explain`, and added explainability drivers UI on `CropRecommendationPage.jsx`.
+2. **PR #57 (`feature/phase7a-disease-confidence-calibration`, merged `4eab3e2`):** Added Shannon entropy, top1-top2 margin, differential diagnosis & low-confidence human-review flags (`ml/inference/disease_predictor.py`), `GET /api/v1/ai/disease-detections/<id>/confidence-report`, and telemetry inset on `DiseaseDetectionPage.jsx`.
+3. **PR #58 (`feature/phase7a-model-health-monitoring`, merged `8ee91e5`):** Added `MLModelHealthSnapshot` (`20261208_0049`), `AiMonitoringService` (`capture_health_snapshot`, `get_monitoring_overview`, `rollback_to_standby`), `/api/v1/ai/models/monitoring` + rollback routes, and Monitoring/Rollback controls on `AiModelsPage.jsx`.
+4. **PR #59 (`feature/phase7a-soil-trend-intelligence`, merged `2536c1c`):** Added OLS linear regression nutrient velocity & early degradation warnings (`ml/inference/soil_trend_intelligence.py`), `GET /api/v1/soil/plots/<id>/trend-intelligence`, and Nutrient Velocity Radar card on `SoilManagementPage.jsx`.
+5. **PR #60 (`feature/phase7a-crop-yield-forecasting`, merged `7816400`):** Added `CropYieldForecast` (`20261208_0050`), `ml/inference/yield_predictor.py`, `YieldForecastService` combining soil tests + weather + active outbreaks into P10/P50/P90 quantile yield forecasts (`/api/v1/ai/yield-forecasts`), and Quantile Yield Forecast tab in `CropRotationPage.jsx`.
+6. **PR #61 (`feature/phase7a-recommendation-feedback-loop`, merged `b4e0fc8`):** Added `AiRecommendationFeedback` (`20261208_0051`), `AiFeedbackService`, `/api/v1/ai/feedback` & `/feedback/accuracy-summary`, and outcome feedback submission forms on `CropRecommendationPage.jsx` & `DiseaseDetectionPage.jsx`.
+7. **PR #62 (`feature/phase7a-agronomic-anomaly-detector`, merged `f18a28b`):** Added `ml/inference/agronomic_anomaly.py` (Z-score & IQR outlier scan across soil EC/N, irrigation volume, and lesion %), `AgronomicAnomalyFlag` (`20261208_0052`), `AgronomicAnomalyService`, `/api/v1/ai/anomalies` endpoints, and Agronomic Anomaly Radar tab on `DiseaseOutbreakPage.jsx`.
+8. **PR #63 (`feature/phase7a-model-drift-evaluation`, merged `d2569f1`):** Added `ml/inference/drift_detector.py` (PSI feature & prediction confidence drift), `ModelDriftReport` (`20261208_0053`), `POST /api/v1/ai/models/<id>/drift-check` & `GET /api/v1/ai/models/drift-reports`, and Drift Evaluation panel on `AiModelsPage.jsx`.
+9. **PR #64 (`feature/phase7a-farm-ai-briefings`, merged `98f4368`):** Added `FarmAiInsightsService` synthesizing explainable crop recommendations, yield forecasts, soil velocity, open anomalies, outbreaks, and feedback adoption via `GET /api/v1/ai/farms/<id>/insights` and the **AI Agronomy Briefing** panel on `FarmDetailPage.jsx`.
+10. **PR #65 (`feature/phase7a-integration-suite`):** Updated `verify_mysql_schema.py` (`102` expected core tables), added `test_phase7a_ai_agronomy_suite.py` E2E workflow suite, and verified full Phases 0–7A checks.
+
+### Verified Batch 1 Suite Results (SQLite / Local Build)
+- **Ruff Lint (`ruff check agrimind scripts ..\ml tests`):** `All checks passed!`
+- **Backend Suite (`pytest -q --tb=short` on SQLite):** **`148 passed`** (`0 failed`, `0 skipped`), including all Phase 7A suites, schema completeness check (`102` tables), and reversible Alembic upgrades (`0001`–`20261208_0053`).
+- **Frontend Unit Tests (`vitest run --maxWorkers=2`):** **`38` test files passed, `51` tests passed** (`0 failed`).
+- **Frontend Production Build (`vite build`):** Passed (`1,718` modules transformed cleanly).
+- **Measured Production LOC (`backend/scripts/measure_repo_metrics.py`):**
+  - `backend_app_py`: `23,993`
+  - `database_models_and_migrations`: `8,774`
+  - `ml_py`: `2,046`
+  - `frontend_src`: `19,741`
+  - `total_production_loc`: **`49,975`** (Phase 7 repository target `48,000+` achieved cleanly without duplication or filler).
+- **Live MySQL 8.0 Blocker:** `backend/.env` and OS environment variables still lack `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, and `JWT_SECRET_KEY`. Live MySQL backup, migrations (`0001`–`20261208_0053`), and live MySQL CRUD/RBAC verification remain blocked until valid credentials are populated in `backend/.env`.

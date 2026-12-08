@@ -108,6 +108,12 @@ EXPECTED_CORE_TABLES = {
     "harvest_readiness_checks",
     "grain_quality_assays",
     "processing_batch_runs",
+    # Phase 7A AI & Agronomy Intelligence tables (migrations 20261208_0049 .. 20261208_0053)
+    "ml_model_health_snapshots",
+    "crop_yield_forecasts",
+    "ai_recommendation_feedbacks",
+    "agronomic_anomaly_flags",
+    "model_drift_reports",
 }
 
 
