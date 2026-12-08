@@ -45,7 +45,7 @@ from agrimind.models.iot import (
     IotSensorReading,
 )
 from agrimind.models.iot_automation import IotAutomationExecution, IotAutomationTrigger
-from agrimind.models.weather import WeatherAdvisory, WeatherObservation
+from agrimind.models.weather import MicroclimateThresholdEvent, WeatherAdvisory, WeatherObservation
 from agrimind.models.climate_resilience import ClimateContingencyPlan, ClimateRiskAssessment
 from agrimind.models.crop_rotation import CropRotationPlan, CropRotationSeason
 from agrimind.models.disease_intelligence import DiseaseOutbreakAlert, PreventiveSprayProtocol
@@ -158,6 +158,7 @@ __all__ = [
     "IotAutomationExecution",
     "WeatherObservation",
     "WeatherAdvisory",
+    "MicroclimateThresholdEvent",
     "ClimateRiskAssessment",
     "ClimateContingencyPlan",
     "CropRotationPlan",

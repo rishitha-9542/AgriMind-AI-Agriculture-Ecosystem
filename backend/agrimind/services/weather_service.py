@@ -10,7 +10,7 @@ from agrimind.models.base import utcnow
 from agrimind.models.iot import IotDevice, IotSensorReading
 from agrimind.models.irrigation import WaterConsumptionLog
 from agrimind.models.user import User
-from agrimind.models.weather import WeatherAdvisory, WeatherObservation
+from agrimind.models.weather import MicroclimateThresholdEvent, WeatherAdvisory, WeatherObservation
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
 from agrimind.services.audit_service import AuditService
 from agrimind.services.farm_service import FarmService
@@ -374,3 +374,148 @@ class WeatherService:
             "active_advisories": active_advisories,
             "series": [o.to_dict() for o in ordered],
         }
+
+    @staticmethod
+    def scan_farm_extremes(user: User, farm_id: int) -> dict:
+        farm = FarmRepository.get_by_id(farm_id)
+        if not farm:
+            raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
+        FarmService._ensure_farm_write_access(user, farm)
+
+        obs = (
+            WeatherObservation.query.filter_by(farm_id=farm.id)
+            .order_by(WeatherObservation.observed_date.desc(), WeatherObservation.id.desc())
+            .first()
+        )
+        iot_recent = (
+            IotSensorReading.query.filter_by(farm_id=farm.id)
+            .order_by(IotSensorReading.recorded_at.desc(), IotSensorReading.id.desc())
+            .limit(12)
+            .all()
+        )
+
+        candidates: list[dict] = []
+        temps_min = [float(obs.temp_min_c)] if obs else []
+        temps_max = [float(obs.temp_max_c)] if obs else []
+        humidities = [float(obs.humidity_pct)] if obs else []
+        iot_temps = [float(r.air_temp_c) for r in iot_recent if r.air_temp_c is not None]
+        iot_hum = [float(r.humidity_pct) for r in iot_recent if r.humidity_pct is not None]
+
+        min_t = min(temps_min + iot_temps) if (temps_min or iot_temps) else None
+        max_t = max(temps_max + iot_temps) if (temps_max or iot_temps) else None
+        max_h = max(humidities + iot_hum) if (humidities or iot_hum) else None
+        src = "iot_sensor" if iot_temps and (not obs or min(iot_temps) <= float(obs.temp_min_c) or max(iot_temps) >= float(obs.temp_max_c)) else "weather_observation"
+
+        if min_t is not None and min_t <= 3.5:
+            candidates.append(
+                {
+                    "hazard_kind": "frost",
+                    "severity": "critical" if min_t <= 1.0 else "warning",
+                    "observed_value": round(min_t, 2),
+                    "threshold_value": 3.5,
+                    "source": src,
+                    "mitigation_advice": "Run light evening micro-irrigation & smoke/mulch frost covers before dawn.",
+                }
+            )
+        if max_t is not None and max_t >= 39.0:
+            candidates.append(
+                {
+                    "hazard_kind": "heatwave",
+                    "severity": "critical" if max_t >= 42.0 else "warning",
+                    "observed_value": round(max_t, 2),
+                    "threshold_value": 39.0,
+                    "source": src,
+                    "mitigation_advice": "Shift irrigation to night hours and pause daytime foliar chemical sprays.",
+                }
+            )
+        if max_h is not None and max_h >= 88.0:
+            candidates.append(
+                {
+                    "hazard_kind": "high_humidity_blight",
+                    "severity": "warning",
+                    "observed_value": round(max_h, 2),
+                    "threshold_value": 88.0,
+                    "source": src,
+                    "mitigation_advice": "Inspect lower foliage for Late Blight / powdery mildew and improve airflow.",
+                }
+            )
+        if obs and float(obs.wind_speed_kmh) >= 35.0:
+            candidates.append(
+                {
+                    "hazard_kind": "gale_wind",
+                    "severity": "warning",
+                    "observed_value": round(float(obs.wind_speed_kmh), 2),
+                    "threshold_value": 35.0,
+                    "source": "weather_observation",
+                    "mitigation_advice": "Halt drone/boom spraying immediately and brace tall trellis crops.",
+                }
+            )
+
+        created: list[MicroclimateThresholdEvent] = []
+        for item in candidates:
+            existing = MicroclimateThresholdEvent.query.filter_by(
+                farm_id=farm.id, hazard_kind=item["hazard_kind"], status="active"
+            ).first()
+            if existing:
+                continue
+            ev = MicroclimateThresholdEvent(
+                farm_id=farm.id,
+                detected_by_id=user.id,
+                hazard_kind=item["hazard_kind"],
+                severity=item["severity"],
+                observed_value=item["observed_value"],
+                threshold_value=item["threshold_value"],
+                source=item["source"],
+                mitigation_advice=item["mitigation_advice"],
+                status="active",
+                detected_at=utcnow(),
+            )
+            db.session.add(ev)
+            db.session.flush()
+            created.append(ev)
+
+        AuditService.log(
+            action="weather.extremes_scanned",
+            entity_type="farm",
+            entity_id=farm.id,
+            actor=user,
+            details={"new_events": len(created)},
+        )
+        db.session.commit()
+        return {
+            "farm_id": farm.id,
+            "farm_name": farm.name,
+            "new_events_count": len(created),
+            "events": [e.to_dict() for e in created],
+        }
+
+    @staticmethod
+    def list_farm_extremes(user: User, farm_id: int) -> list[dict]:
+        farm = FarmRepository.get_by_id(farm_id)
+        if not farm:
+            raise ApiError("Farm not found.", status_code=404, code="FARM_NOT_FOUND")
+        FarmService._ensure_farm_read_access(user, farm)
+        rows = (
+            MicroclimateThresholdEvent.query.filter_by(farm_id=farm.id)
+            .order_by(MicroclimateThresholdEvent.detected_at.desc(), MicroclimateThresholdEvent.id.desc())
+            .limit(25)
+            .all()
+        )
+        return [r.to_dict() for r in rows]
+
+    @staticmethod
+    def resolve_extreme_event(user: User, event_id: int) -> dict:
+        ev = db.session.get(MicroclimateThresholdEvent, event_id)
+        if not ev:
+            raise ApiError("Microclimate threshold event not found.", status_code=404, code="EVENT_NOT_FOUND")
+        FarmService._ensure_farm_write_access(user, ev.farm)
+        ev.status = "resolved"
+        AuditService.log(
+            action="weather.extreme_resolved",
+            entity_type="microclimate_threshold_event",
+            entity_id=ev.id,
+            actor=user,
+            details={"hazard_kind": ev.hazard_kind},
+        )
+        db.session.commit()
+        return ev.to_dict()
