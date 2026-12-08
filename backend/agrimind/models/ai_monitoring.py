@@ -124,3 +124,45 @@ class AiRecommendationFeedback(TimestampMixin, db.Model):
             "outcome_notes": self.outcome_notes,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class AgronomicAnomalyFlag(TimestampMixin, db.Model):
+    """Automated outlier/anomaly flag across farm soil, irrigation, or disease series."""
+
+    __tablename__ = "agronomic_anomaly_flags"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    plot_id = db.Column(BIGINT_PK, db.ForeignKey("farm_plots.id", ondelete="SET NULL"), nullable=True, index=True)
+    detected_by_id = db.Column(
+        BIGINT_PK, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    domain = db.Column(db.String(40), nullable=False, index=True)
+    metric_name = db.Column(db.String(80), nullable=False, index=True)
+    observed_value = db.Column(db.Numeric(12, 2), nullable=False)
+    baseline_mean = db.Column(db.Numeric(12, 2), nullable=False)
+    z_score = db.Column(db.Numeric(6, 2), nullable=False)
+    severity = db.Column(db.String(20), nullable=False, default="watch", index=True)
+    status = db.Column(db.String(20), nullable=False, default="open", index=True)
+    summary = db.Column(db.String(300), nullable=False)
+
+    farm = db.relationship("Farm", foreign_keys=[farm_id])
+    plot = db.relationship("FarmPlot", foreign_keys=[plot_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "farm_id": self.farm_id,
+            "farm_name": self.farm.name if self.farm else None,
+            "plot_id": self.plot_id,
+            "plot_name": self.plot.name if self.plot else None,
+            "domain": self.domain,
+            "metric_name": self.metric_name,
+            "observed_value": float(self.observed_value),
+            "baseline_mean": float(self.baseline_mean),
+            "z_score": float(self.z_score),
+            "severity": self.severity,
+            "status": self.status,
+            "summary": self.summary,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

@@ -14,6 +14,7 @@ from agrimind.schemas.disease_intelligence_schemas import (
     OutbreakAlertCreateSchema,
     SprayProtocolGenerateSchema,
 )
+from agrimind.services.agronomic_anomaly_service import AgronomicAnomalyService
 from agrimind.services.ai_feedback_service import AiFeedbackService
 from agrimind.services.ai_monitoring_service import AiMonitoringService
 from agrimind.services.ai_prediction_service import AIPredictionService
@@ -339,3 +340,36 @@ def get_ai_feedback_accuracy_summary():
     user = get_current_user()
     summary = AiFeedbackService.accuracy_summary(user)
     return jsonify({"status": "ok", "data": summary}), 200
+
+
+@ai_bp.post("/anomalies/scan")
+@permissions_required("ai:predict")
+def scan_agronomic_anomalies():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    farm_id = body.get("farm_id")
+    if not isinstance(farm_id, int) or farm_id < 1:
+        raise ApiError("Valid farm_id is required.", status_code=400, code="INVALID_FARM")
+    data = AgronomicAnomalyService.scan_farm(user, farm_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@ai_bp.get("/anomalies")
+@permissions_required("ai:history_read")
+def list_agronomic_anomalies():
+    user = get_current_user()
+    items = AgronomicAnomalyService.list_anomalies(
+        user,
+        farm_id=_parse_int_arg("farm_id"),
+        status=request.args.get("status"),
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@ai_bp.post("/anomalies/<int:anomaly_id>/status")
+@permissions_required("ai:predict")
+def update_agronomic_anomaly_status(anomaly_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    record = AgronomicAnomalyService.update_status(user, anomaly_id, str(body.get("status") or ""))
+    return jsonify({"status": "ok", "data": record}), 200
