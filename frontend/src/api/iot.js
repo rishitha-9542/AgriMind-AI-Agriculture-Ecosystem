@@ -13,4 +13,14 @@ export const iotApi = {
   createRule: (payload) => apiClient.post('/iot/rules', payload).then((r) => r.data.data),
   deleteRule: (ruleId) => apiClient.delete(`/iot/rules/${ruleId}`).then((r) => r.data.data),
   exportCsv: (params = {}) => apiClient.get('/iot/readings/export.csv', { params, responseType: 'blob' }),
+  listAutomations: (params = {}) => apiClient.get('/iot/automations', { params }).then((r) => r.data.data.items),
+  createAutomation: (payload) => apiClient.post('/iot/automations', payload).then((r) => r.data.data),
+  updateAutomation: (triggerId, payload) =>
+    apiClient.patch(`/iot/automations/${triggerId}`, payload).then((r) => r.data.data),
+  simulateAutomation: (triggerId) =>
+    apiClient.post(`/iot/automations/${triggerId}/simulate`).then((r) => r.data.data),
+  listAutomationExecutions: (params = {}) =>
+    apiClient.get('/iot/automations/executions', { params }).then((r) => r.data.data),
+  getAutomationSummary: (params = {}) =>
+    apiClient.get('/iot/automations/summary', { params }).then((r) => r.data.data),
 };
