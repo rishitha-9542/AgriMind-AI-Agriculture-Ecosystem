@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import CropRecommendationPage from '../pages/ai/CropRecommendationPage';
+import DiseaseDetectionPage from '../pages/ai/DiseaseDetectionPage';
 import apiClient from '../api/client';
 
 vi.mock('../api/client', () => ({
@@ -87,5 +88,62 @@ describe('Phase 7A Crop Recommendation Explainability UI', () => {
       expect(screen.getByText('Explainable Feature Drivers')).toBeInTheDocument();
     });
     expect(screen.getByText('28.5%')).toBeInTheDocument();
+  });
+
+  it('renders confidence calibration panel on DiseaseDetectionPage scan result', async () => {
+    const user = userEvent.setup();
+    apiClient.get.mockImplementation((url) => {
+      if (url === '/ai/models/status') {
+        return Promise.resolve({
+          data: { data: { disease_detection: { ready: true, status: 'ready', active_model: { version: 'cnn_v2' } } } },
+        });
+      }
+      return Promise.resolve({ data: { data: { items: [] } } });
+    });
+    apiClient.post.mockResolvedValueOnce({
+      data: {
+        data: {
+          predicted_disease: 'Tomato___Early_blight',
+          confidence_score: 0.61,
+          severity_level: 'moderate',
+          affected_area_pct: 18,
+          model_version: 'cnn_v2',
+          image_quality: { width: 128, height: 128, is_blurry: true },
+          top_predictions: [
+            { disease: 'Tomato___Early_blight', confidence: 0.61 },
+            { disease: 'Tomato___Late_blight', confidence: 0.35 },
+          ],
+          treatment_advice: { symptoms: 'Spots', organic_treatment: ['Neem'], chemical_treatment: [], prevention: [] },
+          confidence_report: {
+            confidence_tier: 'low_review_recommended',
+            runner_up_margin: 0.26,
+            normalized_entropy: 0.72,
+            review_recommended: true,
+            review_reasons: ['Primary class confidence below 65% threshold.'],
+            differential_diagnosis: { disease: 'Tomato___Late_blight', confidence: 0.35 },
+          },
+        },
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <DiseaseDetectionPage />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Upload Leaf Sample')).toBeInTheDocument();
+    });
+
+    const file = new File(['dummy'], 'leaf.png', { type: 'image/png' });
+    const fileInput = document.querySelector('input[type="file"]');
+    await user.upload(fileInput, file);
+    await user.click(screen.getByRole('button', { name: /Analyze Leaf Disease/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Confidence Calibration Telemetry')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Primary class confidence below 65%/i)).toBeInTheDocument();
   });
 });
