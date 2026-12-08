@@ -21,6 +21,7 @@ from agrimind.services.ai_prediction_service import AIPredictionService
 from agrimind.services.ai_registry_service import AIModelRegistryService
 from agrimind.services.crop_rotation_service import CropRotationService
 from agrimind.services.disease_intelligence_service import DiseaseIntelligenceService
+from agrimind.services.farm_ai_insights_service import FarmAiInsightsService
 from agrimind.services.yield_forecast_service import YieldForecastService
 
 ai_bp = Blueprint("ai", __name__)
@@ -103,6 +104,14 @@ def run_model_drift_check(model_id: int):
 @permissions_required("ai:models_manage")
 def list_model_drift_reports():
     return jsonify({"status": "ok", "data": {"items": AiMonitoringService.list_drift_reports()}}), 200
+
+
+@ai_bp.get("/farms/<int:farm_id>/insights")
+@permissions_required("ai:history_read")
+def get_farm_ai_insights(farm_id: int):
+    user = get_current_user()
+    briefing = FarmAiInsightsService.get_farm_briefing(user, farm_id)
+    return jsonify({"status": "ok", "data": briefing}), 200
 
 
 @ai_bp.post("/crop-recommend")
