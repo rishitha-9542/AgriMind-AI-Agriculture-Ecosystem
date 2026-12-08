@@ -6,7 +6,7 @@ import EnterpriseReportsPage from '../pages/admin/EnterpriseReportsPage';
 import apiClient from '../api/client';
 
 vi.mock('../api/client', () => ({
-  default: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() },
   extractErrorMessage: (err, fallback) => err?.message || fallback,
 }));
 
@@ -41,6 +41,43 @@ describe('Phase 6 Enterprise Reports Page', () => {
       }
       if (url === '/reports/runs') {
         return Promise.resolve({ data: { data: { items: [] } } });
+      }
+      if (url === '/reports/governance/diagnostics') {
+        return Promise.resolve({
+          data: {
+            data: {
+              items: [
+                {
+                  id: 3,
+                  overall_score_pct: 91.5,
+                  total_issues_found: 1,
+                  critical_issues_count: 1,
+                  checks_breakdown: [{ check: 'iot_device_heartbeat_sla', checked_count: 10, issue_count: 1 }],
+                },
+              ],
+            },
+          },
+        });
+      }
+      if (url === '/reports/governance/incidents') {
+        return Promise.resolve({
+          data: {
+            data: {
+              items: [
+                {
+                  id: 55,
+                  incident_code: 'SLA-NODE-1',
+                  category: 'iot_offline',
+                  severity: 'critical',
+                  entity_type: 'IotDevice',
+                  entity_id: 9,
+                  title: 'IoT Device NODE-1 offline',
+                  status: 'open',
+                },
+              ],
+            },
+          },
+        });
       }
       return Promise.resolve({
         data: {
@@ -81,6 +118,11 @@ describe('Phase 6 Enterprise Reports Page', () => {
     await user.click(screen.getByRole('button', { name: /Run Executive Snapshot/i }));
     await waitFor(() => {
       expect(apiClient.post).toHaveBeenCalledWith('/reports/run', { report_domain: 'executive_summary' });
+    });
+
+    await user.click(screen.getByRole('button', { name: /Data Quality & SLA/i }));
+    await waitFor(() => {
+      expect(screen.getByText('IoT Device NODE-1 offline')).toBeInTheDocument();
     });
   });
 });
