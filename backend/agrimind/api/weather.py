@@ -6,11 +6,20 @@ from agrimind.common.decorators import get_current_user, permissions_required
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.weather_schemas import WeatherAdvisoryCreateSchema, WeatherObservationCreateSchema
+from agrimind.schemas.climate_resilience_schemas import (
+    ClimateAssessmentCreateSchema,
+    ContingencyPlanCreateSchema,
+    ContingencyTransitionSchema,
+)
+from agrimind.services.climate_resilience_service import ClimateResilienceService
 from agrimind.services.weather_service import WeatherService
 
 weather_bp = Blueprint("weather", __name__)
 obs_create_schema = WeatherObservationCreateSchema()
 adv_create_schema = WeatherAdvisoryCreateSchema()
+assess_create_schema = ClimateAssessmentCreateSchema()
+plan_create_schema = ContingencyPlanCreateSchema()
+plan_transition_schema = ContingencyTransitionSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -101,4 +110,55 @@ def acknowledge_advisory(advisory_id: int):
 def resolve_advisory(advisory_id: int):
     user = get_current_user()
     record = WeatherService.transition_advisory(user, advisory_id, "resolved")
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@weather_bp.get("/resilience/playbooks")
+@permissions_required("weather:read")
+def list_default_playbooks():
+    return jsonify({"status": "ok", "data": {"items": ClimateResilienceService.get_default_playbooks()}}), 200
+
+
+@weather_bp.get("/resilience/assessments")
+@permissions_required("weather:read")
+def list_climate_assessments():
+    user = get_current_user()
+    items = ClimateResilienceService.list_assessments(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@weather_bp.post("/resilience/assessments/evaluate")
+@permissions_required("weather:manage")
+def evaluate_climate_resilience():
+    user = get_current_user()
+    payload = assess_create_schema.load(request.get_json(silent=True) or {})
+    record = ClimateResilienceService.evaluate_farm_resilience(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@weather_bp.get("/resilience/plans")
+@permissions_required("weather:read")
+def list_contingency_plans():
+    user = get_current_user()
+    items = ClimateResilienceService.list_plans(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@weather_bp.post("/resilience/plans")
+@permissions_required("weather:manage")
+def create_contingency_plan():
+    user = get_current_user()
+    payload = plan_create_schema.load(request.get_json(silent=True) or {})
+    record = ClimateResilienceService.create_plan(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@weather_bp.post("/resilience/plans/<int:plan_id>/transition")
+@permissions_required("weather:manage")
+def transition_contingency_plan(plan_id: int):
+    user = get_current_user()
+    payload = plan_transition_schema.load(request.get_json(silent=True) or {})
+    record = ClimateResilienceService.transition_plan(
+        user, plan_id, payload["status"], outcome_notes=payload.get("outcome_notes")
+    )
     return jsonify({"status": "ok", "data": record}), 200
