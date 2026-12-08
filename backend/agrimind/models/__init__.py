@@ -55,6 +55,7 @@ from agrimind.models.enterprise_governance import DataQualityCheckRun, SlaBreach
 from agrimind.models.mobile_field import FieldQuickCapture, MobileFieldSyncBatch
 from agrimind.models.carbon_ledger import CarbonCreditBatch, CarbonPracticeLog
 from agrimind.models.field_operations import FieldTask, HarvestReadinessCheck
+from agrimind.models.quality_grading import GrainQualityAssay, ProcessingBatchRun
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -170,4 +171,6 @@ __all__ = [
     "CarbonCreditBatch",
     "FieldTask",
     "HarvestReadinessCheck",
+    "GrainQualityAssay",
+    "ProcessingBatchRun",
 ]

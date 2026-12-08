@@ -28,6 +28,7 @@ from agrimind.api.operations import operations_bp
 from agrimind.api.plots import plots_bp
 from agrimind.api.precision import precision_bp
 from agrimind.api.profile import profile_bp
+from agrimind.api.quality_grading import quality_bp
 from agrimind.api.schemes import schemes_bp
 from agrimind.api.soil import soil_bp
 from agrimind.api.sustainability import sustainability_bp
@@ -131,5 +132,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(enterprise_ops_bp, url_prefix="/api/v1/reports")
     app.register_blueprint(sustainability_bp, url_prefix="/api/v1/sustainability")
     app.register_blueprint(operations_bp, url_prefix="/api/v1/operations")
+    app.register_blueprint(quality_bp, url_prefix="/api/v1/quality")
 
     return app

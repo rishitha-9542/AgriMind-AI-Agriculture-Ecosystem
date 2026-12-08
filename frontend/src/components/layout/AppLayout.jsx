@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  Award,
   BarChart3,
   Bell,
   CalendarCheck2,
@@ -105,6 +106,12 @@ export default function AppLayout() {
       label: 'Contracts & Mandi',
       icon: Handshake,
       show: hasPermission('marketplace:read'),
+    },
+    {
+      to: '/marketplace/quality',
+      label: 'Quality Grading',
+      icon: Award,
+      show: hasPermission('quality:read'),
     },
     { to: '/finance', label: 'Farm Finance', icon: Wallet, show: hasPermission('finance:read') },
     { to: '/finance/forecast', label: 'Cashflow Planner', icon: TrendingUp, show: hasPermission('finance:read') },
