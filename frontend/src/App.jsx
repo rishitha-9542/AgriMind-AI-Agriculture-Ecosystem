@@ -15,6 +15,7 @@ import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminRolesPage from './pages/admin/AdminRolesPage';
 import AdminAuditLogsPage from './pages/admin/AdminAuditLogsPage';
 import CropRecommendationPage from './pages/ai/CropRecommendationPage';
+import CropRotationPage from './pages/ai/CropRotationPage';
 import DiseaseDetectionPage from './pages/ai/DiseaseDetectionPage';
 import AiModelsPage from './pages/ai/AiModelsPage';
 import SoilManagementPage from './pages/soil/SoilManagementPage';
@@ -51,6 +52,7 @@ export default function App() {
 
               <Route element={<ProtectedRoute requiredPermission="ai:predict" />}>
                 <Route path="/ai/crop-advisor" element={<CropRecommendationPage />} />
+                <Route path="/ai/crop-rotation" element={<CropRotationPage />} />
                 <Route path="/ai/disease-scanner" element={<DiseaseDetectionPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="soil:read" />}>

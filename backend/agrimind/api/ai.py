@@ -9,11 +9,15 @@ from agrimind.common.decorators import auth_required, get_current_user, permissi
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import get_pagination_params
 from agrimind.schemas.ai_schemas import CropRecommendSchema
+from agrimind.schemas.crop_rotation_schemas import RotationPlanCreateSchema, YieldSimulationSchema
 from agrimind.services.ai_prediction_service import AIPredictionService
 from agrimind.services.ai_registry_service import AIModelRegistryService
+from agrimind.services.crop_rotation_service import CropRotationService
 
 ai_bp = Blueprint("ai", __name__)
 crop_recommend_schema = CropRecommendSchema()
+rotation_plan_schema = RotationPlanCreateSchema()
+yield_sim_schema = YieldSimulationSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -119,3 +123,52 @@ def get_leaf_image(filename: str):
     if not (leaf_dir / safe_name).is_file():
         raise ApiError("Leaf image not found.", status_code=404, code="IMAGE_NOT_FOUND")
     return send_from_directory(leaf_dir, safe_name)
+
+
+@ai_bp.post("/rotation/recommend-sequence")
+@permissions_required("ai:predict")
+def recommend_rotation_sequence():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    plot_id = body.get("plot_id")
+    if not isinstance(plot_id, int) or plot_id < 1:
+        raise ApiError("Valid plot_id is required.", status_code=400, code="INVALID_PLOT")
+    data = CropRotationService.recommend_sequence_for_plot(user, plot_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@ai_bp.get("/rotation/plans")
+@permissions_required("ai:history_read")
+def list_rotation_plans():
+    user = get_current_user()
+    items = CropRotationService.list_plans(
+        user, farm_id=_parse_int_arg("farm_id"), plot_id=_parse_int_arg("plot_id")
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@ai_bp.post("/rotation/plans")
+@permissions_required("ai:predict")
+def create_rotation_plan():
+    user = get_current_user()
+    payload = rotation_plan_schema.load(request.get_json(silent=True) or {})
+    record = CropRotationService.create_plan(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@ai_bp.post("/rotation/plans/<int:plan_id>/activate")
+@permissions_required("ai:predict")
+def activate_rotation_plan(plan_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    apply_first = bool(body.get("apply_first_crop", True))
+    record = CropRotationService.activate_plan(user, plan_id, apply_first_crop=apply_first)
+    return jsonify({"status": "ok", "data": record}), 200
+
+
+@ai_bp.post("/rotation/simulate-yield")
+@permissions_required("ai:predict")
+def simulate_crop_yield():
+    payload = yield_sim_schema.load(request.get_json(silent=True) or {})
+    data = CropRotationService.simulate_yield(payload)
+    return jsonify({"status": "ok", "data": data}), 200
