@@ -61,6 +61,7 @@ from agrimind.models.ai_monitoring import (
     AiRecommendationFeedback,
     CropYieldForecast,
     MLModelHealthSnapshot,
+    ModelDriftReport,
 )
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
@@ -183,4 +184,5 @@ __all__ = [
     "CropYieldForecast",
     "AiRecommendationFeedback",
     "AgronomicAnomalyFlag",
+    "ModelDriftReport",
 ]
