@@ -82,14 +82,16 @@ class ProductionConfig(BaseConfig):
 
 def validate_production_config(app_config) -> None:
     """Fail fast on insecure defaults when running under ProductionConfig."""
-    if not app_config.get("SQLALCHEMY_DATABASE_URI"):
+    placeholder_values = {"", "false", "true", "changeme", "secret", "password", "default"}
+    db_uri = str(app_config.get("SQLALCHEMY_DATABASE_URI") or "").strip()
+    if not db_uri or db_uri.lower() in placeholder_values:
         raise RuntimeError("DATABASE_URL must be configured in production.")
 
-    secret = app_config.get("SECRET_KEY", "")
-    jwt_secret = app_config.get("JWT_SECRET_KEY", "")
-    if not secret or secret == DEV_DEFAULT_SECRET or len(secret) < 32:
+    secret = str(app_config.get("SECRET_KEY") or "").strip()
+    jwt_secret = str(app_config.get("JWT_SECRET_KEY") or "").strip()
+    if secret.lower() in placeholder_values or secret == DEV_DEFAULT_SECRET or len(secret) < 32:
         raise RuntimeError("SECRET_KEY must be set to a strong 32+ character secret in production.")
-    if not jwt_secret or jwt_secret == DEV_DEFAULT_JWT_SECRET or len(jwt_secret) < 32:
+    if jwt_secret.lower() in placeholder_values or jwt_secret == DEV_DEFAULT_JWT_SECRET or len(jwt_secret) < 32:
         raise RuntimeError("JWT_SECRET_KEY must be set to a strong 32+ character secret in production.")
 
 
