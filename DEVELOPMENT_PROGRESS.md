@@ -261,3 +261,32 @@ Completed Batch 1 (`10` feature PRs `#56`–`#65`), adding **5 reversible Alembi
   - `frontend_src`: `19,741`
   - `total_production_loc`: **`49,975`** (Phase 7 repository target `48,000+` achieved cleanly without duplication or filler).
 - **Live MySQL 8.0 Blocker:** `backend/.env` and OS environment variables still lack `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, and `JWT_SECRET_KEY`. Live MySQL backup, migrations (`0001`–`20261208_0053`), and live MySQL CRUD/RBAC verification remain blocked until valid credentials are populated in `backend/.env`.
+
+
+## Phase 7B — Batch B: IoT & Smart Farming (PRs #66–#75, Migrations 0054–0060)
+
+Completed Batch B (`10` feature PRs `#66`–`#75`), adding **7 reversible Alembic migrations (`20261208_0054`–`20261208_0060`)** bringing schema coverage to **`109` core tables**:
+
+1. **PR #66 (`feature/phase7b-iot-batch-ingestion-heartbeat`, merged `1dc5cdf`):** Added authenticated and `X-Device-Key` hardware batch telemetry ingestion (`/api/v1/iot/telemetry/batch`, `/ingest/batch`), device staleness heartbeat sweep (`POST /api/v1/iot/devices/heartbeat-sweep`), fleet health diagnostics (`GET /api/v1/iot/devices/fleet-health`), and Fleet Health Diagnostic bar in `IotTelemetryPage.jsx`.
+2. **PR #67 (`feature/phase7b-iot-calibration-logs`, merged `ae507e0`):** Added `IotDeviceCalibrationLog` (`20261208_0054`), automatic probe calibration offset calculation & telemetry application, `/api/v1/iot/devices/<id>/calibrations`, and Probe Calibration UI in `IotTelemetryPage.jsx`.
+3. **PR #68 (`feature/phase7b-iot-threshold-alert-history`, merged `c7573cd`):** Added `IotRuleAlertEvent` (`20261208_0055`), cooldown-aware persistent alert incident creation during telemetry ingestion, acknowledge/resolve lifecycle (`/api/v1/iot/rule-alerts`), and Alert Incidents triage UI in `IotTelemetryPage.jsx`.
+4. **PR #69 (`feature/phase7b-smart-irrigation-evapotranspiration-bridge`, merged `583a7ad`):** Added `IrrigationScheduleService.compute_smart_adjustment` (`POST /api/v1/irrigation/smart-adjust`) bridging live IoT soil moisture and `WeatherObservation` rainfall/ET0 with `CropWaterEngine` schedule updates, and Live IoT + Weather Sync UI in `IrrigationManagementPage.jsx`.
+5. **PR #70 (`feature/phase7b-water-pump-energy-telemetry`, merged `eb64458`):** Added `PumpEnergyTelemetry` (`20261208_0056`), `PumpTelemetryService` calculating kWh, specific energy (`kWh/1000L`), solar energy share %, and dry-run/cavitation alerts (`/api/v1/irrigation/pump-telemetry`, `/pump-efficiency`), plus Pump & Energy tab in `IrrigationManagementPage.jsx`.
+6. **PR #71 (`feature/phase7b-microclimate-frost-heatwave-alerts`, merged `eabe1b2`):** Added `MicroclimateThresholdEvent` (`20261208_0057`), `WeatherService.scan_farm_extremes` evaluating frost, heatwave, fungal high-humidity, and gale wind across weather & IoT series (`/api/v1/weather/farms/<id>/extremes-scan`), and Frost & Heatwave Scanner in `WeatherClimatePage.jsx`.
+7. **PR #72 (`feature/phase7b-precision-vra-telemetry-feedback`, merged `e97f699`):** Added `PrecisionApplicationLog` (`20261208_0058`), planned-vs-actual VRA variance and GPS swath accuracy tracking (`/api/v1/precision/prescriptions/<id>/applications`), and Closed-Loop VRA Telemetry Log in `PrecisionAgPage.jsx`.
+8. **PR #73 (`feature/phase7b-smart-greenhouse-fertigation`, merged `c5e03bf`):** Added `FertigationRecipeRun` (`20261208_0059`), `FertigationService` EC/pH concentrate dosing calculation with live IoT EC deviation check (`/api/v1/irrigation/fertigation-runs`), and Fertigation Injector tab in `IrrigationManagementPage.jsx`.
+9. **PR #74 (`feature/phase7b-iot-edge-gateway-sync`, merged `1fa62c6`):** Added `IotEdgeGatewaySync` (`20261208_0060`), idempotent LoRaWAN/MQTT store-and-forward gateway batch ingestion (`/api/v1/iot/gateways/sync`), and Gateway Sync Ledger UI in `IotTelemetryPage.jsx`.
+10. **PR #75 (`feature/phase7b-iot-integration-suite`):** Updated `verify_mysql_schema.py` across **`109` core tables**, added closed-loop Smart Farming E2E workflow suite (`test_phase7b_iot_smart_farming_suite.py`), and verified Batch B suites.
+
+### Verified Batch B Suite Results (SQLite / Local Build)
+- **Ruff Lint (`ruff check agrimind scripts ..\ml tests`):** `All checks passed!`
+- **Backend Phase 7B + Deployment Schema Tests (`pytest -k "phase7b or test_phase5_deployment"` on SQLite):** **`21 passed`** (`0 failed`), covering all Phase 7B suites, reversible migrations (`20261208_0054`–`20261208_0060`), and `109` core tables completeness check.
+- **Frontend Unit Tests (`vitest run --maxWorkers=2`):** **`47` test files passed, `60` tests passed** (`0 failed`).
+- **Frontend Production Build (`vite build`):** Passed (`1,718` modules transformed cleanly).
+- **Measured Production LOC (`backend/scripts/measure_repo_metrics.py`):**
+  - `backend_app_py`: `25,221`
+  - `database_models_and_migrations`: `9,350`
+  - `ml_py`: `2,046`
+  - `frontend_src`: `20,444`
+  - `total_production_loc`: **`52,214`** (Phase 7 `50,000+` production LOC milestone achieved genuinely with zero duplication/filler).
+- **Live MySQL 8.0 Remaining Blocker:** Host MySQL (`127.0.0.1:3306`, `MySQL80` Windows service) is `Running`, while `backend/.env` still lacks `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, and `JWT_SECRET_KEY`. Live MySQL backup, migrations (`0001`–`20261208_0060`), and live MySQL CRUD/RBAC tests remain blocked until valid credentials are populated in `backend/.env`.

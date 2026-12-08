@@ -114,6 +114,14 @@ EXPECTED_CORE_TABLES = {
     "ai_recommendation_feedbacks",
     "agronomic_anomaly_flags",
     "model_drift_reports",
+    # Phase 7B IoT & Smart Farming tables (migrations 20261208_0054 .. 20261208_0060)
+    "iot_device_calibration_logs",
+    "iot_rule_alert_events",
+    "pump_energy_telemetry",
+    "microclimate_threshold_events",
+    "precision_application_logs",
+    "fertigation_recipe_runs",
+    "iot_edge_gateway_syncs",
 }
 
 
