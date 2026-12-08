@@ -7,4 +7,13 @@ export const financeForecastApi = {
   runScenario: (forecastId, payload) =>
     apiClient.post(`/finance/forecasts/${forecastId}/scenarios`, payload).then((r) => r.data.data),
   deleteForecast: (id) => apiClient.delete(`/finance/forecasts/${id}`).then((r) => r.data.data),
+  listPolicies: (params = {}) =>
+    apiClient.get('/finance/insurance/policies', { params }).then((r) => r.data.data.items),
+  createPolicy: (payload) => apiClient.post('/finance/insurance/policies', payload).then((r) => r.data.data),
+  checkParametric: (policyId) =>
+    apiClient.get(`/finance/insurance/policies/${policyId}/parametric-check`).then((r) => r.data.data),
+  listClaims: (params = {}) => apiClient.get('/finance/insurance/claims', { params }).then((r) => r.data.data.items),
+  fileClaim: (payload) => apiClient.post('/finance/insurance/claims', payload).then((r) => r.data.data),
+  transitionClaim: (claimId, payload) =>
+    apiClient.post(`/finance/insurance/claims/${claimId}/transition`, payload).then((r) => r.data.data),
 };

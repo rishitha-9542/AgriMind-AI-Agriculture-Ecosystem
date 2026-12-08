@@ -16,7 +16,13 @@ from agrimind.schemas.finance_schemas import (
     FinanceTransactionUpdateSchema,
 )
 from agrimind.schemas.finance_forecast_schemas import ForecastGenerateSchema, ForecastScenarioCreateSchema
+from agrimind.schemas.crop_insurance_schemas import (
+    InsuranceClaimCreateSchema,
+    InsuranceClaimTransitionSchema,
+    InsurancePolicyCreateSchema,
+)
 from agrimind.services.cashflow_forecast_service import CashflowForecastService
+from agrimind.services.crop_insurance_service import CropInsuranceService
 from agrimind.services.finance_credit_service import FinanceCreditService
 from agrimind.services.finance_service import FinanceService
 
@@ -29,6 +35,9 @@ repayment_schema = FarmLoanRepaymentSchema()
 breakeven_schema = BreakEvenAnalysisSchema()
 forecast_gen_schema = ForecastGenerateSchema()
 scenario_create_schema = ForecastScenarioCreateSchema()
+policy_create_schema = InsurancePolicyCreateSchema()
+claim_create_schema = InsuranceClaimCreateSchema()
+claim_transition_schema = InsuranceClaimTransitionSchema()
 
 
 def _parse_int_arg(name: str) -> int | None:
@@ -218,3 +227,56 @@ def delete_cashflow_forecast(forecast_id: int):
     user = get_current_user()
     CashflowForecastService.delete_forecast(user, forecast_id)
     return jsonify({"status": "ok", "data": {"deleted": True, "id": forecast_id}}), 200
+
+
+@finance_bp.get("/insurance/policies")
+@permissions_required("finance:read")
+def list_insurance_policies():
+    user = get_current_user()
+    items = CropInsuranceService.list_policies(user, farm_id=_parse_int_arg("farm_id"))
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@finance_bp.post("/insurance/policies")
+@permissions_required("finance:manage")
+def create_insurance_policy():
+    user = get_current_user()
+    payload = policy_create_schema.load(request.get_json(silent=True) or {})
+    record = CropInsuranceService.create_policy(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@finance_bp.get("/insurance/policies/<int:policy_id>/parametric-check")
+@permissions_required("finance:read")
+def parametric_insurance_check(policy_id: int):
+    user = get_current_user()
+    data = CropInsuranceService.check_parametric_trigger(user, policy_id)
+    return jsonify({"status": "ok", "data": data}), 200
+
+
+@finance_bp.get("/insurance/claims")
+@permissions_required("finance:read")
+def list_insurance_claims():
+    user = get_current_user()
+    items = CropInsuranceService.list_claims(
+        user, farm_id=_parse_int_arg("farm_id"), policy_id=_parse_int_arg("policy_id")
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@finance_bp.post("/insurance/claims")
+@permissions_required("finance:manage")
+def file_insurance_claim():
+    user = get_current_user()
+    payload = claim_create_schema.load(request.get_json(silent=True) or {})
+    record = CropInsuranceService.file_claim(user, payload)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@finance_bp.post("/insurance/claims/<int:claim_id>/transition")
+@permissions_required("finance:manage")
+def transition_insurance_claim(claim_id: int):
+    user = get_current_user()
+    payload = claim_transition_schema.load(request.get_json(silent=True) or {})
+    record = CropInsuranceService.transition_claim(user, claim_id, payload)
+    return jsonify({"status": "ok", "data": record}), 200

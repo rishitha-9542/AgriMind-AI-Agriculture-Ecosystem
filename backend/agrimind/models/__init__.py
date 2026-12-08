@@ -41,6 +41,7 @@ from agrimind.models.disease_intelligence import DiseaseOutbreakAlert, Preventiv
 from agrimind.models.precision_ag import PlotGeoZone, VariableRatePrescription
 from agrimind.models.field_scouting import ScoutingMission, ScoutingObservation
 from agrimind.models.finance_forecast import FinancialForecast, ForecastScenario
+from agrimind.models.crop_insurance import CropInsurancePolicy, InsuranceClaim
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -134,4 +135,6 @@ __all__ = [
     "ScoutingObservation",
     "FinancialForecast",
     "ForecastScenario",
+    "CropInsurancePolicy",
+    "InsuranceClaim",
 ]

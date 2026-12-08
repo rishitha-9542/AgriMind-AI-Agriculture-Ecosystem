@@ -186,3 +186,19 @@ After Phase 5 security, workflow, and deployment readiness PRs (`#26`–`#28`), 
   - `frontend_src`: `10,822`
   - `total_production_loc`: `27,422` (**`+11,447` genuine production LOC** over Phase 3 baseline `15,975`; still **`13,553` LOC** short of the `+25,000` / `40,975` stretch target, intentionally without artificial bloat or duplicated filler code)
 - **Live MySQL 8.0 Current Blocker:** Host MySQL (`127.0.0.1:3306`) is reachable, and an earlier check in this session applied/verified migrations `0001`–`20261207_0022` (`46` tables) before PRs `#29`–`#34`; however, `backend/.env`, `DATABASE_URL`, and `TEST_DATABASE_URL` are currently absent on disk and in Windows environment scopes, so pre-migration backup, migrations `20261207_0023`–`20261207_0028`, and live MySQL CRUD/RBAC tests against `agrimind_test_db` remain pending until `backend/.env` is configured.
+
+
+## Phase 6 — Mid-Phase Milestone Snapshot (PRs #35–#44)
+
+Continuing sequentially from `399d43ccba86d0b906ff5a3acce5442da66deb39` (`27,422` baseline production LOC), 10 meaningful Phase 6 feature PRs have been implemented (`#35`–`#44`):
+
+1. **PR #35 (`feature/phase6-iot-device-registry`):** `IotDevice`, `IotSensorReading`, `IotAlertRule` (`20261208_0029`), hardware `X-Device-Key` ingestion, spike anomaly detection, CSV export, and React `/iot` Telemetry Hub.
+2. **PR #36 (`feature/phase6-iot-field-automation`):** `IotAutomationTrigger`, `IotAutomationExecution` (`20261208_0030`), cooldown guards, dry-run simulation, and automated `WaterConsumptionLog` dispatch bridge.
+3. **PR #37 (`feature/phase6-weather-observations-advisories`):** `WeatherObservation`, `WeatherAdvisory` (`20261208_0031`), Hargreaves `ET0`/`GDD`/spray-window engine, IoT node sync, and React `/weather` Climate Risk Center.
+4. **PR #38 (`feature/phase6-climate-resilience-planning`):** `ClimateRiskAssessment`, `ClimateContingencyPlan` (`20261208_0032`), multi-hazard scoring (`WaterSourceBudget` headroom), and hazard contingency playbooks.
+5. **PR #39 (`feature/phase6-crop-rotation-yield-intelligence`):** `CropRotationPlan`, `CropRotationSeason` (`20261208_0033`), `ml/inference/rotation_planner.py`, live `SoilTest` NPK baseline loader, and React `/ai/crop-rotation`.
+6. **PR #40 (`feature/phase6-disease-outbreak-prevention`):** `DiseaseOutbreakAlert`, `PreventiveSprayProtocol` (`20261208_0034`), `ml/inference/disease_intelligence.py`, district outbreak scan, FRAC non-repeating calendars, and React `/ai/disease-outbreaks`.
+7. **PR #41 (`feature/phase6-precision-geospatial-zones`):** `PlotGeoZone`, `VariableRatePrescription` (`20261208_0035`), Shoelace geodesic polygon calculator, VRA fertilizer prescription map generator, GeoJSON export, and React `/precision-ag`.
+8. **PR #42 (`feature/phase6-field-scouting-missions`):** `ScoutingMission`, `ScoutingObservation` (`20261208_0036`), zone-linked GPS observation logging, agronomist signoff lifecycle, and scouting heat analytics.
+9. **PR #43 (`feature/phase6-cashflow-forecasting`):** `FinancialForecast`, `ForecastScenario` (`20261208_0037`), working-capital trajectory integrating `FarmLoan` EMIs & `CropRotationPlan` budgets, DSCR stress simulator, and React `/finance/forecast`.
+10. **PR #44 (`feature/phase6-crop-insurance-claims`):** `CropInsurancePolicy`, `InsuranceClaim` (`20261208_0038`), parametric rainfall-deficit verification against `WeatherObservation`, auto-settlement to `FinanceTransaction`, and React `/finance/insurance`.
