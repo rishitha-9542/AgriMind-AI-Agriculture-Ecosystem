@@ -72,6 +72,7 @@ from agrimind.models.enterprise_metering import TenantUsageSnapshot
 from agrimind.models.enterprise_governance import DataQualityCheckRun, SlaBreachIncident
 from agrimind.models.mobile_field import FieldQuickCapture, MobileFieldSyncBatch
 from agrimind.models.carbon_ledger import CarbonCreditBatch, CarbonPracticeLog
+from agrimind.models.carbon_transfer import CarbonCreditTransfer
 from agrimind.models.field_operations import FieldTask, HarvestReadinessCheck
 from agrimind.models.quality_grading import GrainQualityAssay, ProcessingBatchRun
 from agrimind.models.ai_monitoring import (
@@ -206,6 +207,7 @@ __all__ = [
     "FieldQuickCapture",
     "CarbonPracticeLog",
     "CarbonCreditBatch",
+    "CarbonCreditTransfer",
     "FieldTask",
     "HarvestReadinessCheck",
     "GrainQualityAssay",

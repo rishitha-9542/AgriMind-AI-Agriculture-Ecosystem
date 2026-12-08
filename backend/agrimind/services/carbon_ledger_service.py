@@ -297,3 +297,125 @@ class CarbonLedgerService:
         scorecard["farm_id"] = farm.id
         scorecard["farm_name"] = farm.name
         return scorecard
+
+    @staticmethod
+    def list_transfers(user, farm_id: int | None = None, batch_id: int | None = None) -> list[dict]:
+        from agrimind.models.carbon_transfer import CarbonCreditTransfer
+
+        accessible = IotService._accessible_farm_ids(user)
+        q = CarbonCreditTransfer.query
+        if farm_id is not None:
+            farm = db.session.get(Farm, farm_id)
+            if not farm:
+                raise ApiError("Farm not found.", status_code=404, code="NOT_FOUND")
+            FarmService._ensure_farm_read_access(user, farm)
+            q = q.filter(CarbonCreditTransfer.farm_id == farm_id)
+        elif accessible is not None:
+            q = q.filter(CarbonCreditTransfer.farm_id.in_(accessible)) if accessible else q.filter(False)
+        if batch_id is not None:
+            q = q.filter(CarbonCreditTransfer.batch_id == int(batch_id))
+        return [row.to_dict() for row in q.order_by(CarbonCreditTransfer.transferred_at.desc()).all()]
+
+    @staticmethod
+    def allocate_credit_tranche(user, batch_id: int, payload: dict) -> dict:
+        from agrimind.models.carbon_transfer import CarbonCreditTransfer
+
+        batch = db.session.get(CarbonCreditBatch, batch_id)
+        if not batch:
+            raise ApiError("Carbon credit batch not found.", status_code=404, code="NOT_FOUND")
+        FarmService._ensure_farm_write_access(user, batch.farm)
+        if batch.status == "retired":
+            raise ApiError("Carbon credit batch has already been fully retired.", status_code=409, code="ALREADY_RETIRED")
+
+        buyer = str(payload.get("buyer_entity") or "").strip()
+        if not buyer:
+            raise ApiError("buyer_entity is required to allocate credits.", status_code=400, code="VALIDATION_ERROR")
+
+        prior_transfers = CarbonCreditTransfer.query.filter_by(batch_id=batch.id).all()
+        already_allocated = round(sum(float(t.tonnes_transferred) for t in prior_transfers), 4)
+        remaining = round(float(batch.net_credits_tco2e) - already_allocated, 4)
+
+        tonnes = float(payload.get("tonnes_transferred") or 0.0)
+        if tonnes <= 0:
+            raise ApiError("tonnes_transferred must be positive.", status_code=400, code="VALIDATION_ERROR")
+        if tonnes > remaining + 1e-6:
+            raise ApiError(
+                f"Requested {tonnes} tCO2e exceeds remaining unallocated credits ({remaining} tCO2e).",
+                status_code=400,
+                code="EXCEEDS_AVAILABLE_CREDITS",
+            )
+
+        unit_price = float(payload.get("unit_price_inr") or batch.unit_price_inr or DEFAULT_CREDIT_PRICE_INR)
+        consideration = round(tonnes * unit_price, 2)
+        transfer_code = f"CRBX-{uuid.uuid4().hex[:8].upper()}"
+        now = utcnow()
+        cert_hash = CarbonLedgerService._compute_certificate_hash(
+            {
+                "transfer_code": transfer_code,
+                "serial_number": batch.serial_number,
+                "buyer_entity": buyer,
+                "tonnes": round(tonnes, 4),
+                "transferred_at": now.isoformat(),
+            }
+        )
+
+        finance_tx_id = None
+        if payload.get("record_revenue", True):
+            tx = FinanceTransaction(
+                farm_id=batch.farm_id,
+                recorded_by_id=user.id,
+                ledger_code=f"FIN-CRBX-{uuid.uuid4().hex[:6].upper()}",
+                entry_type="income",
+                category="subsidy",
+                amount=consideration,
+                transaction_date=now.date(),
+                payment_method="bank_transfer",
+                counterparty=buyer[:150],
+                reference_no=transfer_code,
+                description=f"Carbon credit tranche {transfer_code} from {batch.serial_number} ({tonnes:.2f} tCO2e)",
+            )
+            db.session.add(tx)
+            db.session.flush()
+            finance_tx_id = tx.id
+
+        transfer = CarbonCreditTransfer(
+            batch_id=batch.id,
+            farm_id=batch.farm_id,
+            executed_by_id=user.id,
+            transfer_code=transfer_code,
+            buyer_entity=buyer[:160],
+            tonnes_transferred=round(tonnes, 4),
+            unit_price_inr=round(unit_price, 2),
+            total_consideration_inr=consideration,
+            registry_certificate_hash=cert_hash,
+            finance_tx_id=finance_tx_id,
+            transferred_at=now,
+        )
+        db.session.add(transfer)
+
+        remaining_after = round(remaining - tonnes, 4)
+        if remaining_after <= 0.0001:
+            batch.status = "retired"
+            batch.buyer_entity = buyer[:160]
+            batch.retired_at = now
+        else:
+            batch.status = "partially_allocated"
+
+        db.session.flush()
+        AuditService.log(
+            "sustainability.carbon_tranche_allocated",
+            "carbon_credit_transfer",
+            entity_id=str(transfer.id),
+            actor=user,
+            details={
+                "transfer_code": transfer_code,
+                "buyer_entity": buyer,
+                "tonnes_transferred": round(tonnes, 4),
+                "remaining_after": max(0.0, remaining_after),
+            },
+        )
+        db.session.commit()
+        res = transfer.to_dict()
+        res["remaining_batch_tco2e"] = max(0.0, remaining_after)
+        res["batch_status"] = batch.status
+        return res

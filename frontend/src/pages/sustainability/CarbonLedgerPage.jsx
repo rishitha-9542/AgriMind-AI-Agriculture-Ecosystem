@@ -32,6 +32,8 @@ export default function CarbonLedgerPage() {
   const [selectedFarmId, setSelectedFarmId] = useState('');
   const [practices, setPractices] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [transfers, setTransfers] = useState([]);
+  const [trancheTonnes, setTrancheTonnes] = useState('1.0');
   const [scorecard, setScorecard] = useState(null);
 
   const [form, setForm] = useState({
@@ -55,14 +57,16 @@ export default function CarbonLedgerPage() {
       if (activeId && !farmIdParam) setSelectedFarmId(activeId);
 
       const qs = activeId ? `?farm_id=${activeId}` : '';
-      const [pracRes, batchRes, scoreRes] = await Promise.all([
+      const [pracRes, batchRes, scoreRes, xferRes] = await Promise.all([
         apiClient.get(`/sustainability/carbon/practices${qs}`),
         apiClient.get(`/sustainability/carbon/batches${qs}`),
         activeId ? apiClient.get(`/sustainability/carbon/scorecard/${activeId}`) : Promise.resolve({ data: { data: null } }),
+        Promise.resolve(apiClient.get(`/sustainability/carbon/transfers${qs}`)).catch(() => null),
       ]);
       setPractices(pracRes.data?.data?.items || []);
       setBatches(batchRes.data?.data?.items || []);
       setScorecard(scoreRes.data?.data || null);
+      setTransfers(xferRes?.data?.data?.items || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load soil carbon & regenerative ledger.'));
     } finally {
@@ -136,6 +140,27 @@ export default function CarbonLedgerPage() {
       await loadWorkspace(selectedFarmId);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to retire carbon batch.'));
+    }
+  };
+
+  const handleAllocateTranche = async (batchId) => {
+    setError('');
+    setStatusMessage('');
+    try {
+      const res = await apiClient.post(`/sustainability/carbon/batches/${batchId}/allocate`, {
+        buyer_entity: buyerName,
+        tonnes_transferred: Number(trancheTonnes),
+        record_revenue: true,
+      });
+      const tr = res.data?.data;
+      setStatusMessage(
+        `Allocated ${tr?.tonnes_transferred} tCO2e (${tr?.transfer_code}) to ${buyerName} — ₹${Number(
+          tr?.total_consideration_inr || 0
+        ).toLocaleString()}.`
+      );
+      await loadWorkspace(selectedFarmId);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to allocate buyer carbon credit tranche.'));
     }
   };
 
@@ -354,12 +379,52 @@ export default function CarbonLedgerPage() {
                     </p>
                   </div>
                   {canManage && b.status !== 'retired' && (
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => handleRetireBatch(b.id)}>
-                      Retire Credits
-                    </button>
+                    <div className="btn-row" style={{ alignItems: 'center' }}>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0.1"
+                        aria-label={`Tranche tonnes for ${b.serial_number}`}
+                        value={trancheTonnes}
+                        onChange={(e) => setTrancheTonnes(e.target.value)}
+                        style={{ maxWidth: '90px' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => handleAllocateTranche(b.id)}
+                      >
+                        Allocate Buyer Tranche
+                      </button>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleRetireBatch(b.id)}>
+                        Retire Credits
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {transfers.length > 0 && (
+            <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>
+              <h4>Buyer Registry Tranche Transfers ({transfers.length})</h4>
+              <div className="list-stack" style={{ marginTop: '0.5rem' }}>
+                {transfers.map((tx) => (
+                  <div key={tx.id} className="list-row-card">
+                    <div className="list-row-main">
+                      <strong>
+                        {tx.transfer_code} — {tx.buyer_entity}
+                      </strong>
+                      <p className="muted">
+                        Batch {tx.batch_serial_number} · {tx.tonnes_transferred} tCO2e · ₹
+                        {Number(tx.total_consideration_inr).toLocaleString()} · Cert:{' '}
+                        <code>{String(tx.registry_certificate_hash || '').slice(0, 12)}…</code>
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
