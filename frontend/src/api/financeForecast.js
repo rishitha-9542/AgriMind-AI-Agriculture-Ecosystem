@@ -16,4 +16,6 @@ export const financeForecastApi = {
   fileClaim: (payload) => apiClient.post('/finance/insurance/claims', payload).then((r) => r.data.data),
   transitionClaim: (claimId, payload) =>
     apiClient.post(`/finance/insurance/claims/${claimId}/transition`, payload).then((r) => r.data.data),
+  runFarmParametricAudit: (farmId, payload = {}) =>
+    apiClient.post(`/finance/insurance/farms/${farmId}/parametric-audit`, payload).then((r) => r.data.data),
 };

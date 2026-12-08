@@ -21,6 +21,7 @@ export default function CropInsurancePage() {
   const [policies, setPolicies] = useState([]);
   const [claims, setClaims] = useState([]);
   const [parametricReport, setParametricReport] = useState(null);
+  const [farmAudit, setFarmAudit] = useState(null);
 
   const [policyForm, setPolicyForm] = useState({
     insurer_name: 'AIC India Ltd',
@@ -163,6 +164,29 @@ export default function CropInsurancePage() {
     }
   };
 
+  const handleRunFarmAudit = async (autoFile = false) => {
+    if (!selectedFarmId) return;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const audit = await financeForecastApi.runFarmParametricAudit(selectedFarmId, { auto_file_claims: autoFile });
+      setFarmAudit(audit);
+      setSuccess(
+        `Parametric audit scanned ${audit.policies_scanned} policies: ${audit.triggered_count} triggered${
+          audit.auto_filed_claims?.length ? `, ${audit.auto_filed_claims.length} claims auto-filed` : ''
+        }.`
+      );
+      if (autoFile && audit.auto_filed_claims?.length) {
+        await loadWorkspace();
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to run farm parametric insurance audit.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (loading && policies.length === 0 && farms.length === 0) {
     return <LoadingState message="Loading Crop Insurance & Parametric Claim Center..." />;
   }
@@ -194,6 +218,16 @@ export default function CropInsurancePage() {
               </option>
             ))}
           </select>
+          {canManage && selectedFarmId && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() => handleRunFarmAudit(true)}
+            >
+              <CloudLightning size={14} /> Run Farm Parametric Audit
+            </button>
+          )}
         </div>
       </div>
 
@@ -208,6 +242,17 @@ export default function CropInsurancePage() {
             · Computed Deficit: {parametricReport.computed_rainfall_deficit_pct}% (Threshold:{' '}
             {parametricReport.policy_trigger_threshold_pct}%) · Trigger Met:{' '}
             <strong>{parametricReport.parametric_trigger_met ? 'YES' : 'NO'}</strong>
+          </p>
+        </div>
+      )}
+
+      {farmAudit && (
+        <div className="card" style={{ borderLeft: '4px solid #0f766e', marginBottom: '1rem' }}>
+          <strong>Farm Parametric Insurance Audit — {farmAudit.farm_name}</strong>
+          <p className="muted-sm">
+            Policies Scanned: {farmAudit.policies_scanned} · Triggered Policies: {farmAudit.triggered_count} ·
+            Extreme Microclimate Events: {farmAudit.microclimate_extreme_events_count} · Auto-Filed Claims:{' '}
+            {farmAudit.auto_filed_claims?.length || 0}
           </p>
         </div>
       )}
