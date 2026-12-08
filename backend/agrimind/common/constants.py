@@ -55,6 +55,8 @@ ROLE_DEFINITIONS = {
             "notifications:manage",
             "reports:read",
             "reports:manage",
+            "carbon:read",
+            "carbon:manage",
         ],
     },
     "farmer": {
@@ -99,6 +101,8 @@ ROLE_DEFINITIONS = {
             "precision:manage",
             "notifications:read",
             "notifications:manage",
+            "carbon:read",
+            "carbon:manage",
         ],
     },
     "agronomist": {
@@ -135,6 +139,8 @@ ROLE_DEFINITIONS = {
             "precision:manage",
             "notifications:read",
             "notifications:manage",
+            "carbon:read",
+            "carbon:manage",
         ],
     },
     "field_officer": {
@@ -179,6 +185,8 @@ ROLE_DEFINITIONS = {
             "precision:manage",
             "notifications:read",
             "notifications:manage",
+            "carbon:read",
+            "carbon:manage",
         ],
     },
 }
@@ -366,6 +374,15 @@ ALL_ROLES = tuple(ROLE_DEFINITIONS.keys())
 ALL_PERMISSIONS = sorted({perm for cfg in ROLE_DEFINITIONS.values() for perm in cfg["permissions"]})
 
 SOIL_TYPES = ("Alluvial", "Black Cotton", "Clay", "Loamy", "Red", "Sandy", "Silty", "Peaty")
+CARBON_PRACTICE_TYPES = (
+    "no_till",
+    "cover_cropping",
+    "biochar_application",
+    "compost_mulching",
+    "agroforestry",
+    "drip_fertigation",
+)
+CARBON_BATCH_STATUSES = ("minted", "verified", "retired")
 IRRIGATION_TYPES = ("Drip", "Sprinkler", "Flood", "Rainfed", "Canal", "Borewell", "Manual")
 PLOT_STATUSES = ("active", "preparing", "fallow", "harvested")
 OWNERSHIP_TYPES = ("owned", "leased", "cooperative")

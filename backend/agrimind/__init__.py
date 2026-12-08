@@ -29,6 +29,7 @@ from agrimind.api.precision import precision_bp
 from agrimind.api.profile import profile_bp
 from agrimind.api.schemes import schemes_bp
 from agrimind.api.soil import soil_bp
+from agrimind.api.sustainability import sustainability_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
@@ -127,5 +128,6 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(precision_bp, url_prefix="/api/v1/precision")
     app.register_blueprint(notifications_bp, url_prefix="/api/v1/notifications")
     app.register_blueprint(enterprise_ops_bp, url_prefix="/api/v1/reports")
+    app.register_blueprint(sustainability_bp, url_prefix="/api/v1/sustainability")
 
     return app

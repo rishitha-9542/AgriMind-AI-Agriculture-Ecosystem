@@ -53,6 +53,7 @@ from agrimind.models.workflow_automation import AutomationExecutionLog, Automati
 from agrimind.models.enterprise_ops import GeneratedReportRun, OrganizationQuota, ReportDefinition
 from agrimind.models.enterprise_governance import DataQualityCheckRun, SlaBreachIncident
 from agrimind.models.mobile_field import FieldQuickCapture, MobileFieldSyncBatch
+from agrimind.models.carbon_ledger import CarbonCreditBatch, CarbonPracticeLog
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -164,4 +165,6 @@ __all__ = [
     "SlaBreachIncident",
     "MobileFieldSyncBatch",
     "FieldQuickCapture",
+    "CarbonPracticeLog",
+    "CarbonCreditBatch",
 ]
