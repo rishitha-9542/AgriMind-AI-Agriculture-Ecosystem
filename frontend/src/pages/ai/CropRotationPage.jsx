@@ -46,6 +46,9 @@ export default function CropRotationPage() {
     market_price_shift_pct: 0,
   });
   const [simResult, setSimResult] = useState(null);
+  const [yieldForecasts, setYieldForecasts] = useState([]);
+  const [yieldForm, setYieldForm] = useState({ crop_name: 'Wheat', irrigated: true });
+  const [latestForecast, setLatestForecast] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -56,12 +59,20 @@ export default function CropRotationPage() {
     setLoading(true);
     setError('');
     try {
-      const [plotsRes, plansRes] = await Promise.all([
+      const [plotsRes, plansRes, forecastsRes] = await Promise.all([
         apiClient.get('/plots', { params: { per_page: 50 } }).then((r) => r.data.data.items || []),
         aiRotationApi.listPlans(),
+        apiClient
+          .get('/ai/yield-forecasts')
+          .then((r) => r.data.data.items || [])
+          .catch(() => []),
       ]);
       setPlots(plotsRes);
       setPlans(plansRes || []);
+      setYieldForecasts(forecastsRes || []);
+      if (forecastsRes?.length > 0 && !latestForecast) {
+        setLatestForecast(forecastsRes[0]);
+      }
       if (plotsRes.length > 0 && !selectedPlotId) {
         setSelectedPlotId(String(plotsRes[0].id));
       }
@@ -155,6 +166,30 @@ export default function CropRotationPage() {
     }
   };
 
+  const handleGenerateYieldForecast = async (e) => {
+    e.preventDefault();
+    if (!selectedPlotId) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await apiClient.post('/ai/yield-forecasts', {
+        plot_id: Number(selectedPlotId),
+        crop_name: yieldForm.crop_name,
+        irrigated: yieldForm.irrigated,
+      });
+      const forecast = res.data.data;
+      setLatestForecast(forecast);
+      setYieldForecasts((prev) => [forecast, ...prev.filter((f) => f.id !== forecast.id)]);
+      setSuccess(
+        `Quantile yield forecast ready for ${forecast.crop_name}: P50 ${forecast.p50_kg_per_acre} kg/acre.`
+      );
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to generate quantile yield forecast.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (loading && plots.length === 0) {
     return <LoadingState message="Loading AI Multi-Season Rotation Planner..." />;
   }
@@ -206,6 +241,13 @@ export default function CropRotationPage() {
           onClick={() => setActiveTab('simulator')}
         >
           Yield & Price Sensitivity Simulator
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${activeTab === 'yield' ? 'active' : ''}`}
+          onClick={() => setActiveTab('yield')}
+        >
+          Quantile Yield Forecast (P10/P50/P90)
         </button>
       </div>
 
@@ -393,6 +435,123 @@ export default function CropRotationPage() {
                         <td>{row.total_tonnes}</td>
                         <td>₹{Number(row.projected_revenue).toLocaleString()}</td>
                         <td>₹{Number(row.projected_margin).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'yield' && (
+        <div className="split-grid">
+          <form className="card" onSubmit={handleGenerateYieldForecast}>
+            <h3>Multi-Factor Crop Yield Forecast (P10 / P50 / P90)</h3>
+            <p className="muted">
+              Combines latest plot soil nutrients, 30-day GDD &amp; rainfall window, and active disease outbreak penalties.
+            </p>
+            <div className="form-grid">
+              <label>
+                Plot *
+                <select
+                  required
+                  value={selectedPlotId}
+                  onChange={(e) => setSelectedPlotId(e.target.value)}
+                >
+                  <option value="">Select plot</option>
+                  {plots.map((pl) => (
+                    <option key={pl.id} value={pl.id}>
+                      {pl.name} ({pl.area_acres} acres)
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Target Crop *
+                <select
+                  value={yieldForm.crop_name}
+                  onChange={(e) => setYieldForm({ ...yieldForm, crop_name: e.target.value })}
+                >
+                  {CROP_OPTIONS.map((crop) => (
+                    <option key={crop} value={crop}>
+                      {crop}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Irrigation Mode
+                <select
+                  value={yieldForm.irrigated ? 'yes' : 'no'}
+                  onChange={(e) => setYieldForm({ ...yieldForm, irrigated: e.target.value === 'yes' })}
+                >
+                  <option value="yes">Irrigated</option>
+                  <option value="no">Rainfed</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={busy || !selectedPlotId}>
+              {busy ? 'Forecasting...' : 'Generate P10/P50/P90 Forecast'}
+            </button>
+          </form>
+
+          <div className="card">
+            <h3>Yield Quantile Band &amp; Risk Drivers</h3>
+            {!latestForecast ? (
+              <p className="muted">Run a forecast to view P10 downside, P50 expected, and P90 upside yield.</p>
+            ) : (
+              <>
+                <div className="stats-grid" style={{ marginBottom: '0.75rem' }}>
+                  <div className="card" style={{ padding: '0.75rem' }}>
+                    <div className="muted">P10 Conservative</div>
+                    <strong>{latestForecast.p10_kg_per_acre} kg/ac</strong>
+                  </div>
+                  <div className="card" style={{ padding: '0.75rem' }}>
+                    <div className="muted">P50 Expected</div>
+                    <strong>{latestForecast.p50_kg_per_acre} kg/ac</strong>
+                  </div>
+                  <div className="card" style={{ padding: '0.75rem' }}>
+                    <div className="muted">P90 Upside</div>
+                    <strong>{latestForecast.p90_kg_per_acre} kg/ac</strong>
+                  </div>
+                </div>
+                <p className="muted">
+                  Expected harvest: <strong>{latestForecast.p50_total_kg} kg</strong> | Est. P50 value:{' '}
+                  <strong>₹{Number(latestForecast.estimated_revenue_inr_p50).toLocaleString()}</strong> | Band ±
+                  {latestForecast.uncertainty_band_pct}%
+                </p>
+                {latestForecast.factors?.yield_gap_advice?.length > 0 && (
+                  <ul>
+                    {latestForecast.factors.yield_gap_advice.map((tip, i) => (
+                      <li key={i}>{tip}</li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+
+            {yieldForecasts.length > 0 && (
+              <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Plot</th>
+                      <th>Crop</th>
+                      <th>P10 / P50 / P90 (kg/ac)</th>
+                      <th>Revenue (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {yieldForecasts.slice(0, 6).map((f) => (
+                      <tr key={f.id}>
+                        <td>{f.plot_name || f.plot_id}</td>
+                        <td>{f.crop_name}</td>
+                        <td>
+                          {f.p10_kg_per_acre} / <strong>{f.p50_kg_per_acre}</strong> / {f.p90_kg_per_acre}
+                        </td>
+                        <td>₹{Number(f.estimated_revenue_inr_p50).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>

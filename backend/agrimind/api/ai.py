@@ -19,6 +19,7 @@ from agrimind.services.ai_prediction_service import AIPredictionService
 from agrimind.services.ai_registry_service import AIModelRegistryService
 from agrimind.services.crop_rotation_service import CropRotationService
 from agrimind.services.disease_intelligence_service import DiseaseIntelligenceService
+from agrimind.services.yield_forecast_service import YieldForecastService
 
 ai_bp = Blueprint("ai", __name__)
 crop_recommend_schema = CropRecommendSchema()
@@ -287,3 +288,24 @@ def advance_spray_protocol_step(protocol_id: int):
     user = get_current_user()
     record = DiseaseIntelligenceService.advance_protocol_step(user, protocol_id)
     return jsonify({"status": "ok", "data": record}), 200
+
+
+@ai_bp.post("/yield-forecasts")
+@permissions_required("ai:predict")
+def create_yield_forecast():
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    record = YieldForecastService.generate_forecast(user, body)
+    return jsonify({"status": "ok", "data": record}), 201
+
+
+@ai_bp.get("/yield-forecasts")
+@permissions_required("ai:history_read")
+def list_yield_forecasts():
+    user = get_current_user()
+    items = YieldForecastService.list_forecasts(
+        user,
+        farm_id=_parse_int_arg("farm_id"),
+        plot_id=_parse_int_arg("plot_id"),
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
