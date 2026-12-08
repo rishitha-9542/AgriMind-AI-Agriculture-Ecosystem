@@ -8,7 +8,7 @@ from werkzeug.datastructures import FileStorage
 
 from agrimind.common.errors import ApiError
 from agrimind.common.pagination import paginate_query
-from agrimind.common.security import save_lab_report_file
+from agrimind.common.security import resolve_safe_upload_path, save_lab_report_file
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
 from agrimind.models.soil import SoilLabReport, SoilTest
@@ -365,9 +365,10 @@ class LabReportService:
         if not record.attachment_filename:
             raise ApiError("This lab report has no attachment.", status_code=404, code="ATTACHMENT_NOT_FOUND")
 
-        base_dir = (Path(current_app.config["UPLOAD_FOLDER"]) / "lab_reports").resolve()
-        file_path = (base_dir / record.attachment_filename).resolve()
-        if not str(file_path).startswith(str(base_dir)) or not file_path.is_file():
+        file_path = resolve_safe_upload_path(
+            current_app.config["UPLOAD_FOLDER"], "lab_reports", record.attachment_filename
+        )
+        if not file_path.is_file():
             raise ApiError("Attachment file missing on server.", status_code=404, code="ATTACHMENT_NOT_FOUND")
 
         return file_path, record.original_filename or record.attachment_filename, record.mime_type or "application/octet-stream"
@@ -382,9 +383,10 @@ class LabReportService:
             raise ApiError("Only the farm owner or an administrator can delete lab reports.", status_code=403, code="FORBIDDEN_LAB_DELETE")
 
         if record.attachment_filename:
-            base_dir = (Path(current_app.config["UPLOAD_FOLDER"]) / "lab_reports").resolve()
-            file_path = (base_dir / record.attachment_filename).resolve()
-            if str(file_path).startswith(str(base_dir)) and file_path.is_file():
+            file_path = resolve_safe_upload_path(
+                current_app.config["UPLOAD_FOLDER"], "lab_reports", record.attachment_filename
+            )
+            if file_path.is_file():
                 file_path.unlink(missing_ok=True)
 
         report_code = record.report_code

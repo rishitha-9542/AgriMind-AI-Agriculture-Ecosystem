@@ -299,19 +299,21 @@ class FinanceService:
                 "description",
             ]
         )
+        from agrimind.common.security import sanitize_csv_cell
+
         for t in txs:
             writer.writerow(
                 [
-                    t.ledger_code,
-                    t.transaction_date.isoformat(),
-                    t.entry_type,
-                    t.category,
-                    t.crop_name or "",
-                    t.season or "",
+                    sanitize_csv_cell(t.ledger_code),
+                    sanitize_csv_cell(t.transaction_date.isoformat()),
+                    sanitize_csv_cell(t.entry_type),
+                    sanitize_csv_cell(t.category),
+                    sanitize_csv_cell(t.crop_name or ""),
+                    sanitize_csv_cell(t.season or ""),
                     f"{float(t.amount):.2f}",
-                    t.payment_method,
-                    t.counterparty or "",
-                    t.description or "",
+                    sanitize_csv_cell(t.payment_method),
+                    sanitize_csv_cell(t.counterparty or ""),
+                    sanitize_csv_cell(t.description or ""),
                 ]
             )
         return buf.getvalue()
