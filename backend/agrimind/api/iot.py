@@ -232,6 +232,27 @@ def delete_rule(rule_id: int):
     return jsonify({"status": "ok", "data": {"deleted": True, "id": rule_id}}), 200
 
 
+@iot_bp.get("/rule-alerts")
+@permissions_required("iot:read")
+def list_rule_alerts():
+    user = get_current_user()
+    items = IotService.list_rule_alerts(
+        user,
+        farm_id=_parse_int_arg("farm_id"),
+        status=request.args.get("status"),
+    )
+    return jsonify({"status": "ok", "data": {"items": items}}), 200
+
+
+@iot_bp.post("/rule-alerts/<int:alert_id>/status")
+@permissions_required("iot:manage")
+def update_rule_alert_status(alert_id: int):
+    user = get_current_user()
+    body = request.get_json(silent=True) or {}
+    record = IotService.update_rule_alert_status(user, alert_id, str(body.get("status") or ""))
+    return jsonify({"status": "ok", "data": record}), 200
+
+
 @iot_bp.get("/automations")
 @permissions_required("iot:read")
 def list_automations():

@@ -217,3 +217,44 @@ class IotDeviceCalibrationLog(TimestampMixin, db.Model):
             "notes": self.notes,
             "calibrated_at": self.calibrated_at.isoformat() if self.calibrated_at else None,
         }
+
+
+class IotRuleAlertEvent(TimestampMixin, db.Model):
+    """Persistent alert incident logged whenever an active IotAlertRule triggers outside cooldown."""
+
+    __tablename__ = "iot_rule_alert_events"
+
+    id = db.Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    rule_id = db.Column(BIGINT_PK, db.ForeignKey("iot_alert_rules.id", ondelete="CASCADE"), nullable=False, index=True)
+    device_id = db.Column(BIGINT_PK, db.ForeignKey("iot_devices.id", ondelete="CASCADE"), nullable=False, index=True)
+    farm_id = db.Column(BIGINT_PK, db.ForeignKey("farms.id", ondelete="CASCADE"), nullable=False, index=True)
+    reading_id = db.Column(
+        BIGINT_PK, db.ForeignKey("iot_sensor_readings.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    acknowledged_by_id = db.Column(BIGINT_PK, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    metric_key = db.Column(db.String(50), nullable=False)
+    observed_value = db.Column(db.Numeric(10, 3), nullable=False)
+    severity = db.Column(db.String(20), nullable=False, default="warning", index=True)
+    status = db.Column(db.String(20), nullable=False, default="open", index=True)
+    message = db.Column(db.String(300), nullable=False)
+    triggered_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+
+    rule = db.relationship("IotAlertRule", foreign_keys=[rule_id])
+    device = db.relationship("IotDevice", foreign_keys=[device_id])
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "rule_id": self.rule_id,
+            "rule_name": self.rule.name if self.rule else None,
+            "device_id": self.device_id,
+            "device_name": self.device.name if self.device else None,
+            "farm_id": self.farm_id,
+            "reading_id": self.reading_id,
+            "metric_key": self.metric_key,
+            "observed_value": float(self.observed_value),
+            "severity": self.severity,
+            "status": self.status,
+            "message": self.message,
+            "triggered_at": self.triggered_at.isoformat() if self.triggered_at else None,
+        }

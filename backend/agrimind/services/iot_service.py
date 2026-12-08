@@ -11,7 +11,13 @@ from agrimind.common.pagination import paginate_query
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
 from agrimind.models.farm import Farm, FarmPlot
-from agrimind.models.iot import IotAlertRule, IotDevice, IotDeviceCalibrationLog, IotSensorReading
+from agrimind.models.iot import (
+    IotAlertRule,
+    IotDevice,
+    IotDeviceCalibrationLog,
+    IotRuleAlertEvent,
+    IotSensorReading,
+)
 from agrimind.models.user import User
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
 from agrimind.services.audit_service import AuditService
@@ -335,6 +341,24 @@ class IotService:
             raw_payload_json={k: v for k, v in metrics.items() if v is not None},
         )
         db.session.add(reading)
+        db.session.flush()
+
+        for trig in triggered_rules:
+            if not trig.get("in_cooldown"):
+                db.session.add(
+                    IotRuleAlertEvent(
+                        rule_id=trig["rule_id"],
+                        device_id=device.id,
+                        farm_id=device.farm_id,
+                        reading_id=reading.id,
+                        metric_key=trig["metric_key"],
+                        observed_value=trig["value"],
+                        severity=trig["severity"],
+                        status="open",
+                        message=f"{device.name}: {trig['name']} ({trig['metric_key']}={trig['value']})"[:300],
+                        triggered_at=recorded_at,
+                    )
+                )
 
         if metrics["battery_pct"] is not None:
             device.battery_pct = metrics["battery_pct"]
@@ -769,6 +793,50 @@ class IotService:
             .all()
         )
         return [r.to_dict() for r in rows]
+
+    @staticmethod
+    def list_rule_alerts(user: User, farm_id: int | None = None, status: str | None = None) -> list[dict]:
+        query = IotRuleAlertEvent.query
+        if farm_id is not None:
+            farm = db.session.get(Farm, farm_id)
+            if not farm:
+                _raise_farm_missing()
+            FarmService._ensure_farm_read_access(user, farm)
+            query = query.filter(IotRuleAlertEvent.farm_id == farm_id)
+        else:
+            accessible = IotService._accessible_farm_ids(user)
+            if accessible is not None:
+                if not accessible:
+                    return []
+                query = query.filter(IotRuleAlertEvent.farm_id.in_(accessible))
+
+        if status:
+            query = query.filter(IotRuleAlertEvent.status == status)
+        rows = query.order_by(IotRuleAlertEvent.triggered_at.desc(), IotRuleAlertEvent.id.desc()).limit(50).all()
+        return [r.to_dict() for r in rows]
+
+    @staticmethod
+    def update_rule_alert_status(user: User, alert_id: int, status: str) -> dict:
+        if status not in {"open", "acknowledged", "resolved"}:
+            raise ApiError("Invalid alert status.", status_code=400, code="INVALID_STATUS")
+        alert = db.session.get(IotRuleAlertEvent, alert_id)
+        if not alert:
+            raise ApiError("IoT rule alert event not found.", status_code=404, code="ALERT_NOT_FOUND")
+        farm = db.session.get(Farm, alert.farm_id)
+        if not farm:
+            _raise_farm_missing()
+        FarmService._ensure_farm_write_access(user, farm)
+        alert.status = status
+        alert.acknowledged_by_id = user.id
+        AuditService.log(
+            action="iot.rule_alert_updated",
+            entity_type="iot_rule_alert_event",
+            entity_id=alert.id,
+            actor=user,
+            details={"status": status},
+        )
+        db.session.commit()
+        return alert.to_dict()
 
 
 def _raise_farm_missing():
