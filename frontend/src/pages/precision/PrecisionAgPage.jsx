@@ -88,6 +88,8 @@ export default function PrecisionAgPage() {
   const [zones, setZones] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
   const [missions, setMissions] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [appForm, setAppForm] = useState({ prescription_id: '', actual_quantity: '', applicator_speed_kmh: 6.5, swath_accuracy_m: 0.4 });
   const [scoutingAnalytics, setScoutingAnalytics] = useState(null);
   const [selectedZone, setSelectedZone] = useState(null);
   const [vraResult, setVraResult] = useState(null);
@@ -137,16 +139,26 @@ export default function PrecisionAgPage() {
         setSelectedPlotId(activePlotId);
       }
 
-      const [zRes, rxRes, missRes, scoutStats] = await Promise.all([
+      const [zRes, rxRes, missRes, scoutStats, appsRes] = await Promise.all([
         precisionApi.listZones(activePlotId ? { plot_id: activePlotId } : {}),
         precisionApi.listPrescriptions(activePlotId ? { plot_id: activePlotId } : {}),
         precisionApi.listMissions(activePlotId ? { plot_id: activePlotId } : {}),
         precisionApi.getScoutingAnalytics(),
+        Promise.resolve(precisionApi.listApplications?.(activePlotId ? { plot_id: activePlotId } : {})).catch(() => []),
       ]);
       setZones(zRes || []);
       setPrescriptions(rxRes || []);
       setMissions(missRes || []);
       setScoutingAnalytics(scoutStats || null);
+      setApplications(appsRes || []);
+      if (rxRes?.length && !appForm.prescription_id) {
+        const firstRx = rxRes[0];
+        setAppForm((prev) => ({
+          ...prev,
+          prescription_id: String(firstRx.id),
+          actual_quantity: String(firstRx.total_quantity_required),
+        }));
+      }
       if (missRes?.length && !obsForm.mission_id) {
         setObsForm((prev) => ({ ...prev, mission_id: String(missRes[0].id) }));
       }
@@ -236,6 +248,26 @@ export default function PrecisionAgPage() {
       await loadWorkspace();
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to update prescription status.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLogApplication = async (e) => {
+    e.preventDefault();
+    if (!appForm.prescription_id) return;
+    setBusy(true);
+    setError('');
+    try {
+      const rec = await precisionApi.logApplication(Number(appForm.prescription_id), {
+        actual_quantity: Number(appForm.actual_quantity),
+        applicator_speed_kmh: Number(appForm.applicator_speed_kmh),
+        swath_accuracy_m: Number(appForm.swath_accuracy_m),
+      });
+      setSuccess(`As-applied telemetry logged (Variance: ${rec.variance_pct}%, Track: ${rec.gps_track_status}).`);
+      await loadWorkspace();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to log closed-loop VRA telemetry.'));
     } finally {
       setBusy(false);
     }
@@ -579,6 +611,94 @@ export default function PrecisionAgPage() {
               </tbody>
             </table>
           </div>
+
+          {canManage && prescriptions.length > 0 && (
+            <form onSubmit={handleLogApplication} style={{ marginTop: '1rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.85rem' }}>
+              <h4>Record Closed-Loop As-Applied VRA Telemetry</h4>
+              <div className="form-grid">
+                <label>
+                  Prescription *
+                  <select
+                    required
+                    value={appForm.prescription_id}
+                    onChange={(e) => setAppForm({ ...appForm, prescription_id: e.target.value })}
+                  >
+                    {prescriptions.map((rx) => (
+                      <option key={rx.id} value={rx.id}>
+                        {rx.zone_code || rx.zone_name} — {rx.input_category} ({rx.total_quantity_required} {rx.unit})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Actual Applied Qty *
+                  <input
+                    type="number"
+                    step="0.1"
+                    required
+                    value={appForm.actual_quantity}
+                    onChange={(e) => setAppForm({ ...appForm, actual_quantity: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Speed (km/h)
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={appForm.applicator_speed_kmh}
+                    onChange={(e) => setAppForm({ ...appForm, applicator_speed_kmh: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Swath Error (m)
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={appForm.swath_accuracy_m}
+                    onChange={(e) => setAppForm({ ...appForm, swath_accuracy_m: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="form-actions">
+                <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+                  Log As-Applied Telemetry
+                </button>
+              </div>
+            </form>
+          )}
+
+          {applications.length > 0 && (
+            <div className="table-wrap" style={{ marginTop: '0.85rem' }}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Zone</th>
+                    <th>Planned vs Actual</th>
+                    <th>Variance</th>
+                    <th>Speed / Swath</th>
+                    <th>Track Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {applications.map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.zone_code}</td>
+                      <td>
+                        {a.planned_quantity} vs <strong>{a.actual_quantity}</strong>
+                      </td>
+                      <td>{a.variance_pct}%</td>
+                      <td>
+                        {a.applicator_speed_kmh} km/h · {a.swath_accuracy_m} m
+                      </td>
+                      <td>
+                        <StatusBadge status={a.gps_track_status === 'verified' ? 'active' : 'warning'} label={a.gps_track_status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

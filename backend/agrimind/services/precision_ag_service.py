@@ -6,7 +6,7 @@ from agrimind.common.errors import ApiError
 from agrimind.extensions import db
 from agrimind.models.base import utcnow
 from agrimind.models.inventory import FertilizerInventoryItem
-from agrimind.models.precision_ag import PlotGeoZone, VariableRatePrescription
+from agrimind.models.precision_ag import PlotGeoZone, PrecisionApplicationLog, VariableRatePrescription
 from agrimind.models.soil import SoilTest
 from agrimind.models.user import User
 from agrimind.repositories.farm_repository import FarmRepository, PlotRepository
@@ -330,3 +330,71 @@ class PrecisionAgService:
                 }
             )
         return {"type": "FeatureCollection", "plot_id": plot.id, "plot_name": plot.name, "features": features}
+
+    @staticmethod
+    def log_vra_application(user: User, rx_id: int, payload: dict) -> dict:
+        rx = db.session.get(VariableRatePrescription, rx_id)
+        if not rx:
+            raise ApiError("Variable-rate prescription not found.", status_code=404, code="RX_NOT_FOUND")
+        FarmService._ensure_plot_write_access(user, rx.farm)
+
+        actual_qty = payload.get("actual_quantity")
+        if actual_qty is None or float(actual_qty) < 0:
+            raise ApiError("Valid actual_quantity (>= 0) is required.", status_code=400, code="INVALID_QUANTITY")
+        actual_f = float(actual_qty)
+        planned_f = float(rx.total_quantity_required)
+        variance_pct = round(((actual_f - planned_f) / planned_f) * 100.0, 2) if planned_f > 0 else 0.0
+        speed_kmh = float(payload.get("applicator_speed_kmh") or 6.5)
+        swath_m = float(payload.get("swath_accuracy_m") or 0.4)
+        track_status = "drift_warning" if (abs(variance_pct) > 10.0 or swath_m > 1.5) else "verified"
+
+        rx.status = "applied"
+        rx.applied_at = utcnow()
+
+        log = PrecisionApplicationLog(
+            prescription_id=rx.id,
+            farm_id=rx.farm_id,
+            plot_id=rx.plot_id,
+            zone_id=rx.zone_id,
+            applied_by_id=user.id,
+            planned_quantity=planned_f,
+            actual_quantity=actual_f,
+            variance_pct=variance_pct,
+            applicator_speed_kmh=speed_kmh,
+            swath_accuracy_m=swath_m,
+            gps_track_status=track_status,
+            applied_at=rx.applied_at,
+        )
+        db.session.add(log)
+        db.session.flush()
+        AuditService.log(
+            action="precision.vra_application_logged",
+            entity_type="precision_application_log",
+            entity_id=log.id,
+            actor=user,
+            details={"prescription_id": rx.id, "variance_pct": variance_pct, "gps_track_status": track_status},
+        )
+        db.session.commit()
+        return log.to_dict()
+
+    @staticmethod
+    def list_vra_applications(user: User, plot_id: int | None = None) -> list[dict]:
+        query = PrecisionApplicationLog.query
+        if plot_id is not None:
+            plot = PlotRepository.get_by_id(plot_id)
+            if not plot:
+                raise ApiError("Plot not found.", status_code=404, code="PLOT_NOT_FOUND")
+            FarmService._ensure_farm_read_access(user, plot.farm)
+            query = query.filter(PrecisionApplicationLog.plot_id == plot_id)
+        else:
+            accessible = IotService._accessible_farm_ids(user)
+            if accessible is not None:
+                if not accessible:
+                    return []
+                query = query.filter(PrecisionApplicationLog.farm_id.in_(accessible))
+        rows = (
+            query.order_by(PrecisionApplicationLog.applied_at.desc(), PrecisionApplicationLog.id.desc())
+            .limit(40)
+            .all()
+        )
+        return [r.to_dict() for r in rows]
