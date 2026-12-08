@@ -48,6 +48,8 @@ export default function MarketplacePage() {
   const [deliveryAddress, setDeliveryAddress] = useState('');
 
   const [offersData, setOffersData] = useState({ items: [], pagination: null });
+  const [invoices, setInvoices] = useState([]);
+  const [invoiceSupplyType, setInvoiceSupplyType] = useState('intra_state');
   const [reviewListing, setReviewListing] = useState(null);
   const [reviewsState, setReviewsState] = useState({ average_rating: 0, total_reviews: 0, items: [] });
   const [offerForm, setOfferForm] = useState({ listing_id: '', requested_quantity: '25', offered_price_per_unit: '100', buyer_notes: '' });
@@ -93,14 +95,38 @@ export default function MarketplacePage() {
     }
   }, []);
 
+  const loadInvoices = useCallback(async () => {
+    try {
+      const res = await Promise.resolve(apiClient.get('/marketplace/invoices')).catch(() => null);
+      setInvoices(res?.data?.data?.items || []);
+    } catch {
+      setInvoices([]);
+    }
+  }, []);
+
+  const handleGenerateInvoice = async (orderId) => {
+    setError('');
+    setSuccess('');
+    try {
+      const res = await apiClient.post(`/marketplace/orders/${orderId}/invoice`, {
+        supply_type: invoiceSupplyType,
+      });
+      const inv = res?.data?.data;
+      setSuccess(`GST Tax Invoice ${inv?.invoice_number || ''} generated (Total ₹${inv?.grand_total_amount || 0}).`);
+      await loadInvoices();
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to generate GST tax invoice.'));
+    }
+  };
+
   useEffect(() => {
     if (!authLoading) {
       setLoading(true);
-      Promise.all([loadListings(listingsPage), loadOrdersAndPayments(ordersPage)]).finally(() =>
+      Promise.all([loadListings(listingsPage), loadOrdersAndPayments(ordersPage), loadInvoices()]).finally(() =>
         setLoading(false)
       );
     }
-  }, [authLoading, listingsPage, ordersPage, loadListings, loadOrdersAndPayments]);
+  }, [authLoading, listingsPage, ordersPage, loadListings, loadOrdersAndPayments, loadInvoices]);
 
   const loadOffers = useCallback(async () => {
     try {
@@ -564,12 +590,66 @@ export default function MarketplacePage() {
                             Deliver
                           </button>
                         )}
+                        {ord.status !== 'cancelled' && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleGenerateInvoice(ord.id)}
+                          >
+                            Generate GST Invoice
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="card-inset" style={{ marginTop: '1rem' }}>
+            <div className="card-header">
+              <strong>GST / HSN Tax Invoices ({invoices.length})</strong>
+              <select
+                aria-label="GST supply type"
+                value={invoiceSupplyType}
+                onChange={(e) => setInvoiceSupplyType(e.target.value)}
+              >
+                <option value="intra_state">Intra-State (CGST + SGST)</option>
+                <option value="inter_state">Inter-State (IGST)</option>
+              </select>
+            </div>
+            {invoices.length === 0 ? (
+              <p className="muted-sm">No GST tax invoices issued yet.</p>
+            ) : (
+              <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Invoice #</th>
+                      <th>HSN</th>
+                      <th>Taxable</th>
+                      <th>Tax Split</th>
+                      <th>Grand Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoices.map((inv) => (
+                      <tr key={inv.id}>
+                        <td><strong>{inv.invoice_number}</strong></td>
+                        <td>{inv.hsn_code}</td>
+                        <td>₹{inv.taxable_amount}</td>
+                        <td>
+                          {inv.supply_type === 'inter_state'
+                            ? `IGST ₹${inv.igst_amount}`
+                            : `CGST ₹${inv.cgst_amount} + SGST ₹${inv.sgst_amount}`}
+                        </td>
+                        <td>₹{inv.grand_total_amount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
           <PaginationBar pagination={ordersData.pagination} onPageChange={setOrdersPage} />
         </section>
