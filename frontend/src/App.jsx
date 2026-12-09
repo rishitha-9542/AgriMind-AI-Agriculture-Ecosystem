@@ -44,6 +44,7 @@ import NotificationsPage from './pages/notifications/NotificationsPage';
 import CarbonLedgerPage from './pages/sustainability/CarbonLedgerPage';
 import FieldOperationsPage from './pages/operations/FieldOperationsPage';
 
+import RemoteSensingPage from './pages/precision/RemoteSensingPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -114,6 +115,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="precision:read" />}>
                 <Route path="/precision-ag" element={<PrecisionAgPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="precision:read" />}>
+                <Route path="/remote-sensing" element={<RemoteSensingPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />

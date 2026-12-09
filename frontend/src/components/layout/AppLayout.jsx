@@ -127,6 +127,7 @@ export default function AppLayout() {
     { to: '/sustainability/carbon', label: 'Carbon & Regen', icon: Leaf, show: hasPermission('carbon:read') },
     { to: '/operations/tasks', label: 'Field Ops Calendar', icon: CalendarCheck2, show: hasPermission('operations:read') },
     { to: '/notifications', label: 'Notifications', icon: Bell, show: hasPermission('notifications:read') },
+    { to: '/remote-sensing', label: 'Remote Sensing', icon: Radar, show: hasPermission('precision:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
