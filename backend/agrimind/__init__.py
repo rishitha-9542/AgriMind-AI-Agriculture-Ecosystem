@@ -32,6 +32,7 @@ from agrimind.api.quality_grading import quality_bp
 from agrimind.api.schemes import schemes_bp
 from agrimind.api.soil import soil_bp
 from agrimind.api.sustainability import sustainability_bp
+from agrimind.api.remote_sensing import remote_sensing_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
@@ -136,4 +137,5 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(operations_bp, url_prefix="/api/v1/operations")
     app.register_blueprint(quality_bp, url_prefix="/api/v1/quality")
 
+    app.register_blueprint(remote_sensing_bp, url_prefix="/api/v1/remote-sensing")
     return app
