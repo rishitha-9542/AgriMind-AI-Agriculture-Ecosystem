@@ -135,6 +135,10 @@ EXPECTED_CORE_TABLES = {
     "satellite_pass_records",
     "plot_vegetation_indices",
     "drone_flight_plans",
+    "livestock_herds",
+    "milk_yield_logs",
+    "veterinary_health_events",
+    "feed_ration_plans",
 }
 
 
