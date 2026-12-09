@@ -55,6 +55,7 @@ import SolarAquiferPage from './pages/irrigation/SolarAquiferPage';
 import AgronomicTrialsPage from './pages/ai/AgronomicTrialsPage';
 import WorkforcePayrollPage from './pages/operations/WorkforcePayrollPage';
 import SystemObservabilityPage from './pages/admin/SystemObservabilityPage';
+import EngineeringCalculatorsPage from './pages/irrigation/EngineeringCalculatorsPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -155,6 +156,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="operations:read" />}>
                 <Route path="/operations/workforce" element={<WorkforcePayrollPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="irrigation:read" />}>
+                <Route path="/irrigation/calculators" element={<EngineeringCalculatorsPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
