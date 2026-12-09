@@ -87,6 +87,7 @@ from agrimind.models.remote_sensing import DroneFlightPlan, PlotVegetationIndex,
 from agrimind.models.livestock import FeedRationPlan, LivestockHerd, MilkYieldLog, VeterinaryHealthEvent
 from agrimind.models.fpo_governance import FpoDividendRun, FpoMemberShare, FpoOrganization, FpoResolutionVote
 from agrimind.models.packhouse_ops import ColdChamberTelemetry, PackhouseDispatchManifest, PackhouseFacility, PreCoolingBatch
+from agrimind.models.agronomy_prescriptions import NutrientBlendPrescription, PestIpmAlert, SeedLotCertification
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -238,4 +239,7 @@ __all__ = [
     "PreCoolingBatch",
     "ColdChamberTelemetry",
     "PackhouseDispatchManifest",
+    "NutrientBlendPrescription",
+    "PestIpmAlert",
+    "SeedLotCertification",
 ]

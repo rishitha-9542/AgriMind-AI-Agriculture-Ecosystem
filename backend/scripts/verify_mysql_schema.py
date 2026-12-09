@@ -147,6 +147,9 @@ EXPECTED_CORE_TABLES = {
     "precooling_batches",
     "cold_chamber_telemetry",
     "packhouse_dispatch_manifests",
+    "nutrient_blend_prescriptions",
+    "pest_ipm_alerts",
+    "seed_lot_certifications",
 }
 
 
