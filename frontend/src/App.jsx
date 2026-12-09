@@ -54,6 +54,7 @@ import ExportCompliancePage from './pages/marketplace/ExportCompliancePage';
 import SolarAquiferPage from './pages/irrigation/SolarAquiferPage';
 import AgronomicTrialsPage from './pages/ai/AgronomicTrialsPage';
 import WorkforcePayrollPage from './pages/operations/WorkforcePayrollPage';
+import SystemObservabilityPage from './pages/admin/SystemObservabilityPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -176,6 +177,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="audit:read" />}>
                 <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="audit:read" />}>
+                <Route path="/admin/observability" element={<SystemObservabilityPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="ai:models_manage" />}>
                 <Route path="/admin/ai-models" element={<AiModelsPage />} />
