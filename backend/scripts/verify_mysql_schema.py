@@ -163,6 +163,9 @@ EXPECTED_CORE_TABLES = {
     "agronomic_trial_protocols",
     "trial_observation_metrics",
     "trial_statistical_summaries",
+    "farm_worker_profiles",
+    "workforce_attendance_logs",
+    "workforce_payroll_runs",
 }
 
 

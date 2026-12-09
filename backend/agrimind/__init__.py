@@ -41,6 +41,7 @@ from agrimind.api.fintech import fintech_bp
 from agrimind.api.export_compliance import export_compliance_bp
 from agrimind.api.energy_aquifer import energy_bp
 from agrimind.api.field_trials import trials_bp
+from agrimind.api.workforce import workforce_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
@@ -154,4 +155,5 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(export_compliance_bp, url_prefix="/api/v1/export-compliance")
     app.register_blueprint(energy_bp, url_prefix="/api/v1/energy")
     app.register_blueprint(trials_bp, url_prefix="/api/v1/trials")
+    app.register_blueprint(workforce_bp, url_prefix="/api/v1/workforce")
     return app
