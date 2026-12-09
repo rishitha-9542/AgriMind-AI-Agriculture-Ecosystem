@@ -94,6 +94,7 @@ from agrimind.models.energy_aquifer import AquiferDrawdownLog, NetMeteringFeedIn
 from agrimind.models.field_trials import AgronomicTrialProtocol, TrialObservationMetric, TrialStatisticalSummary
 from agrimind.models.workforce import FarmWorkerProfile, WorkforceAttendanceLog, WorkforcePayrollRun
 from agrimind.models.apiculture import ApiaryColony, HoneyHarvestLot, PollinationContract
+from agrimind.models.watershed import AgroforestryTreeStand, WatershedStructure
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -267,4 +268,6 @@ __all__ = [
     "ApiaryColony",
     "PollinationContract",
     "HoneyHarvestLot",
+    "WatershedStructure",
+    "AgroforestryTreeStand",
 ]

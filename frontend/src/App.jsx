@@ -58,6 +58,7 @@ import SystemObservabilityPage from './pages/admin/SystemObservabilityPage';
 import EngineeringCalculatorsPage from './pages/irrigation/EngineeringCalculatorsPage';
 import AgronomyKnowledgeHubPage from './pages/ai/AgronomyKnowledgeHubPage';
 import ApiculturePage from './pages/operations/ApiculturePage';
+import WatershedAgroforestryPage from './pages/sustainability/WatershedAgroforestryPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -167,6 +168,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="operations:read" />}>
                 <Route path="/operations/apiculture" element={<ApiculturePage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="carbon:read" />}>
+                <Route path="/sustainability/watershed" element={<WatershedAgroforestryPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
