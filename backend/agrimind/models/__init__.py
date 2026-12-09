@@ -95,6 +95,7 @@ from agrimind.models.field_trials import AgronomicTrialProtocol, TrialObservatio
 from agrimind.models.workforce import FarmWorkerProfile, WorkforceAttendanceLog, WorkforcePayrollRun
 from agrimind.models.apiculture import ApiaryColony, HoneyHarvestLot, PollinationContract
 from agrimind.models.watershed import AgroforestryTreeStand, WatershedStructure
+from agrimind.models.asset_accounting import AssetDepreciationEntry, FarmFixedAsset
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -270,4 +271,6 @@ __all__ = [
     "HoneyHarvestLot",
     "WatershedStructure",
     "AgroforestryTreeStand",
+    "FarmFixedAsset",
+    "AssetDepreciationEntry",
 ]
