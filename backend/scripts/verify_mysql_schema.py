@@ -176,6 +176,8 @@ EXPECTED_CORE_TABLES = {
     "soil_microbiome_assays",
     "biofertilizer_inoculation_logs",
     "compost_batch_curings",
+    "chc_service_centers",
+    "chc_operator_dispatches",
 }
 
 

@@ -145,6 +145,7 @@ export default function AppLayout() {
     { to: '/sustainability/watershed', label: 'Watershed & Trees', icon: Leaf, show: hasPermission('carbon:read') },
     { to: '/finance/assets', label: 'Fixed Assets', icon: Wallet, show: hasPermission('finance:read') },
     { to: '/soil/microbiome', label: 'Soil Microbiome', icon: FlaskConical, show: hasPermission('soil:read') },
+    { to: '/equipment/chc-fleet', label: 'CHC & Drone Fleet', icon: Wrench, show: hasPermission('equipment:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
