@@ -137,6 +137,7 @@ export default function AppLayout() {
     { to: '/marketplace/export-compliance', label: 'Export MRL & Phyto', icon: ShieldCheck, show: hasPermission('quality:read') },
     { to: '/irrigation/solar-aquifer', label: 'Solar & Aquifer', icon: Droplets, show: hasPermission('irrigation:read') },
     { to: '/ai/field-trials', label: 'Field Trials ANOVA', icon: BarChart3, show: hasPermission('ai:predict') },
+    { to: '/operations/workforce', label: 'Workforce Payroll', icon: Users, show: hasPermission('operations:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
