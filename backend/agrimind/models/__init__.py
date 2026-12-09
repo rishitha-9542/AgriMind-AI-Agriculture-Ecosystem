@@ -90,6 +90,7 @@ from agrimind.models.packhouse_ops import ColdChamberTelemetry, PackhouseDispatc
 from agrimind.models.agronomy_prescriptions import NutrientBlendPrescription, PestIpmAlert, SeedLotCertification
 from agrimind.models.agri_fintech import CropInputCreditLine, ElectronicWarehouseReceipt, PledgeLoanDrawdown
 from agrimind.models.export_compliance import ExportLotInspection, PesticideMrlTest, PhytosanitaryCertificate, PreHarvestIntervalRule
+from agrimind.models.energy_aquifer import AquiferDrawdownLog, NetMeteringFeedIn, SolarPumpArray
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -251,4 +252,7 @@ __all__ = [
     "PesticideMrlTest",
     "PhytosanitaryCertificate",
     "ExportLotInspection",
+    "SolarPumpArray",
+    "AquiferDrawdownLog",
+    "NetMeteringFeedIn",
 ]

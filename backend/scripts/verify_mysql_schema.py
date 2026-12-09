@@ -157,6 +157,9 @@ EXPECTED_CORE_TABLES = {
     "pesticide_mrl_tests",
     "phytosanitary_certificates",
     "export_lot_inspections",
+    "solar_pump_arrays",
+    "aquifer_drawdown_logs",
+    "net_metering_feed_ins",
 }
 
 
