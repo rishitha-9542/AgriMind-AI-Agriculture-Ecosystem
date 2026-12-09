@@ -48,6 +48,7 @@ import RemoteSensingPage from './pages/precision/RemoteSensingPage';
 import LivestockHubPage from './pages/operations/LivestockHubPage';
 import FpoGovernancePage from './pages/marketplace/FpoGovernancePage';
 import PackhouseOpsPage from './pages/logistics/PackhouseOpsPage';
+import AgronomyPrescriptionsPage from './pages/soil/AgronomyPrescriptionsPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -130,6 +131,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="logistics:read" />}>
                 <Route path="/packhouse" element={<PackhouseOpsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="soil:read" />}>
+                <Route path="/agronomy/prescriptions" element={<AgronomyPrescriptionsPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
