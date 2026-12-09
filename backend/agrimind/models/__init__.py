@@ -84,6 +84,7 @@ from agrimind.models.ai_monitoring import (
     ModelDriftReport,
 )
 from agrimind.models.remote_sensing import DroneFlightPlan, PlotVegetationIndex, SatellitePassRecord
+from agrimind.models.livestock import FeedRationPlan, LivestockHerd, MilkYieldLog, VeterinaryHealthEvent
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -223,4 +224,8 @@ __all__ = [
     "SatellitePassRecord",
     "PlotVegetationIndex",
     "DroneFlightPlan",
+    "LivestockHerd",
+    "MilkYieldLog",
+    "VeterinaryHealthEvent",
+    "FeedRationPlan",
 ]
