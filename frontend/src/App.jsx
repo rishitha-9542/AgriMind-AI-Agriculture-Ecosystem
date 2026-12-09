@@ -61,6 +61,7 @@ import ApiculturePage from './pages/operations/ApiculturePage';
 import WatershedAgroforestryPage from './pages/sustainability/WatershedAgroforestryPage';
 import AssetAccountingPage from './pages/finance/AssetAccountingPage';
 import SoilMicrobiomePage from './pages/soil/SoilMicrobiomePage';
+import ChcFleetPage from './pages/equipment/ChcFleetPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -179,6 +180,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="soil:read" />}>
                 <Route path="/soil/microbiome" element={<SoilMicrobiomePage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="equipment:read" />}>
+                <Route path="/equipment/chc-fleet" element={<ChcFleetPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />

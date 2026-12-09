@@ -97,6 +97,7 @@ from agrimind.models.apiculture import ApiaryColony, HoneyHarvestLot, Pollinatio
 from agrimind.models.watershed import AgroforestryTreeStand, WatershedStructure
 from agrimind.models.asset_accounting import AssetDepreciationEntry, FarmFixedAsset
 from agrimind.models.soil_microbiome import BiofertilizerInoculationLog, CompostBatchCuring, SoilMicrobiomeAssay
+from agrimind.models.chc_fleet import ChcOperatorDispatch, ChcServiceCenter
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -277,4 +278,6 @@ __all__ = [
     "SoilMicrobiomeAssay",
     "BiofertilizerInoculationLog",
     "CompostBatchCuring",
+    "ChcServiceCenter",
+    "ChcOperatorDispatch",
 ]
