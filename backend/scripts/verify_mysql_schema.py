@@ -153,6 +153,10 @@ EXPECTED_CORE_TABLES = {
     "electronic_warehouse_receipts",
     "pledge_loan_drawdowns",
     "crop_input_credit_lines",
+    "pre_harvest_interval_rules",
+    "pesticide_mrl_tests",
+    "phytosanitary_certificates",
+    "export_lot_inspections",
 }
 
 

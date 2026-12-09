@@ -89,6 +89,7 @@ from agrimind.models.fpo_governance import FpoDividendRun, FpoMemberShare, FpoOr
 from agrimind.models.packhouse_ops import ColdChamberTelemetry, PackhouseDispatchManifest, PackhouseFacility, PreCoolingBatch
 from agrimind.models.agronomy_prescriptions import NutrientBlendPrescription, PestIpmAlert, SeedLotCertification
 from agrimind.models.agri_fintech import CropInputCreditLine, ElectronicWarehouseReceipt, PledgeLoanDrawdown
+from agrimind.models.export_compliance import ExportLotInspection, PesticideMrlTest, PhytosanitaryCertificate, PreHarvestIntervalRule
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -246,4 +247,8 @@ __all__ = [
     "ElectronicWarehouseReceipt",
     "PledgeLoanDrawdown",
     "CropInputCreditLine",
+    "PreHarvestIntervalRule",
+    "PesticideMrlTest",
+    "PhytosanitaryCertificate",
+    "ExportLotInspection",
 ]
