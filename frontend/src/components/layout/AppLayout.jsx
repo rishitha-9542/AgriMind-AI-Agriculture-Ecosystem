@@ -134,6 +134,7 @@ export default function AppLayout() {
     { to: '/packhouse', label: 'Packhouse Ops', icon: Package, show: hasPermission('logistics:read') },
     { to: '/agronomy/prescriptions', label: 'Agronomy Rx & IPM', icon: FlaskConical, show: hasPermission('soil:read') },
     { to: '/finance/warehouse-receipts', label: 'e-NWR Financing', icon: Wallet, show: hasPermission('finance:read') },
+    { to: '/marketplace/export-compliance', label: 'Export MRL & Phyto', icon: ShieldCheck, show: hasPermission('quality:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

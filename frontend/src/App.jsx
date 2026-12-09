@@ -50,6 +50,7 @@ import FpoGovernancePage from './pages/marketplace/FpoGovernancePage';
 import PackhouseOpsPage from './pages/logistics/PackhouseOpsPage';
 import AgronomyPrescriptionsPage from './pages/soil/AgronomyPrescriptionsPage';
 import WarehouseReceiptsPage from './pages/finance/WarehouseReceiptsPage';
+import ExportCompliancePage from './pages/marketplace/ExportCompliancePage';
 export default function App() {
   return (
     <AuthProvider>
@@ -138,6 +139,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="finance:read" />}>
                 <Route path="/finance/warehouse-receipts" element={<WarehouseReceiptsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="quality:read" />}>
+                <Route path="/marketplace/export-compliance" element={<ExportCompliancePage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
