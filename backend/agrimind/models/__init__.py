@@ -96,6 +96,7 @@ from agrimind.models.workforce import FarmWorkerProfile, WorkforceAttendanceLog,
 from agrimind.models.apiculture import ApiaryColony, HoneyHarvestLot, PollinationContract
 from agrimind.models.watershed import AgroforestryTreeStand, WatershedStructure
 from agrimind.models.asset_accounting import AssetDepreciationEntry, FarmFixedAsset
+from agrimind.models.soil_microbiome import BiofertilizerInoculationLog, CompostBatchCuring, SoilMicrobiomeAssay
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -273,4 +274,7 @@ __all__ = [
     "AgroforestryTreeStand",
     "FarmFixedAsset",
     "AssetDepreciationEntry",
+    "SoilMicrobiomeAssay",
+    "BiofertilizerInoculationLog",
+    "CompostBatchCuring",
 ]

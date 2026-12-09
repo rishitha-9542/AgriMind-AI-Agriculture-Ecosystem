@@ -144,6 +144,7 @@ export default function AppLayout() {
     { to: '/operations/apiculture', label: 'Apiculture & Honey', icon: Award, show: hasPermission('operations:read') },
     { to: '/sustainability/watershed', label: 'Watershed & Trees', icon: Leaf, show: hasPermission('carbon:read') },
     { to: '/finance/assets', label: 'Fixed Assets', icon: Wallet, show: hasPermission('finance:read') },
+    { to: '/soil/microbiome', label: 'Soil Microbiome', icon: FlaskConical, show: hasPermission('soil:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

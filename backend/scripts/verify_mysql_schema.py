@@ -173,6 +173,9 @@ EXPECTED_CORE_TABLES = {
     "agroforestry_tree_stands",
     "farm_fixed_assets",
     "asset_depreciation_entries",
+    "soil_microbiome_assays",
+    "biofertilizer_inoculation_logs",
+    "compost_batch_curings",
 }
 
 
