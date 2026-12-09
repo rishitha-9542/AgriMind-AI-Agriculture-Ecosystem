@@ -136,6 +136,7 @@ export default function AppLayout() {
     { to: '/finance/warehouse-receipts', label: 'e-NWR Financing', icon: Wallet, show: hasPermission('finance:read') },
     { to: '/marketplace/export-compliance', label: 'Export MRL & Phyto', icon: ShieldCheck, show: hasPermission('quality:read') },
     { to: '/irrigation/solar-aquifer', label: 'Solar & Aquifer', icon: Droplets, show: hasPermission('irrigation:read') },
+    { to: '/ai/field-trials', label: 'Field Trials ANOVA', icon: BarChart3, show: hasPermission('ai:predict') },
   ].filter((item) => item.show);
 
   const adminItems = [
