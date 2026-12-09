@@ -139,6 +139,10 @@ EXPECTED_CORE_TABLES = {
     "milk_yield_logs",
     "veterinary_health_events",
     "feed_ration_plans",
+    "fpo_organizations",
+    "fpo_member_shares",
+    "fpo_dividend_runs",
+    "fpo_resolution_votes",
 }
 
 
