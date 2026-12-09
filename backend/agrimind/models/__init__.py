@@ -86,6 +86,7 @@ from agrimind.models.ai_monitoring import (
 from agrimind.models.remote_sensing import DroneFlightPlan, PlotVegetationIndex, SatellitePassRecord
 from agrimind.models.livestock import FeedRationPlan, LivestockHerd, MilkYieldLog, VeterinaryHealthEvent
 from agrimind.models.fpo_governance import FpoDividendRun, FpoMemberShare, FpoOrganization, FpoResolutionVote
+from agrimind.models.packhouse_ops import ColdChamberTelemetry, PackhouseDispatchManifest, PackhouseFacility, PreCoolingBatch
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -233,4 +234,8 @@ __all__ = [
     "FpoMemberShare",
     "FpoDividendRun",
     "FpoResolutionVote",
+    "PackhouseFacility",
+    "PreCoolingBatch",
+    "ColdChamberTelemetry",
+    "PackhouseDispatchManifest",
 ]

@@ -143,6 +143,10 @@ EXPECTED_CORE_TABLES = {
     "fpo_member_shares",
     "fpo_dividend_runs",
     "fpo_resolution_votes",
+    "packhouse_facilities",
+    "precooling_batches",
+    "cold_chamber_telemetry",
+    "packhouse_dispatch_manifests",
 }
 
 
