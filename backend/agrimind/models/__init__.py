@@ -91,6 +91,7 @@ from agrimind.models.agronomy_prescriptions import NutrientBlendPrescription, Pe
 from agrimind.models.agri_fintech import CropInputCreditLine, ElectronicWarehouseReceipt, PledgeLoanDrawdown
 from agrimind.models.export_compliance import ExportLotInspection, PesticideMrlTest, PhytosanitaryCertificate, PreHarvestIntervalRule
 from agrimind.models.energy_aquifer import AquiferDrawdownLog, NetMeteringFeedIn, SolarPumpArray
+from agrimind.models.field_trials import AgronomicTrialProtocol, TrialObservationMetric, TrialStatisticalSummary
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -255,4 +256,7 @@ __all__ = [
     "SolarPumpArray",
     "AquiferDrawdownLog",
     "NetMeteringFeedIn",
+    "AgronomicTrialProtocol",
+    "TrialObservationMetric",
+    "TrialStatisticalSummary",
 ]

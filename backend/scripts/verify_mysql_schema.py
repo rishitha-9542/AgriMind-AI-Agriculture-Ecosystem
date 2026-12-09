@@ -160,6 +160,9 @@ EXPECTED_CORE_TABLES = {
     "solar_pump_arrays",
     "aquifer_drawdown_logs",
     "net_metering_feed_ins",
+    "agronomic_trial_protocols",
+    "trial_observation_metrics",
+    "trial_statistical_summaries",
 }
 
 
