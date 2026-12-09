@@ -180,6 +180,8 @@ EXPECTED_CORE_TABLES = {
     "chc_operator_dispatches",
     "polyhouse_bays",
     "hydroponic_nutrient_doses",
+    "data_consent_records",
+    "scoped_api_keys",
 }
 
 
