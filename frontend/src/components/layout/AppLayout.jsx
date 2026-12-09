@@ -149,6 +149,7 @@ export default function AppLayout() {
     { to: '/irrigation/polyhouse', label: 'Polyhouse & Hydro', icon: CloudSun, show: hasPermission('irrigation:read') },
     { to: '/security-compliance', label: 'Privacy & API Keys', icon: ShieldCheck, show: hasPermission('profile:manage_own') },
     { to: '/schemes-eligibility', label: 'Schemes & Subsidies', icon: Landmark, show: hasPermission('finance:read') },
+    { to: '/spray-stewardship', label: 'Spray PHI & MRL', icon: ShieldCheck, show: hasPermission('quality:read') },
   ].filter((item) => item.show);
 
   const adminItems = [

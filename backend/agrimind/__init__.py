@@ -53,6 +53,7 @@ from agrimind.api.chc_fleet import chc_bp
 from agrimind.api.polyhouse import polyhouse_bp
 from agrimind.api.security_compliance import security_compliance_bp
 from agrimind.api.schemes_advisory import schemes_advisory_bp
+from agrimind.api.spray_stewardship import spray_stewardship_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
@@ -178,4 +179,5 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(polyhouse_bp, url_prefix="/api/v1/polyhouse")
     app.register_blueprint(security_compliance_bp, url_prefix="/api/v1/security-compliance")
     app.register_blueprint(schemes_advisory_bp, url_prefix="/api/v1/schemes-advisory")
+    app.register_blueprint(spray_stewardship_bp, url_prefix="/api/v1/spray-stewardship")
     return app
