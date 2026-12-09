@@ -57,6 +57,7 @@ import WorkforcePayrollPage from './pages/operations/WorkforcePayrollPage';
 import SystemObservabilityPage from './pages/admin/SystemObservabilityPage';
 import EngineeringCalculatorsPage from './pages/irrigation/EngineeringCalculatorsPage';
 import AgronomyKnowledgeHubPage from './pages/ai/AgronomyKnowledgeHubPage';
+import ApiculturePage from './pages/operations/ApiculturePage';
 export default function App() {
   return (
     <AuthProvider>
@@ -163,6 +164,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="ai:history_read" />}>
                 <Route path="/ai/knowledge-hub" element={<AgronomyKnowledgeHubPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="operations:read" />}>
+                <Route path="/operations/apiculture" element={<ApiculturePage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
