@@ -60,6 +60,7 @@ import AgronomyKnowledgeHubPage from './pages/ai/AgronomyKnowledgeHubPage';
 import ApiculturePage from './pages/operations/ApiculturePage';
 import WatershedAgroforestryPage from './pages/sustainability/WatershedAgroforestryPage';
 import AssetAccountingPage from './pages/finance/AssetAccountingPage';
+import SoilMicrobiomePage from './pages/soil/SoilMicrobiomePage';
 export default function App() {
   return (
     <AuthProvider>
@@ -175,6 +176,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="finance:read" />}>
                 <Route path="/finance/assets" element={<AssetAccountingPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="soil:read" />}>
+                <Route path="/soil/microbiome" element={<SoilMicrobiomePage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
