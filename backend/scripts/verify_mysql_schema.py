@@ -131,6 +131,10 @@ EXPECTED_CORE_TABLES = {
     "carbon_credit_transfers",
     # Phase 7D Security & Automation Resilience tables (migration 20261208_0067)
     "automation_webhook_deliveries",
+    # Phase 8 Remote Sensing tables
+    "satellite_pass_records",
+    "plot_vegetation_indices",
+    "drone_flight_plans",
 }
 
 
