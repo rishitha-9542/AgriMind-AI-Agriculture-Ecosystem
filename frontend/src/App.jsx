@@ -45,6 +45,7 @@ import CarbonLedgerPage from './pages/sustainability/CarbonLedgerPage';
 import FieldOperationsPage from './pages/operations/FieldOperationsPage';
 
 import RemoteSensingPage from './pages/precision/RemoteSensingPage';
+import LivestockHubPage from './pages/operations/LivestockHubPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -118,6 +119,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="precision:read" />}>
                 <Route path="/remote-sensing" element={<RemoteSensingPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="operations:read" />}>
+                <Route path="/livestock" element={<LivestockHubPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />

@@ -14,6 +14,7 @@ import {
   FlaskConical,
   Grid2x2,
   Handshake,
+  HeartPulse,
   Landmark,
   LayoutDashboard,
   Leaf,
@@ -128,6 +129,7 @@ export default function AppLayout() {
     { to: '/operations/tasks', label: 'Field Ops Calendar', icon: CalendarCheck2, show: hasPermission('operations:read') },
     { to: '/notifications', label: 'Notifications', icon: Bell, show: hasPermission('notifications:read') },
     { to: '/remote-sensing', label: 'Remote Sensing', icon: Radar, show: hasPermission('precision:read') },
+    { to: '/livestock', label: 'Dairy & Livestock', icon: HeartPulse, show: hasPermission('operations:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
