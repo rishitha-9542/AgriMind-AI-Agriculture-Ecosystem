@@ -1177,3 +1177,87 @@ code {
     font-weight: 700;
   }
 }
+
+/* Phase 8 SVG Charts & DataTable Controls */
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.chart-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.svg-chart,
+.svg-gauge,
+.svg-radar {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.chart-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.heat-matrix-grid {
+  display: grid;
+  gap: 0.5rem;
+}
+.heat-matrix-cell {
+  border-radius: 8px;
+  padding: 0.55rem;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+}
+.datatable-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+  flex-wrap: wrap;
+}
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  background: #ffffff;
+}
+.search-input-wrap input {
+  border: none;
+  outline: none;
+  font-size: 0.86rem;
+}
+.sort-header-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
