@@ -141,6 +141,7 @@ export default function AppLayout() {
     { to: '/admin/observability', label: 'API Observability', icon: Cpu, show: hasPermission('audit:read') },
     { to: '/irrigation/calculators', label: 'Engineering Studio', icon: Compass, show: hasPermission('irrigation:read') },
     { to: '/ai/knowledge-hub', label: 'Knowledge Hub', icon: Sprout, show: hasPermission('ai:history_read') },
+    { to: '/operations/apiculture', label: 'Apiculture & Honey', icon: Award, show: hasPermission('operations:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
