@@ -178,6 +178,8 @@ EXPECTED_CORE_TABLES = {
     "compost_batch_curings",
     "chc_service_centers",
     "chc_operator_dispatches",
+    "polyhouse_bays",
+    "hydroponic_nutrient_doses",
 }
 
 

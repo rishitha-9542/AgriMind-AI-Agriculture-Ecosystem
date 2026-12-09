@@ -50,6 +50,7 @@ from agrimind.api.watershed import watershed_bp
 from agrimind.api.asset_accounting import accounting_bp
 from agrimind.api.soil_microbiome import microbiome_bp
 from agrimind.api.chc_fleet import chc_bp
+from agrimind.api.polyhouse import polyhouse_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
@@ -172,4 +173,5 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(accounting_bp, url_prefix="/api/v1/accounting")
     app.register_blueprint(microbiome_bp, url_prefix="/api/v1/microbiome")
     app.register_blueprint(chc_bp, url_prefix="/api/v1/chc")
+    app.register_blueprint(polyhouse_bp, url_prefix="/api/v1/polyhouse")
     return app
