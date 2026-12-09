@@ -37,6 +37,7 @@ from agrimind.api.livestock import livestock_bp
 from agrimind.api.fpo_governance import fpo_bp
 from agrimind.api.packhouse import packhouse_bp
 from agrimind.api.agronomy_rx import agronomy_rx_bp
+from agrimind.api.fintech import fintech_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
@@ -146,4 +147,5 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(fpo_bp, url_prefix="/api/v1/fpo")
     app.register_blueprint(packhouse_bp, url_prefix="/api/v1/packhouse")
     app.register_blueprint(agronomy_rx_bp, url_prefix="/api/v1/agronomy-rx")
+    app.register_blueprint(fintech_bp, url_prefix="/api/v1/fintech")
     return app
