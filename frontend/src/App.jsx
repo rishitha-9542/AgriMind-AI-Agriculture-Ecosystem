@@ -56,6 +56,7 @@ import AgronomicTrialsPage from './pages/ai/AgronomicTrialsPage';
 import WorkforcePayrollPage from './pages/operations/WorkforcePayrollPage';
 import SystemObservabilityPage from './pages/admin/SystemObservabilityPage';
 import EngineeringCalculatorsPage from './pages/irrigation/EngineeringCalculatorsPage';
+import AgronomyKnowledgeHubPage from './pages/ai/AgronomyKnowledgeHubPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -159,6 +160,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="irrigation:read" />}>
                 <Route path="/irrigation/calculators" element={<EngineeringCalculatorsPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="ai:history_read" />}>
+                <Route path="/ai/knowledge-hub" element={<AgronomyKnowledgeHubPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />

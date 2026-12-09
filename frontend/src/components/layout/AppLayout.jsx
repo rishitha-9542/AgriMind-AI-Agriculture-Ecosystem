@@ -140,6 +140,7 @@ export default function AppLayout() {
     { to: '/operations/workforce', label: 'Workforce Payroll', icon: Users, show: hasPermission('operations:read') },
     { to: '/admin/observability', label: 'API Observability', icon: Cpu, show: hasPermission('audit:read') },
     { to: '/irrigation/calculators', label: 'Engineering Studio', icon: Compass, show: hasPermission('irrigation:read') },
+    { to: '/ai/knowledge-hub', label: 'Knowledge Hub', icon: Sprout, show: hasPermission('ai:history_read') },
   ].filter((item) => item.show);
 
   const adminItems = [
