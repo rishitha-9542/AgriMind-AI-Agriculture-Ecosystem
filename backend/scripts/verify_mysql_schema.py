@@ -150,6 +150,9 @@ EXPECTED_CORE_TABLES = {
     "nutrient_blend_prescriptions",
     "pest_ipm_alerts",
     "seed_lot_certifications",
+    "electronic_warehouse_receipts",
+    "pledge_loan_drawdowns",
+    "crop_input_credit_lines",
 }
 
 
