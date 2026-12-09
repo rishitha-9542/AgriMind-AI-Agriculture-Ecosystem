@@ -147,6 +147,7 @@ export default function AppLayout() {
     { to: '/soil/microbiome', label: 'Soil Microbiome', icon: FlaskConical, show: hasPermission('soil:read') },
     { to: '/equipment/chc-fleet', label: 'CHC & Drone Fleet', icon: Wrench, show: hasPermission('equipment:read') },
     { to: '/irrigation/polyhouse', label: 'Polyhouse & Hydro', icon: CloudSun, show: hasPermission('irrigation:read') },
+    { to: '/security-compliance', label: 'Privacy & API Keys', icon: ShieldCheck, show: hasPermission('profile:manage_own') },
   ].filter((item) => item.show);
 
   const adminItems = [

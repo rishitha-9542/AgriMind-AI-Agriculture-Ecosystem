@@ -99,6 +99,7 @@ from agrimind.models.asset_accounting import AssetDepreciationEntry, FarmFixedAs
 from agrimind.models.soil_microbiome import BiofertilizerInoculationLog, CompostBatchCuring, SoilMicrobiomeAssay
 from agrimind.models.chc_fleet import ChcOperatorDispatch, ChcServiceCenter
 from agrimind.models.polyhouse import HydroponicNutrientDose, PolyhouseBay
+from agrimind.models.security_compliance import DataConsentRecord, ScopedApiKey
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -283,4 +284,6 @@ __all__ = [
     "ChcOperatorDispatch",
     "PolyhouseBay",
     "HydroponicNutrientDose",
+    "DataConsentRecord",
+    "ScopedApiKey",
 ]

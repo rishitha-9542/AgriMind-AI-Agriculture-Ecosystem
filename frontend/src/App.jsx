@@ -63,6 +63,7 @@ import AssetAccountingPage from './pages/finance/AssetAccountingPage';
 import SoilMicrobiomePage from './pages/soil/SoilMicrobiomePage';
 import ChcFleetPage from './pages/equipment/ChcFleetPage';
 import PolyhousePage from './pages/irrigation/PolyhousePage';
+import SecurityCompliancePage from './pages/admin/SecurityCompliancePage';
 export default function App() {
   return (
     <AuthProvider>
@@ -187,6 +188,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="irrigation:read" />}>
                 <Route path="/irrigation/polyhouse" element={<PolyhousePage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="profile:manage_own" />}>
+                <Route path="/security-compliance" element={<SecurityCompliancePage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
