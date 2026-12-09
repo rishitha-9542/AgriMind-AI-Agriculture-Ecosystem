@@ -166,6 +166,9 @@ EXPECTED_CORE_TABLES = {
     "farm_worker_profiles",
     "workforce_attendance_logs",
     "workforce_payroll_runs",
+    "apiary_colonies",
+    "pollination_contracts",
+    "honey_harvest_lots",
 }
 
 

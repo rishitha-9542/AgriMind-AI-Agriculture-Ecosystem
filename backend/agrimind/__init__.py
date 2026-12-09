@@ -45,6 +45,7 @@ from agrimind.api.workforce import workforce_bp
 from agrimind.api.observability import observability_bp
 from agrimind.api.engineering_calculators import calculators_bp
 from agrimind.api.knowledge_hub import knowledge_bp
+from agrimind.api.apiculture import apiculture_bp
 from agrimind.common.errors import register_error_handlers
 from agrimind.common.logging_config import configure_logging
 from agrimind.common.rate_limiter import rate_limiter
@@ -162,4 +163,5 @@ def create_app(config_name: str = "development") -> Flask:
     app.register_blueprint(observability_bp, url_prefix="/api/v1/observability")
     app.register_blueprint(calculators_bp, url_prefix="/api/v1/calculators")
     app.register_blueprint(knowledge_bp, url_prefix="/api/v1/knowledge")
+    app.register_blueprint(apiculture_bp, url_prefix="/api/v1/apiculture")
     return app
