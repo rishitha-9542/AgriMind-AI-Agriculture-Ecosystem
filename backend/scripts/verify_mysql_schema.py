@@ -169,6 +169,8 @@ EXPECTED_CORE_TABLES = {
     "apiary_colonies",
     "pollination_contracts",
     "honey_harvest_lots",
+    "watershed_structures",
+    "agroforestry_tree_stands",
 }
 
 
