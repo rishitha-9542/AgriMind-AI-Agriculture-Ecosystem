@@ -52,6 +52,7 @@ import AgronomyPrescriptionsPage from './pages/soil/AgronomyPrescriptionsPage';
 import WarehouseReceiptsPage from './pages/finance/WarehouseReceiptsPage';
 import ExportCompliancePage from './pages/marketplace/ExportCompliancePage';
 import SolarAquiferPage from './pages/irrigation/SolarAquiferPage';
+import AgronomicTrialsPage from './pages/ai/AgronomicTrialsPage';
 export default function App() {
   return (
     <AuthProvider>
@@ -146,6 +147,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="irrigation:read" />}>
                 <Route path="/irrigation/solar-aquifer" element={<SolarAquiferPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="ai:predict" />}>
+                <Route path="/ai/field-trials" element={<AgronomicTrialsPage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />
