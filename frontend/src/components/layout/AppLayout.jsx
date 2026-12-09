@@ -148,6 +148,7 @@ export default function AppLayout() {
     { to: '/equipment/chc-fleet', label: 'CHC & Drone Fleet', icon: Wrench, show: hasPermission('equipment:read') },
     { to: '/irrigation/polyhouse', label: 'Polyhouse & Hydro', icon: CloudSun, show: hasPermission('irrigation:read') },
     { to: '/security-compliance', label: 'Privacy & API Keys', icon: ShieldCheck, show: hasPermission('profile:manage_own') },
+    { to: '/schemes-eligibility', label: 'Schemes & Subsidies', icon: Landmark, show: hasPermission('finance:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
