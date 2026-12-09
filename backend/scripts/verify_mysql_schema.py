@@ -171,6 +171,8 @@ EXPECTED_CORE_TABLES = {
     "honey_harvest_lots",
     "watershed_structures",
     "agroforestry_tree_stands",
+    "farm_fixed_assets",
+    "asset_depreciation_entries",
 }
 
 

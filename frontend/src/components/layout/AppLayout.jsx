@@ -143,6 +143,7 @@ export default function AppLayout() {
     { to: '/ai/knowledge-hub', label: 'Knowledge Hub', icon: Sprout, show: hasPermission('ai:history_read') },
     { to: '/operations/apiculture', label: 'Apiculture & Honey', icon: Award, show: hasPermission('operations:read') },
     { to: '/sustainability/watershed', label: 'Watershed & Trees', icon: Leaf, show: hasPermission('carbon:read') },
+    { to: '/finance/assets', label: 'Fixed Assets', icon: Wallet, show: hasPermission('finance:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
