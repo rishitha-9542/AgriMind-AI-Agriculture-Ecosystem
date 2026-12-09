@@ -132,6 +132,7 @@ export default function AppLayout() {
     { to: '/livestock', label: 'Dairy & Livestock', icon: HeartPulse, show: hasPermission('operations:read') },
     { to: '/fpo', label: 'FPO Governance', icon: Landmark, show: hasPermission('marketplace:read') },
     { to: '/packhouse', label: 'Packhouse Ops', icon: Package, show: hasPermission('logistics:read') },
+    { to: '/agronomy/prescriptions', label: 'Agronomy Rx & IPM', icon: FlaskConical, show: hasPermission('soil:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
