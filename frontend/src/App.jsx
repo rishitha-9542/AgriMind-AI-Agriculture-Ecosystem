@@ -46,6 +46,7 @@ import FieldOperationsPage from './pages/operations/FieldOperationsPage';
 
 import RemoteSensingPage from './pages/precision/RemoteSensingPage';
 import LivestockHubPage from './pages/operations/LivestockHubPage';
+import FpoGovernancePage from './pages/marketplace/FpoGovernancePage';
 export default function App() {
   return (
     <AuthProvider>
@@ -122,6 +123,9 @@ export default function App() {
               </Route>
               <Route element={<ProtectedRoute requiredPermission="operations:read" />}>
                 <Route path="/livestock" element={<LivestockHubPage />} />
+              </Route>
+              <Route element={<ProtectedRoute requiredPermission="marketplace:read" />}>
+                <Route path="/fpo" element={<FpoGovernancePage />} />
               </Route>
               <Route element={<ProtectedRoute requiredPermission="notifications:read" />}>
                 <Route path="/notifications" element={<NotificationsPage />} />

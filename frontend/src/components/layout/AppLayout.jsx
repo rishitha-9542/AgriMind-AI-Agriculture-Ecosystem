@@ -130,6 +130,7 @@ export default function AppLayout() {
     { to: '/notifications', label: 'Notifications', icon: Bell, show: hasPermission('notifications:read') },
     { to: '/remote-sensing', label: 'Remote Sensing', icon: Radar, show: hasPermission('precision:read') },
     { to: '/livestock', label: 'Dairy & Livestock', icon: HeartPulse, show: hasPermission('operations:read') },
+    { to: '/fpo', label: 'FPO Governance', icon: Landmark, show: hasPermission('marketplace:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
