@@ -92,6 +92,7 @@ from agrimind.models.agri_fintech import CropInputCreditLine, ElectronicWarehous
 from agrimind.models.export_compliance import ExportLotInspection, PesticideMrlTest, PhytosanitaryCertificate, PreHarvestIntervalRule
 from agrimind.models.energy_aquifer import AquiferDrawdownLog, NetMeteringFeedIn, SolarPumpArray
 from agrimind.models.field_trials import AgronomicTrialProtocol, TrialObservationMetric, TrialStatisticalSummary
+from agrimind.models.workforce import FarmWorkerProfile, WorkforceAttendanceLog, WorkforcePayrollRun
 from agrimind.models.inventory import (
     FertilizerInventoryItem,
     FertilizerTransaction,
@@ -259,4 +260,7 @@ __all__ = [
     "AgronomicTrialProtocol",
     "TrialObservationMetric",
     "TrialStatisticalSummary",
+    "FarmWorkerProfile",
+    "WorkforceAttendanceLog",
+    "WorkforcePayrollRun",
 ]
