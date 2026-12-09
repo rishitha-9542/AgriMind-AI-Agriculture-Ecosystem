@@ -135,6 +135,7 @@ export default function AppLayout() {
     { to: '/agronomy/prescriptions', label: 'Agronomy Rx & IPM', icon: FlaskConical, show: hasPermission('soil:read') },
     { to: '/finance/warehouse-receipts', label: 'e-NWR Financing', icon: Wallet, show: hasPermission('finance:read') },
     { to: '/marketplace/export-compliance', label: 'Export MRL & Phyto', icon: ShieldCheck, show: hasPermission('quality:read') },
+    { to: '/irrigation/solar-aquifer', label: 'Solar & Aquifer', icon: Droplets, show: hasPermission('irrigation:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
