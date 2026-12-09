@@ -133,6 +133,7 @@ export default function AppLayout() {
     { to: '/fpo', label: 'FPO Governance', icon: Landmark, show: hasPermission('marketplace:read') },
     { to: '/packhouse', label: 'Packhouse Ops', icon: Package, show: hasPermission('logistics:read') },
     { to: '/agronomy/prescriptions', label: 'Agronomy Rx & IPM', icon: FlaskConical, show: hasPermission('soil:read') },
+    { to: '/finance/warehouse-receipts', label: 'e-NWR Financing', icon: Wallet, show: hasPermission('finance:read') },
   ].filter((item) => item.show);
 
   const adminItems = [
